@@ -138,6 +138,7 @@ static func from_legacy(source: Sc2File, fallback_name := "", fresh := false) ->
 	var converted := _converted(NativeCityDocument.from_legacy(source.to_native(), fallback_name, fresh))
 	if converted.ok and not fresh:
 		CityAchievementLedger.promote(source, converted.document)
+		AnnualCityReview.promote(source, converted.document)
 	return converted
 
 

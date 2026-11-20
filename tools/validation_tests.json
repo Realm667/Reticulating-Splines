@@ -76,6 +76,12 @@
     "lane": "product"
   },
   {
+    "id": "expanded_city_achievements_test",
+    "script": "tests/expanded_city_achievements_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
     "id": "simcity_classic_import_test",
     "script": "tests/simcity_classic_import_test.gd",
     "domain": "formats",

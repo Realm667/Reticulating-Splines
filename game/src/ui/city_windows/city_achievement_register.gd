@@ -101,7 +101,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _layout() -> void:
 	_body.vertical = size.x < 625
-	_roster_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if _body.vertical else ScrollContainer.SCROLL_MODE_AUTO
+	_roster_scroll.custom_minimum_size.y = 168 if _body.vertical else 0
 
 
 func refresh() -> void:
@@ -188,7 +188,7 @@ func _select(id: String) -> void:
 	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	heading.add_child(status)
 	_detail.add_child(_label(View.label(id), 21))
-	_detail.add_child(_label(tr(View.RULES[id]), 14))
+	_detail.add_child(_label(View.rule(id), 14))
 	if unavailable:
 		return
 	if attained and id != "growth":
@@ -199,7 +199,10 @@ func _select(id: String) -> void:
 
 
 func _reveal_selection() -> void:
-	if visible and not _body.vertical and _rows.has(_selected):
+	# The replacement rows need their final offsets before the scroll target is calculated.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if visible and _rows.has(_selected):
 		_roster_scroll.ensure_control_visible(_rows[_selected])
 
 

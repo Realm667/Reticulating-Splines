@@ -49,6 +49,9 @@ func _run() -> void:
 
 	var classic := EmptyCityTemplate.create()
 	ledger.city_key = "a".repeat(64)
+	ledger.classic_population = 10000
+	ledger.goal_progress[""] = {"pmonth": 11, "renew": 8, "hall": 400, "fire_day": 33}
+	assert(ledger.award("infill_growth", 523))
 	ledger.store(classic)
 	var written := classic.serialize(true)
 	assert(written.ok, written.error)
@@ -56,6 +59,8 @@ func _run() -> void:
 	assert(reopened.parse(written.data), reopened.parse_error)
 	assert(CityAchievementLedger.read(reopened).earned == ledger.earned, "Classic data must travel in the city file")
 	assert(CityAchievementLedger.read(reopened).city_key == ledger.city_key)
+	assert(CityAchievementLedger.read(reopened).classic_population == 10000)
+	assert(CityAchievementLedger.read(reopened).goal_progress[""].renew == 8)
 	var upgraded := Sc2xDocument.from_legacy(reopened)
 	assert(upgraded.ok, upgraded.error)
 	assert(CityAchievementLedger.read(upgraded.document).growth_days == ledger.growth_days)
@@ -64,6 +69,7 @@ func _run() -> void:
 	assert(reopened.parse(packed.data), reopened.parse_error)
 	assert(CityAchievementLedger.read(reopened).earned == ledger.earned, "SC2X data must travel in the archive")
 	assert(CityAchievementLedger.read(reopened).city_key == ledger.city_key)
+	assert(CityAchievementLedger.read(reopened).goal_progress[""].hall == 400)
 	assert(not RegionCampaign.clean_copy(reopened).sc2x_extra_entries.has(CityAchievementLedger.ENTRY))
 	var visible_snapshot := MultiplayerDocument.new().capture(reopened)
 	var visible_extras: Dictionary = bytes_to_var(Marshalls.base64_to_raw(visible_snapshot[MultiplayerDocument.EXTRA]))
@@ -101,6 +107,10 @@ func _test_global_profile() -> void:
 	assert(not profile.earned_elsewhere(second_tier, second.city_key))
 	profile.record_city(second, "Second City")
 	var reloaded := CityAchievementProfile.new(path)
+	assert(reloaded.record_scenario("a".repeat(64)) == 1)
+	assert(reloaded.record_scenario("a".repeat(64)) == 1)
+	assert(reloaded.record_scenario("b".repeat(64)) == 2)
+	assert(reloaded.record_scenario("c".repeat(64)) == 3)
 	assert(reloaded.first_city(first_tier) == "First City")
 	assert(reloaded.first_city(second_tier) == "Second City")
 	assert(reloaded.earned_elsewhere(first_tier, first.city_key))

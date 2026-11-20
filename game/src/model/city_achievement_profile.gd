@@ -52,6 +52,22 @@ func record_city(ledger: CityAchievementLedger, city_name: String) -> void:
 	for stage in ledger.growth_days.size():
 		changed = _record_city(key_for("growth", stage), ledger.city_key, city_name) or changed
 	_dirty = changed or _dirty
+	_save()
+
+
+func record_scenario(key: String) -> int:
+	if not CityAchievementLedger.valid_city_key(key):
+		return 0
+	var wins := _records.get_section_keys("scenarios") if _records.has_section("scenarios") else PackedStringArray()
+	if key not in wins and wins.size() < 128:
+		_records.set_value("scenarios", key, true)
+		wins.append(key)
+		_dirty = true
+	_save()
+	return wins.size()
+
+
+func _save() -> void:
 	if _dirty and _writable:
 		if DirAccess.make_dir_recursive_absolute(_path.get_base_dir()) != OK \
 				or not CloudQueue.atomic_bytes(_path, _records.encode_to_text().to_utf8_buffer()):

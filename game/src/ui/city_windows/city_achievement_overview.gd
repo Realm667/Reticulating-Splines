@@ -102,7 +102,7 @@ func _add_entry(id: String, stage := -1) -> bool:
 	text.add_child(heading)
 	if stage < 0:
 		var condition := Label.new()
-		condition.text = tr(View.RULES[id])
+		condition.text = View.rule(id)
 		condition.add_theme_font_size_override("font_size", 12)
 		condition.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.add_child(condition)

@@ -8,20 +8,22 @@ const ENTRY := "city-achievements.json"
 const CLASSIC_CHUNK := "RSAC"
 const VERSION := 1
 const UNKNOWN_DATE := -1
-const IDS := ["growth", "budget", "debt", "utilities", "mayor", "recovery", "expansion", "centres",
-	"rail_hub", "education", "clean_air", "jubilee"]
+const IDS := CityAchievementGoals.IDS
 const POPULATION_GOALS := [1000, 10000, 50000, 100000]
-const EXPANDED_IDS := ["expansion", "centres"]
+const EXPANDED_IDS := CityAchievementGoals.EXPANDED
 const EDUCATION_GOAL := 110
 const EDUCATION_POPULATION := 10000
 const EDUCATION_YEARS := 3
 const JUBILEE_YEARS := 25
 const POLLUTION_REDUCTION := 25
-const MAX_BYTES := 16384
+const MAX_BYTES := 8 * 1024 * 1024
 const MAX_DAY := 0xffffffff
 
 var earned: Dictionary[String, int] = {}
 var city_key := ""
+var goal_progress: Dictionary[String, Dictionary] = {}
+var classic_population := -1
+var scenario_key := ""
 var growth_days := PackedInt64Array()
 var budget_year := -1
 var budget_streak := 0
@@ -56,6 +58,14 @@ static func read(document: Sc2File) -> CityAchievementLedger:
 		return ledger
 	if valid_city_key(data.get("city_key")):
 		ledger.city_key = data.city_key
+	if valid_city_key(data.get("scenario_key")):
+		ledger.scenario_key = data.scenario_key
+	ledger.classic_population = _integer(data.get("classic_population"), -1, MAX_DAY)
+	var goal_progress_data: Variant = data.get("goal_progress")
+	if goal_progress_data is Dictionary:
+		for area: Variant in goal_progress_data.keys().slice(0, 49):
+			if area is String and area.length() <= 16 and goal_progress_data[area] is Dictionary:
+				ledger.goal_progress[area] = goal_progress_data[area]
 	var days: Variant = data.get("growth")
 	if days is Array:
 		for day: Variant in days.slice(0, POPULATION_GOALS.size()):
@@ -118,6 +128,7 @@ func store(document: Sc2File) -> void:
 	if not writable:
 		return
 	var raw := JSON.stringify({"version": VERSION, "city_key": city_key, "earned": earned, "growth": Array(growth_days),
+		"goal_progress": goal_progress, "classic_population": classic_population, "scenario_key": scenario_key,
 		"budget_year": budget_year, "budget_streak": budget_streak, "budget_balances": Array(budget_balances),
 		"utility_month": utility_month, "utility_streak": utility_streak, "power_month": power_month,
 		"power_area": power_area, "utility_area": utility_area,

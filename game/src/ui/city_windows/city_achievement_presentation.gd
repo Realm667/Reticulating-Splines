@@ -41,7 +41,11 @@ const ICONS := {
 
 
 static func label(key: String) -> String:
-	return TranslationServer.translate(NAMES[key])
+	return TranslationServer.translate(NAMES[key] if NAMES.has(key) else CityAchievementGoals.DETAILS[key][0])
+
+
+static func rule(key: String) -> String:
+	return TranslationServer.translate(RULES[key] if RULES.has(key) else CityAchievementGoals.DETAILS[key][1])
 
 
 static func date(founding_year: int, day: int) -> String:
@@ -71,7 +75,11 @@ static func seal(id: String, diameter: int, awarded: bool, paper := false, monoc
 	box.set_content_margin_all(diameter * 0.22)
 	panel.add_theme_stylebox_override("panel", box)
 	var icon := TextureRect.new()
-	icon.texture = ICONS[id]
+	if ICONS.has(id):
+		icon.texture = ICONS[id]
+	else:
+		var index := CityAchievementGoals.IDS.find(id) - NAMES.size()
+		icon.texture = ICONS[["growth", "rail_hub", "clean_air", "budget", "jubilee"][index / 10]]
 	if monochrome:
 		icon.texture = NewspaperPage.grayscale(icon.texture)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

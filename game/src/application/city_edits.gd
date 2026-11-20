@@ -58,9 +58,12 @@ func apply_map_selection(
 
 	var command_before := app.tool_state.last_edit_command
 	var funds_before := city.funds()
+	app.reports.achievements.prepare_goal_edit()
 	_apply_selected_tool(start, finish, path, dragged)
 	var command := app.tool_state.last_edit_command
 	var changed := command != null and command != command_before
+	if changed and app.document_state.city == city:
+		app.reports.achievements.goal_edit_committed(command)
 	detail.merge({
 		"changed": changed, "cancelled": false, "command": command.command_type if changed else "",
 		"cost": funds_before - city.funds() if app.document_state.city == city else 0,

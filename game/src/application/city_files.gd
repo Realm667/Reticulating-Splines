@@ -487,7 +487,10 @@ func _activate_read_city(read: ReadCity) -> void:
 	var document := read.document
 	if not read.classic_source.is_empty() and not _save_classic_import(read):
 		return
-	app.city_session.activate_document(document, read.scenario, read.status, true, read.snapshot)
+	if not app.city_session.activate_document(document, read.scenario, read.status, true, read.snapshot):
+		return
+	if read.scenario != null:
+		app.reports.achievements.register_scenario(document, app.asset_state.reference_root.path_join("SCENARIO"))
 	app.scurk_workspace.restore_city_tile_sets(document)
 
 	# a converted city has no file of its own yet
@@ -497,6 +500,10 @@ func _activate_read_city(read: ReadCity) -> void:
 
 
 func _save_classic_import(read: ReadCity) -> bool:
+	var achievement_ledger := CityAchievementLedger.read(read.document)
+	achievement_ledger.classic_population = read.document.misc_u32(Sc2MiscLayout.NORMAL_POPULATION) \
+		+ read.document.misc_u32(Sc2MiscLayout.ARCOLOGY_POPULATION)
+	achievement_ledger.store(read.document)
 	var directory := AppPaths.path("cities")
 	var stem := read.classic_source.get_file().get_basename()
 	var destination := directory.path_join(stem + ".sc2x")
