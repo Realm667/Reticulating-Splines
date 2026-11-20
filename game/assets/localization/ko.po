@@ -11717,3 +11717,171 @@ msgstr "멀티플레이 중에는 로컬 테스트 API를 사용할 수 없습�
 #: src/application/remote_api.gd
 msgid "The local test API is unavailable while signed in to Cloud."
 msgstr "Cloud에 로그인한 동안에는 로컬 테스트 API를 사용할 수 없습니다."
+
+#. City achievements, supplemental RS interface text.
+msgid "City achievements"
+msgstr "도시 업적"
+
+#. City achievements, supplemental RS interface text.
+msgid "City achievement unlocked"
+msgstr "도시 업적 달성"
+
+#. City achievements, supplemental RS interface text.
+msgid "Open city achievements"
+msgstr "도시 업적 열기"
+
+#. City achievements, supplemental RS interface text.
+msgid "City register of %s"
+msgstr "%s 도시 기록부"
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d achievements"
+msgstr "업적 %d / %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "City honours"
+msgstr "도시 표창"
+
+#. City achievements, supplemental RS interface text.
+msgid "A Growing City"
+msgstr "성장하는 도시"
+
+#. City achievements, supplemental RS interface text.
+msgid "Sound Finances"
+msgstr "건전한 재정"
+
+#. City achievements, supplemental RS interface text.
+msgid "Debt Free"
+msgstr "부채 청산"
+
+#. City achievements, supplemental RS interface text.
+msgid "Fully Connected"
+msgstr "안정적인 공급"
+
+#. City achievements, supplemental RS interface text.
+msgid "Congratulations, Mayor"
+msgstr "축하합니다, 시장님"
+
+#. City achievements, supplemental RS interface text.
+msgid "Rebuilt"
+msgstr "재건"
+
+#. City achievements, supplemental RS interface text.
+msgid "Beyond the City Limits"
+msgstr "도시 경계를 넘어"
+
+#. City achievements, supplemental RS interface text.
+msgid "One City, Two Centres"
+msgstr "한 도시, 두 중심지"
+
+#. City achievements, supplemental RS interface text.
+msgid "Reach 1,000, 10,000, 50,000 or 100,000 residents for the first time."
+msgstr "처음으로 인구 1,000명, 10,000명, 50,000명 또는 100,000명을 달성하세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "Close three consecutive game years with a budget surplus."
+msgstr "게임 내 3년 연속으로 흑자 결산을 달성하세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "Repay the last outstanding bond in your city."
+msgstr "도시에 남은 마지막 채권을 상환하세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "For twelve consecutive months, supply at least 95% of power consumers and 95% of water consumers in a city area with at least 5,000 residents."
+msgstr "인구 5,000명 이상의 도시 구역에서 12개월 연속으로 전기와 수도 수요처 각각의 95% 이상에 공급하세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "Build the Mayor’s House for the first time."
+msgstr "시장 관저를 처음으로 건설하세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "After a disaster damages buildings, restore both the built-up area and population from before the disaster."
+msgstr "건물이 피해를 입은 재난 이후 건설 면적과 인구를 재난 이전 수준으로 회복하세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "Purchase your first additional city area."
+msgstr "첫 번째 추가 도시 구역을 매입하세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "Reach at least 5,000 residents in each of two city areas you own."
+msgstr "소유한 두 도시 구역에서 각각 인구 5,000명 이상을 달성하세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "Already fulfilled"
+msgstr "이미 달성"
+
+#. City achievements, supplemental RS interface text.
+msgid "%s %d"
+msgstr "%s · %d년"
+
+#. City achievements, supplemental RS interface text.
+msgid "%s residents"
+msgstr "주민 %s명"
+
+#. City achievements, supplemental RS interface text.
+msgid "Expanded only"
+msgstr "확장 모드 전용"
+
+#. City achievements, supplemental RS interface text.
+msgid "Tier %d of %d"
+msgstr "단계 %d / %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d years"
+msgstr "연속 연도 %d / %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d months"
+msgstr "연속 개월 %d / %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d areas"
+msgstr "구역 %d / %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "Awarded to this city"
+msgstr "이 도시에 수여됨"
+
+#. City achievements, supplemental RS interface text.
+msgid "Next population milestone"
+msgstr "다음 인구 목표"
+
+#. City achievements, supplemental RS interface text.
+msgid "Consecutive budget surpluses"
+msgstr "연속 흑자 결산"
+
+#. City achievements, supplemental RS interface text.
+msgid "Outstanding bonds: %d"
+msgstr "미상환 채권: %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "Consecutive months of coverage"
+msgstr "연속 공급 개월"
+
+#. City achievements, supplemental RS interface text.
+msgid "Power %d%% · Water %d%%"
+msgstr "전기 %d%% · 수도 %d%%"
+
+#. City achievements, supplemental RS interface text.
+msgid "No building damage recorded for this area."
+msgstr "이 구역의 건물 피해 기록이 없습니다."
+
+#. City achievements, supplemental RS interface text.
+msgid "City areas owned"
+msgstr "소유한 도시 구역"
+
+#. City achievements, supplemental RS interface text.
+msgid "Areas with at least 5,000 residents"
+msgstr "인구 5,000명 이상인 구역"
+
+#. City achievements, supplemental RS interface text.
+msgid "%s · %s"
+msgstr "%s · %s"
+
+#. City achievements, supplemental RS interface text.
+msgid "%d · %s"
+msgstr "%d · %s"
+
+#. City achievements, supplemental RS interface text.
+msgid "%s · %s / %s"
+msgstr "%s · %s / %s"

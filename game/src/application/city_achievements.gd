@@ -1,0 +1,250 @@
+class_name CityAchievements
+extends RefCounted
+## Observes committed game events and the existing simulation scans.
+
+@warning_ignore_start("integer_division")
+
+const DAYS := CityCalendar.DAYS_PER_YEAR
+const MONTH := CityCalendar.DAYS_PER_MONTH
+
+var app: CityApplication
+var city: CityState
+var ledger := CityAchievementLedger.new()
+var register: CityAchievementRegister
+var notice: CityAchievementNotice
+var _pending: Array[Dictionary] = []
+var _retrospective := false
+var _before_buildings := PackedByteArray()
+var _before_population := 0
+
+
+func _init(application: CityApplication) -> void:
+	app = application
+
+
+func available() -> bool:
+	return city != null and city == app.document_state.city and not app.coop.active() and not app.tool_state.landscape_editor
+
+
+func attach(value: CityState) -> void:
+	city = value
+	_pending.clear()
+	_before_buildings = PackedByteArray()
+	_retrospective = false
+	if is_instance_valid(notice):
+		notice.dismiss()
+	if is_instance_valid(register):
+		register.detach()
+	if not available():
+		return
+	ledger = CityAchievementLedger.read(city.document)
+	_retrospective = ledger.update_growth(total_population(), CityAchievementLedger.UNKNOWN_DATE)
+	if city.buildings.has(BuildingTileIds.MAYOR_HOUSE):
+		_retrospective = ledger.award("mayor", CityAchievementLedger.UNKNOWN_DATE) or _retrospective
+	if area_count() >= 2:
+		_retrospective = ledger.award("expansion", CityAchievementLedger.UNKNOWN_DATE) or _retrospective
+	if populated_area_count() >= 2:
+		_retrospective = ledger.award("centres", CityAchievementLedger.UNKNOWN_DATE) or _retrospective
+
+
+func flush() -> void:
+	if available() and _retrospective:
+		ledger.store(city.document)
+		_retrospective = false
+
+
+func prepare() -> void:
+	if available() and not ledger.qualifies("recovery"):
+		_before_buildings = city.buildings
+		_before_population = city.population()
+
+
+func observe(tick: SimulationTickResult) -> void:
+	if not available() or not tick.ok:
+		return
+	var stage_count := ledger.growth_days.size()
+	var changed := false
+	var area := area_id()
+	var date := city.age_in_days()
+	for day in tick.day_results:
+		if not day.ok:
+			continue
+		var budget := day.phase_results.get("budget") as BudgetPhase.Result
+		if budget != null and budget.ok and budget.settled_year:
+			var fiscal_year := city.founding_year() + day.day / DAYS - 1
+			var already := ledger.qualifies("budget")
+			changed = ledger.settle_budget(fiscal_year, budget.funds_after - budget.funds_before, maxi(0, day.day - 1)) or changed
+			if not already and ledger.qualifies("budget"):
+				queue_notice("budget")
+		var power := day.phase_results.get("power") as PowerPhase.Result
+		if power != null and power.ok:
+			changed = ledger.record_power(day.day / MONTH, power.supplied_consumers, power.consumers, area) or changed
+		var water := day.phase_results.get("water") as WaterPhase.Result
+		if water != null and water.ok:
+			var already := ledger.qualifies("utilities")
+			changed = ledger.record_water(day.day / MONTH, water.watered_consumers, water.consumers, city.population(), day.day, area) or changed
+			if not already and ledger.qualifies("utilities"):
+				queue_notice("utilities")
+		var disaster := day.phase_results.get("disaster_start") as DisasterStartResult
+		if disaster != null:
+			disaster_started(disaster)
+	if not tick.day_results.is_empty():
+		changed = ledger.update_growth(total_population(), date) or changed
+		if ledger.growth_days.size() > stage_count:
+			queue_notice("growth", ledger.growth_days.size() - 1)
+		if not ledger.qualifies("centres") and populated_area_count() >= 2 and ledger.award("centres", date):
+			changed = true
+			queue_notice("centres")
+	if ledger.recoveries.has(area):
+		if not ledger.recoveries[area].damage and _damage_in(tick.disaster_results):
+			changed = ledger.mark_damage(area) or changed
+		if city.disaster_type() == 0 and (not tick.day_results.is_empty() or not tick.disaster_results.is_empty()):
+			var target := ledger.recoveries[area]
+			if not target.damage or city.population() >= target.population:
+				changed = ledger.update_recovery(area, city.population(), built_area(city.buildings), false, date) or changed
+				if ledger.qualifies("recovery"):
+					queue_notice("recovery")
+	_before_buildings = PackedByteArray()
+	if changed:
+		_persist()
+
+
+func _damage_in(updates: Array[DisasterMapResult]) -> bool:
+	for update in updates:
+		if int(update.counters.get("structure_collapses", 0)) > 0:
+			return true
+		if update.map_changed and _structure_lost():
+			return true
+	return false
+
+
+func _structure_lost() -> bool:
+	if _before_buildings.size() != city.buildings.size() or _before_buildings == city.buildings:
+		return false
+	for index in _before_buildings.size():
+		if _before_buildings[index] >= BuildingTileIds.DEVELOPED_FIRST and city.buildings[index] < BuildingTileIds.POWER_LINE_FIRST:
+			return true
+	return false
+
+
+func disaster_started(result: DisasterStartResult) -> void:
+	if not available() or not result.ok or not result.started or _before_buildings.is_empty() or ledger.qualifies("recovery"):
+		return
+	var area := area_id()
+	if ledger.start_recovery(area, _before_population, built_area(_before_buildings)):
+		if (result.first_update != null and int(result.first_update.counters.get("structure_collapses", 0)) > 0) or _structure_lost():
+			ledger.mark_damage(area)
+		_persist()
+
+
+static func built_area(buildings: PackedByteArray) -> int:
+	var developed := buildings.size()
+	for id in BuildingTileIds.POWER_LINE_FIRST:
+		developed -= buildings.count(id)
+	return developed
+
+
+func record_mayor_house(result: BuildingEditResult) -> void:
+	if result.ok and not result.free_mode and result.tile_id == BuildingTileIds.MAYOR_HOUSE and result.site.has_area():
+		_award("mayor")
+
+
+func bond_repaid() -> void:
+	if available() and outstanding_bonds() == 0:
+		_award("debt")
+
+
+func outstanding_bonds() -> int:
+	var campaign := app.regions.campaign
+	if campaign == null:
+		return city.document.misc_u32(Sc2MiscLayout.BONDS)
+	var total := 0
+	for id: String in campaign.documents:
+		if campaign.owners.get(id) == ApplicationRegions.LOCAL_OWNER:
+			total += campaign.documents[id].misc_u32(Sc2MiscLayout.BONDS)
+	return total
+
+
+func _award(id: String) -> void:
+	if available() and ledger.award(id, city.age_in_days()):
+		_persist()
+		queue_notice(id)
+
+
+func _persist() -> void:
+	ledger.store(city.document)
+	_retrospective = false
+	if is_instance_valid(register) and register.visible:
+		register.refresh()
+
+
+func area_id() -> String:
+	var campaign := app.regions.campaign
+	return campaign.active_cells.get(ApplicationRegions.LOCAL_OWNER, "") if campaign != null else ""
+
+
+func area_count() -> int:
+	var campaign := app.regions.campaign
+	return campaign.own_count(ApplicationRegions.LOCAL_OWNER) if campaign != null else 1
+
+
+func populated_area_count() -> int:
+	var count := 0
+	for amount: int in area_populations():
+		if amount >= 5000:
+			count += 1
+	return count
+
+
+func total_population() -> int:
+	var total := 0
+	for amount: int in area_populations():
+		total += amount
+	return total
+
+
+func area_populations() -> PackedInt64Array:
+	var campaign := app.regions.campaign
+	if campaign == null:
+		return PackedInt64Array([city.population()])
+	var result := PackedInt64Array()
+	for id: String in campaign.documents:
+		if campaign.owners.get(id) != ApplicationRegions.LOCAL_OWNER:
+			continue
+		var document := campaign.documents[id]
+		result.append(document.misc_u32(Sc2MiscLayout.NORMAL_POPULATION) + document.misc_u32(Sc2MiscLayout.ARCOLOGY_POPULATION))
+	return result
+
+
+func display_name() -> String:
+	return app.regions.campaign.name if app.regions.campaign != null else city.display_name()
+
+
+func open_register(id := "") -> void:
+	if not available():
+		return
+	if register == null:
+		register = CityAchievementRegister.new()
+		app.add_child(register)
+	register.open(self, id)
+
+
+func queue_notice(id: String, stage := -1) -> void:
+	_pending.append({"id": id, "stage": stage})
+
+
+func process() -> void:
+	if _pending.is_empty() or not available() or (app.main_menu != null and app.main_menu.visible):
+		return
+	if app.city_dialogs.blocks_simulation() or app.main_overlays.blocks_simulation():
+		return
+	if notice == null:
+		notice = CityAchievementNotice.new()
+		app.add_child(notice)
+		notice.requested.connect(open_register)
+	if notice.visible:
+		return
+	var item: Dictionary = _pending.pop_front()
+	var tip := app.knowledge.card if app.knowledge != null and not app.knowledge.top else null
+	var extra := int(tip.size.y) + 8 if is_instance_valid(tip) and tip.visible else 0
+	notice.show_award(item.id, item.stage, extra)

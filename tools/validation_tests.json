@@ -70,6 +70,12 @@
     "lane": "product"
   },
   {
+    "id": "city_achievement_test",
+    "script": "tests/city_achievement_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
     "id": "simcity_classic_import_test",
     "script": "tests/simcity_classic_import_test.gd",
     "domain": "formats",

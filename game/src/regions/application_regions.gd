@@ -121,6 +121,7 @@ func process() -> void:
 
 
 func prepare_save() -> String:
+	app.reports.achievements.flush()
 	if campaign == null or app.coop.active():
 		return ""
 	var error := Sc2xCheckpoint.save_error(app.simulation_state.speed_controller)
@@ -543,7 +544,7 @@ func _purchase() -> void:
 		app.knowledge.region_tip("mp_equity")
 		return
 	var path: String = app.document_state.current_save_path
-	if not _activate_staged(staged, RegionRules.key(selected), path, not path.is_empty()):
+	if not _activate_staged(staged, RegionRules.key(selected), path, not path.is_empty(), true):
 		return
 	quote.clear()
 	_select(selected)
@@ -593,8 +594,23 @@ static func prepare_activation(staged: RegionCampaign, id: String, path: String)
 	return {"ok": true, "error": "", "document": document}
 
 
-func _activate_staged(staged: RegionCampaign, id: String, path: String, write: bool) -> bool:
+func _activate_staged(staged: RegionCampaign, id: String, path: String, write: bool, purchased := false) -> bool:
 	# Callers own an isolated campaign. A rejected pack/write never touches live money.
+	var award_expansion := false
+	if staged.documents.has(id) and app.reports.achievements.available():
+		var source := app.document_state.current_document
+		var target := staged.documents[id]
+		var achievement_state := app.reports.achievements.ledger
+		var raw := source.sc2x_extra_entries.get(CityAchievementLedger.ENTRY, PackedByteArray()) as PackedByteArray
+		if not raw.is_empty():
+			target.sc2x_extra_entries[CityAchievementLedger.ENTRY] = raw
+		elif achievement_state.writable and not achievement_state.growth_days.is_empty():
+			achievement_state.store(target)
+		if purchased:
+			var staged_achievements := CityAchievementLedger.read(target)
+			award_expansion = staged_achievements.award("expansion", staged.current_day)
+			if award_expansion:
+				staged_achievements.store(target)
 	var result := prepare_activation(staged, id, path)
 	if not result.ok:
 		app.interface.show_error(tr(result.error))
@@ -625,6 +641,8 @@ func _activate_staged(staged: RegionCampaign, id: String, path: String, write: b
 	app.simulation_state.simulation_engine.clock.city_days = campaign.current_day
 	app.frame.select_speed(GameSpeedController.Speed.PAUSED)
 	app.interface.refresh_details()
+	if award_expansion:
+		app.reports.achievements.queue_notice("expansion")
 	return true
 
 

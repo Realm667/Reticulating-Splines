@@ -163,7 +163,7 @@ func activate_document(
 
 	app.city_menu_bar.set_city_name(app.document_state.city.display_name(),
 		DebugFileInfo.city_tooltip(app.document_state.city.display_name(), app.document_state.current_document))
-	app.city_menu_bar.set_scenario_available(app.simulation_state.simulation_engine.scenario != null)
+	app.city_menu_bar.set_scenario_available(app.simulation_state.simulation_engine.scenario != null, app.reports.achievements.available())
 	app.reports.refresh_newspaper_menu()
 	app.interface.refresh_details()
 	app.status_label.theme_type_variation = ""

@@ -135,7 +135,10 @@ static func from_legacy(source: Sc2File, fallback_name := "", fresh := false) ->
 	if source == null or not source.is_valid():
 		return ConversionResult.failure("The source city is not valid")
 
-	return _converted(NativeCityDocument.from_legacy(source.to_native(), fallback_name, fresh))
+	var converted := _converted(NativeCityDocument.from_legacy(source.to_native(), fallback_name, fresh))
+	if converted.ok and not fresh:
+		CityAchievementLedger.promote(source, converted.document)
+	return converted
 
 
 # A fresh working document of `edge` tiles with the starting values of a new city

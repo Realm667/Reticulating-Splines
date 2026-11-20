@@ -29,6 +29,7 @@ var city_map: ApplicationCityMapReports
 var document_state: ActiveDocumentState
 var text_resources: OriginalTextResources
 var annual_review := AnnualCityReview.new()
+var achievements: CityAchievements
 var annual_newspaper: AnnualNewspaperDialog
 # the string IDs of the notices that wait for the notice dialog
 var pending_notices := PackedInt32Array()
@@ -43,6 +44,7 @@ var game_over_terminal := false
 
 func _init(application: CityApplication) -> void:
 	app = application
+	achievements = CityAchievements.new(application)
 	city_map = ApplicationCityMapReports.new(application)
 	document_state = application.document_state
 	text_resources = application.original_text_resources
@@ -109,6 +111,7 @@ func start_disaster_at(id: int, point: Vector2i) -> DisasterReportResult:
 
 		return report
 
+	achievements.prepare()
 	var result := app.simulation_state.simulation_engine.start_disaster(id, point)
 	report.phase_result = result
 
@@ -121,6 +124,7 @@ func start_disaster_at(id: int, point: Vector2i) -> DisasterReportResult:
 		report.error = "the selected disaster could not start"
 
 		return report
+	achievements.disaster_started(result)
 
 	if app.simulation_state.speed_controller != null and app.simulation_state.speed_controller.slow_for_disaster():
 		app.simulation_state.resume_speed = GameSpeedController.Speed.CHEETAH
@@ -178,6 +182,9 @@ func start_disaster_at(id: int, point: Vector2i) -> DisasterReportResult:
 
 
 func on_windows_menu(id: int) -> void:
+	if id == CityMenuBarView.MENU_ACHIEVEMENTS:
+		achievements.open_register()
+		return
 	if id in [CityMenuBar.MENU_REGION, 5]:
 		app.regions.open_overview()
 		return
@@ -317,6 +324,7 @@ func on_newspaper_menu(id: int) -> void:
 
 
 func attach_annual_review(city: CityState) -> void:
+	achievements.attach(city)
 	if is_instance_valid(annual_newspaper):
 		annual_newspaper.hide()
 	if app.city_status_bar != null:
@@ -325,11 +333,13 @@ func attach_annual_review(city: CityState) -> void:
 
 
 func prepare_annual_review() -> void:
+	achievements.prepare()
 	if _annual_review_available():
 		annual_review.prepare()
 
 
 func observe_annual_review(result: SimulationTickResult) -> void:
+	achievements.observe(result)
 	if _annual_review_available() and annual_review.observe(result):
 		app.city_status_bar.show_annual_review_notice()
 
@@ -350,13 +360,14 @@ func open_annual_review() -> void:
 	if annual_newspaper == null:
 		annual_newspaper = AnnualNewspaperDialog.new()
 		app.add_child(annual_newspaper)
+		annual_newspaper.achievement_requested.connect(achievements.open_register)
 		annual_newspaper.location_requested.connect(func(point: Vector2i) -> void:
 			if _annual_review_available() and point.x >= 0:
 				app.menus.select_view(CityViewMode.Mode.CITY)
 				app.camera_input.center_map_on_tile(point))
 	annual_newspaper.theme = AppUiTheme.current()
 	app.city_status_bar.clear_annual_review_notice()
-	annual_newspaper.open(annual_review)
+	annual_newspaper.open(annual_review, achievements.ledger)
 
 
 func _open_newspaper(id: int, opinion_subject: int) -> void:

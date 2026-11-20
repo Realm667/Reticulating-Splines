@@ -506,6 +506,8 @@ func _record_building(
 	var building_name: String = Tools.tool(building_group, building_subtool).name
 	if not scurk_tool_mode and app.reports.annual_review.city == app.document_state.city:
 		app.reports.annual_review.record_building(building)
+	if not scurk_tool_mode:
+		app.reports.achievements.record_mayor_house(building)
 	app.tool_state.last_edit_command = building
 	_publish_utility_usage(building)
 	var stadium_team_pending := building.stadium_team_selection_required

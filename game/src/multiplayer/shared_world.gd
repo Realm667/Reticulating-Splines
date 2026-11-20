@@ -39,6 +39,7 @@ func open(document: Sc2File) -> bool:
 		return false
 	template = document.duplicate_document()
 	template.sc2x_extra_entries.erase("multiplayer.json")
+	template.sc2x_extra_entries.erase(CityAchievementLedger.ENTRY)
 	owners.resize(city.map_size * city.map_size)
 	owners.fill(0)
 	protection.resize(owners.size())

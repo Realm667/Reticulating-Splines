@@ -294,6 +294,7 @@ static func clear_neighbors(document: Sc2File) -> void:
 
 static func clean_copy(document: Sc2File) -> Sc2File:
 	var copy := document.duplicate_document(true)
+	copy.sc2x_extra_entries.erase(CityAchievementLedger.ENTRY)
 	for entry: String in copy.sc2x_extra_entries.keys():
 		if entry == ENTRY or entry == TEMPLATE_ENTRY or entry == "multiplayer.json" or entry.begins_with(PREFIX):
 			copy.sc2x_extra_entries.erase(entry)

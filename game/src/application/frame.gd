@@ -16,6 +16,7 @@ func _init(application: CityApplication) -> void:
 
 
 func process(delta: float) -> void:
+	app.reports.achievements.process()
 	if app.map_view != null:
 		app.map_view.presentation.set_upgrade_city(app.document_state.city)
 	if app.knowledge != null:

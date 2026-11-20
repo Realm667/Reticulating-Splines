@@ -32167,3 +32167,171 @@ msgstr "La API de prueba local no está disponible en multijugador."
 #: src/application/remote_api.gd
 msgid "The local test API is unavailable while signed in to Cloud."
 msgstr "La API de prueba local no está disponible con una sesión de Cloud iniciada."
+
+#. City achievements, supplemental RS interface text.
+msgid "City achievements"
+msgstr "Logros de la ciudad"
+
+#. City achievements, supplemental RS interface text.
+msgid "City achievement unlocked"
+msgstr "Logro de la ciudad desbloqueado"
+
+#. City achievements, supplemental RS interface text.
+msgid "Open city achievements"
+msgstr "Abrir logros de la ciudad"
+
+#. City achievements, supplemental RS interface text.
+msgid "City register of %s"
+msgstr "Registro municipal de %s"
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d achievements"
+msgstr "%d de %d logros"
+
+#. City achievements, supplemental RS interface text.
+msgid "City honours"
+msgstr "Distinciones municipales"
+
+#. City achievements, supplemental RS interface text.
+msgid "A Growing City"
+msgstr "Una ciudad en crecimiento"
+
+#. City achievements, supplemental RS interface text.
+msgid "Sound Finances"
+msgstr "Finanzas sólidas"
+
+#. City achievements, supplemental RS interface text.
+msgid "Debt Free"
+msgstr "Sin deudas"
+
+#. City achievements, supplemental RS interface text.
+msgid "Fully Connected"
+msgstr "Servicios bien conectados"
+
+#. City achievements, supplemental RS interface text.
+msgid "Congratulations, Mayor"
+msgstr "Enhorabuena, alcalde"
+
+#. City achievements, supplemental RS interface text.
+msgid "Rebuilt"
+msgstr "Reconstrucción"
+
+#. City achievements, supplemental RS interface text.
+msgid "Beyond the City Limits"
+msgstr "Más allá del término municipal"
+
+#. City achievements, supplemental RS interface text.
+msgid "One City, Two Centres"
+msgstr "Una ciudad, dos centros"
+
+#. City achievements, supplemental RS interface text.
+msgid "Reach 1,000, 10,000, 50,000 or 100,000 residents for the first time."
+msgstr "Alcanza por primera vez 1.000, 10.000, 50.000 o 100.000 habitantes."
+
+#. City achievements, supplemental RS interface text.
+msgid "Close three consecutive game years with a budget surplus."
+msgstr "Cierra tres años de juego consecutivos con superávit presupuestario."
+
+#. City achievements, supplemental RS interface text.
+msgid "Repay the last outstanding bond in your city."
+msgstr "Liquida el último bono pendiente de tu ciudad."
+
+#. City achievements, supplemental RS interface text.
+msgid "For twelve consecutive months, supply at least 95% of power consumers and 95% of water consumers in a city area with at least 5,000 residents."
+msgstr "Durante doce meses seguidos, abastece al menos al 95 % de los usuarios de electricidad y al 95 % de los de agua en una zona con un mínimo de 5.000 habitantes."
+
+#. City achievements, supplemental RS interface text.
+msgid "Build the Mayor’s House for the first time."
+msgstr "Construye la Casa del Alcalde por primera vez."
+
+#. City achievements, supplemental RS interface text.
+msgid "After a disaster damages buildings, restore both the built-up area and population from before the disaster."
+msgstr "Tras un desastre con daños en edificios, recupera tanto la superficie construida como la población anteriores."
+
+#. City achievements, supplemental RS interface text.
+msgid "Purchase your first additional city area."
+msgstr "Compra tu primera zona urbana adicional."
+
+#. City achievements, supplemental RS interface text.
+msgid "Reach at least 5,000 residents in each of two city areas you own."
+msgstr "Alcanza al menos 5.000 habitantes en cada una de dos zonas de tu propiedad."
+
+#. City achievements, supplemental RS interface text.
+msgid "Already fulfilled"
+msgstr "Ya cumplido"
+
+#. City achievements, supplemental RS interface text.
+msgid "%s %d"
+msgstr "%s de %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "%s residents"
+msgstr "%s habitantes"
+
+#. City achievements, supplemental RS interface text.
+msgid "Expanded only"
+msgstr "Solo en Expanded"
+
+#. City achievements, supplemental RS interface text.
+msgid "Tier %d of %d"
+msgstr "Nivel %d de %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d years"
+msgstr "%d de %d años"
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d months"
+msgstr "%d de %d meses"
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d areas"
+msgstr "%d de %d zonas"
+
+#. City achievements, supplemental RS interface text.
+msgid "Awarded to this city"
+msgstr "Otorgado a esta ciudad"
+
+#. City achievements, supplemental RS interface text.
+msgid "Next population milestone"
+msgstr "Próximo hito de población"
+
+#. City achievements, supplemental RS interface text.
+msgid "Consecutive budget surpluses"
+msgstr "Superávits presupuestarios consecutivos"
+
+#. City achievements, supplemental RS interface text.
+msgid "Outstanding bonds: %d"
+msgstr "Bonos pendientes: %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "Consecutive months of coverage"
+msgstr "Meses consecutivos de cobertura"
+
+#. City achievements, supplemental RS interface text.
+msgid "Power %d%% · Water %d%%"
+msgstr "Electricidad %d%% · Agua %d%%"
+
+#. City achievements, supplemental RS interface text.
+msgid "No building damage recorded for this area."
+msgstr "No se han registrado daños en edificios de esta zona."
+
+#. City achievements, supplemental RS interface text.
+msgid "City areas owned"
+msgstr "Zonas urbanas en propiedad"
+
+#. City achievements, supplemental RS interface text.
+msgid "Areas with at least 5,000 residents"
+msgstr "Zonas con al menos 5.000 habitantes"
+
+#. City achievements, supplemental RS interface text.
+msgid "%s · %s"
+msgstr "%s · %s"
+
+#. City achievements, supplemental RS interface text.
+msgid "%d · %s"
+msgstr "%d · %s"
+
+#. City achievements, supplemental RS interface text.
+msgid "%s · %s / %s"
+msgstr "%s · %s / %s"
