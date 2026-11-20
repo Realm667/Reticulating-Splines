@@ -11945,3 +11945,19 @@ msgstr "대기 오염: %s → %s"
 #. City achievements, supplemental RS interface text.
 msgid "Completed city years"
 msgstr "도시 창립 후 경과 연수"
+
+#. Profile-wide city achievements.
+msgid "Across all your cities"
+msgstr "내 모든 도시"
+
+#. Profile-wide city achievements.
+msgid "First earned in %s"
+msgstr "%s에서 처음 달성"
+
+#. Profile-wide city achievements.
+msgid "Not yet earned"
+msgstr "아직 달성하지 않음"
+
+#. Profile-wide city achievements.
+msgid "Already earned in another city"
+msgstr "다른 도시에서 이미 달성"

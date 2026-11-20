@@ -12,7 +12,9 @@ var city: CityState
 var ledger := CityAchievementLedger.new()
 var register: CityAchievementRegister
 var notice: CityAchievementNotice
+var overview: CityAchievementOverview
 var rail_station_count := 0
+var _profile: CityAchievementProfile
 var _pending: Array[Dictionary] = []
 var _retrospective := false
 var _before_buildings := PackedByteArray()
@@ -27,7 +29,7 @@ func available() -> bool:
 	return city != null and city == app.document_state.city and not app.coop.active() and not app.tool_state.landscape_editor
 
 
-func attach(value: CityState) -> void:
+func attach(value: CityState, snapshot := PackedByteArray()) -> void:
 	city = value
 	_pending.clear()
 	rail_station_count = 0
@@ -53,6 +55,18 @@ func attach(value: CityState) -> void:
 			_retrospective = ledger.award("rail_hub", CityAchievementLedger.UNKNOWN_DATE) or _retrospective
 	if city.age_in_days() >= CityAchievementLedger.JUBILEE_YEARS * DAYS:
 		_retrospective = ledger.award("jubilee", CityAchievementLedger.UNKNOWN_DATE) or _retrospective
+	if ledger.writable and ledger.city_key.is_empty():
+		if snapshot.is_empty() and not city.document.source_path.is_empty():
+			snapshot = city.document.content_snapshot()
+		if snapshot.is_empty():
+			ledger.city_key = Crypto.new().generate_random_bytes(32).hex_encode()
+		else:
+			var hash := HashingContext.new()
+			hash.start(HashingContext.HASH_SHA256)
+			hash.update(snapshot)
+			ledger.city_key = hash.finish().hex_encode()
+		_retrospective = true
+	_global_profile().record_city(ledger, display_name())
 
 
 func flush() -> void:
@@ -268,8 +282,26 @@ func open_register(id := "") -> void:
 	register.open(self, id)
 
 
+func open_overview() -> void:
+	if not is_instance_valid(overview):
+		overview = CityAchievementOverview.new()
+		app.main_overlays.add_child(overview)
+		overview.transient = true
+		overview.exclusive = true
+	overview.open(_global_profile())
+
+
+func _global_profile() -> CityAchievementProfile:
+	if _profile == null:
+		_profile = CityAchievementProfile.new(AppPaths.path("city-achievements.cfg"))
+	return _profile
+
+
 func queue_notice(id: String, stage := -1) -> void:
-	_pending.append({"id": id, "stage": stage})
+	var profile := _global_profile()
+	var previously_earned := profile.earned_elsewhere(CityAchievementProfile.key_for(id, stage), ledger.city_key)
+	profile.record_city(ledger, display_name())
+	_pending.append({"id": id, "stage": stage, "repeat": previously_earned})
 
 
 func process() -> void:
@@ -286,4 +318,4 @@ func process() -> void:
 	var item: Dictionary = _pending.pop_front()
 	var tip := app.knowledge.card if app.knowledge != null and not app.knowledge.top else null
 	var extra := int(tip.size.y) + 8 if is_instance_valid(tip) and tip.visible else 0
-	notice.show_award(item.id, item.stage, extra)
+	notice.show_award(item.id, item.stage, extra, item.repeat)

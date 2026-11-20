@@ -11,6 +11,7 @@ signal settings_requested
 signal scurk_requested
 signal about_requested
 signal multiplayer_requested
+signal achievements_requested
 signal exit_requested
 
 const BUTTON_LABELS := [
@@ -23,6 +24,7 @@ const BUTTON_LABELS := [
 	"About OpenSC2K",
 	"Exit",
 	"Multiplayer",
+	"City Achievements",
 ]
 
 var assets_ready := true
@@ -47,6 +49,8 @@ func _ready() -> void:
 	theme_changed.connect(_refresh_import_style)
 	import_button.pressed.connect(button_clicked.emit)
 	import_button.pressed.connect(import_assets_requested.emit)
+	resized.connect(_fit_menu)
+	_fit_menu()
 
 	for index in BUTTON_LABELS.size():
 		var button_name: String = BUTTON_LABELS[index].replace(" ", "")
@@ -113,6 +117,19 @@ func _emit_action(index: int) -> void:
 			exit_requested.emit()
 		8:
 			multiplayer_requested.emit()
+		9:
+			achievements_requested.emit()
+
+
+func _fit_menu() -> void:
+	var content: VBoxContainer = $Center/Panel/Content
+	var compact := size.y < 790
+	content.add_theme_constant_override("separation", 6 if compact else 12)
+	var logo: TextureRect = content.get_node("GameTitle")
+	logo.custom_minimum_size.y = 84 if compact else 140
+	for child in content.get_children():
+		if child is Button:
+			child.custom_minimum_size.y = 33 if compact else 42
 
 
 func set_assets_ready(value: bool) -> void:

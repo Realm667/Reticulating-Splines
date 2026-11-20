@@ -56,7 +56,7 @@ static func population_goal(stage: int) -> String:
 	return TranslationServer.translate("%s residents") % MultiplayerScoreboard.number(CityAchievementLedger.POPULATION_GOALS[stage])
 
 
-static func seal(id: String, diameter: int, awarded: bool, paper := false) -> PanelContainer:
+static func seal(id: String, diameter: int, awarded: bool, paper := false, monochrome := false) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(diameter, diameter)
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -72,9 +72,13 @@ static func seal(id: String, diameter: int, awarded: bool, paper := false) -> Pa
 	panel.add_theme_stylebox_override("panel", box)
 	var icon := TextureRect.new()
 	icon.texture = ICONS[id]
+	if monochrome:
+		icon.texture = NewspaperPage.grayscale(icon.texture)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.modulate = Color("#873d30") if paper else (Color("#f6cc83") if awarded else Color("#c1cbd0"))
+	if monochrome:
+		icon.modulate = Color("#eeeeee")
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(icon)
 	return panel

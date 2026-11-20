@@ -42625,3 +42625,19 @@ msgstr "Pollution atmosphérique : %s → %s"
 #. City achievements, supplemental RS interface text.
 msgid "Completed city years"
 msgstr "Années révolues de la ville"
+
+#. Profile-wide city achievements.
+msgid "Across all your cities"
+msgstr "Toutes vos villes"
+
+#. Profile-wide city achievements.
+msgid "First earned in %s"
+msgstr "Obtenu pour la première fois à %s"
+
+#. Profile-wide city achievements.
+msgid "Not yet earned"
+msgstr "Pas encore obtenu"
+
+#. Profile-wide city achievements.
+msgid "Already earned in another city"
+msgstr "Déjà obtenu dans une autre ville"

@@ -12275,3 +12275,19 @@ msgstr ""
 #. City achievements, supplemental RS interface text.
 msgid "Completed city years"
 msgstr ""
+
+#. Profile-wide city achievements.
+msgid "Across all your cities"
+msgstr ""
+
+#. Profile-wide city achievements.
+msgid "First earned in %s"
+msgstr ""
+
+#. Profile-wide city achievements.
+msgid "Not yet earned"
+msgstr ""
+
+#. Profile-wide city achievements.
+msgid "Already earned in another city"
+msgstr ""

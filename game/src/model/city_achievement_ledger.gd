@@ -21,6 +21,7 @@ const MAX_BYTES := 16384
 const MAX_DAY := 0xffffffff
 
 var earned: Dictionary[String, int] = {}
+var city_key := ""
 var growth_days := PackedInt64Array()
 var budget_year := -1
 var budget_streak := 0
@@ -53,6 +54,8 @@ static func read(document: Sc2File) -> CityAchievementLedger:
 	if not data is Dictionary or data.get("version") != VERSION:
 		ledger.writable = false
 		return ledger
+	if valid_city_key(data.get("city_key")):
+		ledger.city_key = data.city_key
 	var days: Variant = data.get("growth")
 	if days is Array:
 		for day: Variant in days.slice(0, POPULATION_GOALS.size()):
@@ -107,10 +110,14 @@ static func _integer(value: Variant, low: int, high: int) -> int:
 	return int(value) if (value is int or value is float) and value >= low and value <= high and value == floor(value) else low
 
 
+static func valid_city_key(value: Variant) -> bool:
+	return value is String and value.length() == 64 and value.is_valid_hex_number(false)
+
+
 func store(document: Sc2File) -> void:
 	if not writable:
 		return
-	var raw := JSON.stringify({"version": VERSION, "earned": earned, "growth": Array(growth_days),
+	var raw := JSON.stringify({"version": VERSION, "city_key": city_key, "earned": earned, "growth": Array(growth_days),
 		"budget_year": budget_year, "budget_streak": budget_streak, "budget_balances": Array(budget_balances),
 		"utility_month": utility_month, "utility_streak": utility_streak, "power_month": power_month,
 		"power_area": power_area, "utility_area": utility_area,

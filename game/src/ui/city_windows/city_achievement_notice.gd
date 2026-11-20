@@ -6,6 +6,7 @@ signal requested(id: String)
 
 const View = preload("res://src/ui/city_windows/city_achievement_presentation.gd")
 var _row: HBoxContainer
+var _caption: Label
 var _title: Label
 var _award_id := ""
 var _animation: Tween
@@ -15,14 +16,6 @@ func _ready() -> void:
 	hide()
 	focus_mode = Control.FOCUS_NONE
 	z_index = 8
-	for state: String in ["normal", "hover", "pressed", "focus"]:
-		var box := StyleBoxFlat.new()
-		box.bg_color = Color("#322c22") if state == "normal" else Color("#403520")
-		box.border_color = Color("#d2ab65")
-		box.set_border_width_all(1)
-		box.border_width_left = 3
-		box.set_corner_radius_all(5)
-		add_theme_stylebox_override(state, box)
 	_row = HBoxContainer.new()
 	_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_row.offset_left = 12
@@ -36,14 +29,12 @@ func _ready() -> void:
 	text_stack.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	text_stack.add_theme_constant_override("separation", 1)
 	_row.add_child(text_stack)
-	var caption := Label.new()
-	caption.text = "City achievement unlocked"
-	caption.add_theme_color_override("font_color", Color("#e5bd78"))
-	caption.add_theme_font_size_override("font_size", 12)
-	text_stack.add_child(caption)
+	_caption = Label.new()
+	_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_caption.add_theme_font_size_override("font_size", 12)
+	text_stack.add_child(_caption)
 	_title = Label.new()
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_title.add_theme_color_override("font_color", Color("#fff4dc"))
 	_title.add_theme_font_size_override("font_size", 16)
 	text_stack.add_child(_title)
 	pressed.connect(func() -> void:
@@ -52,14 +43,27 @@ func _ready() -> void:
 		requested.emit(id))
 
 
-func show_award(id: String, stage: int, vertical_inset: int) -> void:
+func show_award(id: String, stage: int, vertical_inset: int, repeat := false) -> void:
 	dismiss()
 	_award_id = id
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color("#2c3137") if repeat else Color("#322c22")
+		if state != "normal":
+			box.bg_color = Color("#373e45") if repeat else Color("#403520")
+		box.border_color = Color("#858e98") if repeat else Color("#d2ab65")
+		box.set_border_width_all(1)
+		box.border_width_left = 3
+		box.set_corner_radius_all(5)
+		add_theme_stylebox_override(state, box)
+	_caption.text = tr("Already earned in another city") if repeat else tr("City achievement unlocked")
+	_caption.add_theme_color_override("font_color", Color("#bec7ce") if repeat else Color("#e5bd78"))
+	_title.add_theme_color_override("font_color", Color("#e2e7ec") if repeat else Color("#fff4dc"))
 	if _row.get_child_count() > 1:
 		var previous := _row.get_child(0)
 		_row.remove_child(previous)
 		previous.queue_free()
-	var stamp := View.seal(id, 46, true)
+	var stamp := View.seal(id, 46, not repeat, false, repeat)
 	_row.add_child(stamp)
 	_row.move_child(stamp, 0)
 	_title.text = tr("%s · %s") % [View.label(id), View.population_goal(stage)] if id == "growth" and stage >= 0 else View.label(id)

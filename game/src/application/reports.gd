@@ -323,8 +323,8 @@ func on_newspaper_menu(id: int) -> void:
 	_open_newspaper(id, subject)
 
 
-func attach_annual_review(city: CityState) -> void:
-	achievements.attach(city)
+func attach_annual_review(city: CityState, snapshot := PackedByteArray()) -> void:
+	achievements.attach(city, snapshot)
 	if is_instance_valid(annual_newspaper):
 		annual_newspaper.hide()
 	if app.city_status_bar != null:

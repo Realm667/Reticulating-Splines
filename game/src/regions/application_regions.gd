@@ -602,10 +602,10 @@ func _activate_staged(staged: RegionCampaign, id: String, path: String, write: b
 		var target := staged.documents[id]
 		var achievement_state := app.reports.achievements.ledger
 		var raw := source.sc2x_extra_entries.get(CityAchievementLedger.ENTRY, PackedByteArray()) as PackedByteArray
-		if not raw.is_empty():
-			target.sc2x_extra_entries[CityAchievementLedger.ENTRY] = raw
-		elif achievement_state.writable and not achievement_state.growth_days.is_empty():
+		if achievement_state.writable and not achievement_state.city_key.is_empty():
 			achievement_state.store(target)
+		elif not raw.is_empty():
+			target.sc2x_extra_entries[CityAchievementLedger.ENTRY] = raw
 		if purchased:
 			var staged_achievements := CityAchievementLedger.read(target)
 			award_expansion = staged_achievements.award("expansion", staged.current_day)
