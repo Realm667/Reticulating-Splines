@@ -8,9 +8,15 @@ const ENTRY := "city-achievements.json"
 const CLASSIC_CHUNK := "RSAC"
 const VERSION := 1
 const UNKNOWN_DATE := -1
-const IDS := ["growth", "budget", "debt", "utilities", "mayor", "recovery", "expansion", "centres"]
+const IDS := ["growth", "budget", "debt", "utilities", "mayor", "recovery", "expansion", "centres",
+	"rail_hub", "education", "clean_air", "jubilee"]
 const POPULATION_GOALS := [1000, 10000, 50000, 100000]
 const EXPANDED_IDS := ["expansion", "centres"]
+const EDUCATION_GOAL := 110
+const EDUCATION_POPULATION := 10000
+const EDUCATION_YEARS := 3
+const JUBILEE_YEARS := 25
+const POLLUTION_REDUCTION := 25
 const MAX_BYTES := 16384
 const MAX_DAY := 0xffffffff
 
@@ -27,6 +33,7 @@ var utility_area := ""
 var power_coverage := -1
 var water_coverage := -1
 var recoveries: Dictionary[String, Dictionary] = {}
+var civic_years: Dictionary[String, Dictionary] = {}
 var writable := true
 
 
@@ -78,6 +85,21 @@ static func read(document: Sc2File) -> CityAchievementLedger:
 			if area > 0:
 				ledger.recoveries[key] = {"area": area, "population": _integer(target.get("population"), 0, MAX_DAY * 2),
 					"damage": target.get("damage") == true}
+	var saved_years: Variant = data.get("civic_years")
+	if saved_years is Dictionary:
+		for key: Variant in saved_years.keys().slice(0, 49):
+			if not key is String or str(key).length() > 16 or not saved_years[key] is Dictionary:
+				continue
+			var record: Dictionary = saved_years[key]
+			ledger.civic_years[key] = {
+				"year": _integer(record.get("year"), -1, 100000000),
+				"education": _integer(record.get("education"), 0, 255),
+				"education_years": _integer(record.get("education_years"), 0, EDUCATION_YEARS),
+				"pollution": _integer(record.get("pollution"), 0, MAX_DAY),
+				"population": _integer(record.get("population"), 0, MAX_DAY * 2),
+				"baseline_pollution": _integer(record.get("baseline_pollution"), 0, MAX_DAY),
+				"baseline_population": _integer(record.get("baseline_population"), 0, MAX_DAY * 2),
+			}
 	return ledger
 
 
@@ -92,7 +114,8 @@ func store(document: Sc2File) -> void:
 		"budget_year": budget_year, "budget_streak": budget_streak, "budget_balances": Array(budget_balances),
 		"utility_month": utility_month, "utility_streak": utility_streak, "power_month": power_month,
 		"power_area": power_area, "utility_area": utility_area,
-		"power_coverage": power_coverage, "water_coverage": water_coverage, "recovery": recoveries}).to_utf8_buffer()
+		"power_coverage": power_coverage, "water_coverage": water_coverage, "recovery": recoveries,
+		"civic_years": civic_years}).to_utf8_buffer()
 	if document.is_sc2x():
 		document.sc2x_extra_entries[ENTRY] = raw
 		return
@@ -217,3 +240,27 @@ func awards_in_year(founding_year: int, year: int) -> Array[Dictionary]:
 			result.append({"id": id, "day": day})
 	result.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.day < b.day)
 	return result
+
+
+func record_civic_year(area: String, year: int, population: int, education: int, pollution: int, day: int) -> bool:
+	if not writable or (qualifies("education") and qualifies("clean_air")):
+		return false
+	var previous: Dictionary = civic_years.get(area, {})
+	var previous_year := int(previous.get("year", -1))
+	if year <= previous_year:
+		return false
+	var streak := int(previous.get("education_years", 0)) if previous_year + 1 == year else 0
+	streak = mini(streak + 1, EDUCATION_YEARS) if education >= EDUCATION_GOAL and population >= EDUCATION_POPULATION else 0
+	if streak >= EDUCATION_YEARS:
+		award("education", day)
+	var baseline := int(previous.get("baseline_pollution", 0))
+	var baseline_population := int(previous.get("baseline_population", 0))
+	if baseline > 0 and population >= baseline_population and pollution * 100 <= baseline * (100 - POLLUTION_REDUCTION):
+		award("clean_air", day)
+	elif baseline == 0 and pollution > 0 and population > 0:
+		baseline = pollution
+		baseline_population = population
+	civic_years[area] = {"year": year, "education": education, "education_years": streak,
+		"population": population, "pollution": pollution,
+		"baseline_pollution": baseline, "baseline_population": baseline_population}
+	return true

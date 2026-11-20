@@ -11,6 +11,7 @@ var _header: Label
 var _city_context: Label
 var _total: Label
 var _body: BoxContainer
+var _roster_scroll: ScrollContainer
 var _roster: VBoxContainer
 var _detail: VBoxContainer
 var _rows: Dictionary[String, Button] = {}
@@ -43,15 +44,21 @@ func _ready() -> void:
 	column.add_child(scroll)
 	_body = BoxContainer.new()
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body.add_theme_constant_override("separation", 12)
 	scroll.add_child(_body)
 	var roster_panel := PanelContainer.new()
 	roster_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	roster_panel.size_flags_stretch_ratio = 1.42
 	_body.add_child(roster_panel)
+	_roster_scroll = ScrollContainer.new()
+	_roster_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_roster_scroll.follow_focus = true
+	roster_panel.add_child(_roster_scroll)
 	_roster = VBoxContainer.new()
+	_roster.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_roster.add_theme_constant_override("separation", 2)
-	roster_panel.add_child(_roster)
+	_roster_scroll.add_child(_roster)
 	var detail_panel := PanelContainer.new()
 	detail_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -94,6 +101,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _layout() -> void:
 	_body.vertical = size.x < 625
+	_roster_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if _body.vertical else ScrollContainer.SCROLL_MODE_AUTO
 
 
 func refresh() -> void:
@@ -156,6 +164,9 @@ func _summary(id: String, expanded: bool, ledger: CityAchievementLedger) -> Stri
 		"budget": return tr("%d of %d years") % [ledger.budget_streak, 3]
 		"utilities": return tr("%d of %d months") % [ledger.utility_streak, 12]
 		"centres": return tr("%d of %d areas") % [_source.populated_area_count(), 2]
+		"rail_hub": return tr("%d of %d stations") % [_source.rail_station_count, AchievementRailNetwork.STATION_GOAL]
+		"education": return tr("%d of %d years") % [int(ledger.civic_years.get(_source.area_id(), {}).get("education_years", 0)), Ledger.EDUCATION_YEARS]
+		"jubilee": return tr("%d of %d years") % [_completed_city_years(), Ledger.JUBILEE_YEARS]
 	return tr("In progress")
 
 
@@ -163,6 +174,7 @@ func _select(id: String) -> void:
 	_selected = id
 	for key: String in _rows:
 		_rows[key].set_pressed_no_signal(key == id)
+	_reveal_selection.call_deferred()
 	_clear(_detail)
 	var ledger := _source.ledger
 	var unavailable := id in Ledger.EXPANDED_IDS and not ExpandedRules.enabled(_source.city.document)
@@ -184,6 +196,11 @@ func _select(id: String) -> void:
 		_detail.add_child(_label(tr("Awarded to this city"), 13))
 		return
 	_add_progress(id, ledger)
+
+
+func _reveal_selection() -> void:
+	if visible and not _body.vertical and _rows.has(_selected):
+		_roster_scroll.ensure_control_visible(_rows[_selected])
 
 
 func _add_progress(id: String, ledger: CityAchievementLedger) -> void:
@@ -217,6 +234,28 @@ func _add_progress(id: String, ledger: CityAchievementLedger) -> void:
 			_meter(tr("City areas owned"), _source.area_count(), 2)
 		"centres":
 			_meter(tr("Areas with at least 5,000 residents"), _source.populated_area_count(), 2)
+		"rail_hub":
+			_meter(tr("Stations connected to a neighbor"), _source.rail_station_count, AchievementRailNetwork.STATION_GOAL)
+		"education":
+			var latest: Dictionary = ledger.civic_years.get(_source.area_id(), {})
+			_meter(tr("Qualifying years in a row"), int(latest.get("education_years", 0)), Ledger.EDUCATION_YEARS)
+			if not latest.is_empty():
+				_detail.add_child(_label(tr("Last education index: %d") % int(latest.education), 13))
+		"clean_air":
+			var latest: Dictionary = ledger.civic_years.get(_source.area_id(), {})
+			if int(latest.get("baseline_pollution", 0)) <= 0:
+				_detail.add_child(_label(tr("Waiting for the first annual pollution baseline."), 13))
+			else:
+				_detail.add_child(_label(tr("Air pollution: %s → %s") % [MultiplayerScoreboard.number(latest.baseline_pollution),
+					MultiplayerScoreboard.number(latest.pollution)], 13))
+				_detail.add_child(_label(tr("Population: %s → %s") % [MultiplayerScoreboard.number(latest.baseline_population),
+					MultiplayerScoreboard.number(latest.population)], 13))
+		"jubilee":
+			_meter(tr("Completed city years"), _completed_city_years(), Ledger.JUBILEE_YEARS)
+
+
+func _completed_city_years() -> int:
+	return _source.city.current_year() - _source.city.founding_year()
 
 
 func _meter(caption: String, value: int, goal: int) -> void:

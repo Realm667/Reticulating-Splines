@@ -12,6 +12,7 @@ var city: CityState
 var ledger := CityAchievementLedger.new()
 var register: CityAchievementRegister
 var notice: CityAchievementNotice
+var rail_station_count := 0
 var _pending: Array[Dictionary] = []
 var _retrospective := false
 var _before_buildings := PackedByteArray()
@@ -29,6 +30,7 @@ func available() -> bool:
 func attach(value: CityState) -> void:
 	city = value
 	_pending.clear()
+	rail_station_count = 0
 	_before_buildings = PackedByteArray()
 	_retrospective = false
 	if is_instance_valid(notice):
@@ -45,6 +47,12 @@ func attach(value: CityState) -> void:
 		_retrospective = ledger.award("expansion", CityAchievementLedger.UNKNOWN_DATE) or _retrospective
 	if populated_area_count() >= 2:
 		_retrospective = ledger.award("centres", CityAchievementLedger.UNKNOWN_DATE) or _retrospective
+	if not ledger.qualifies("rail_hub"):
+		rail_station_count = AchievementRailNetwork.connected_stations(city)
+		if rail_station_count >= AchievementRailNetwork.STATION_GOAL:
+			_retrospective = ledger.award("rail_hub", CityAchievementLedger.UNKNOWN_DATE) or _retrospective
+	if city.age_in_days() >= CityAchievementLedger.JUBILEE_YEARS * DAYS:
+		_retrospective = ledger.award("jubilee", CityAchievementLedger.UNKNOWN_DATE) or _retrospective
 
 
 func flush() -> void:
@@ -76,6 +84,7 @@ func observe(tick: SimulationTickResult) -> void:
 			changed = ledger.settle_budget(fiscal_year, budget.funds_after - budget.funds_before, maxi(0, day.day - 1)) or changed
 			if not already and ledger.qualifies("budget"):
 				queue_notice("budget")
+			changed = _record_civic_year(area, fiscal_year, maxi(0, day.day - 1)) or changed
 		var power := day.phase_results.get("power") as PowerPhase.Result
 		if power != null and power.ok:
 			changed = ledger.record_power(day.day / MONTH, power.supplied_consumers, power.consumers, area) or changed
@@ -88,6 +97,8 @@ func observe(tick: SimulationTickResult) -> void:
 		var disaster := day.phase_results.get("disaster_start") as DisasterStartResult
 		if disaster != null:
 			disaster_started(disaster)
+		if day.complete and day.phase_results.has("milestones"):
+			check_rail_hub()
 	if not tick.day_results.is_empty():
 		changed = ledger.update_growth(total_population(), date) or changed
 		if ledger.growth_days.size() > stage_count:
@@ -95,6 +106,10 @@ func observe(tick: SimulationTickResult) -> void:
 		if not ledger.qualifies("centres") and populated_area_count() >= 2 and ledger.award("centres", date):
 			changed = true
 			queue_notice("centres")
+		var anniversary := CityAchievementLedger.JUBILEE_YEARS * DAYS
+		if date >= anniversary and ledger.award("jubilee", anniversary):
+			changed = true
+			queue_notice("jubilee")
 	if ledger.recoveries.has(area):
 		if not ledger.recoveries[area].damage and _damage_in(tick.disaster_results):
 			changed = ledger.mark_damage(area) or changed
@@ -107,6 +122,29 @@ func observe(tick: SimulationTickResult) -> void:
 	_before_buildings = PackedByteArray()
 	if changed:
 		_persist()
+
+
+func _record_civic_year(area: String, fiscal_year: int, complete_day: int) -> bool:
+	var had_education := ledger.qualifies("education")
+	var had_clean_air := ledger.qualifies("clean_air")
+	var change := ledger.record_civic_year(area, fiscal_year, city.population(),
+		city.document.misc_u32(Sc2MiscLayout.WORKFORCE_EDUCATION), city.document.misc_u32(Sc2MiscLayout.CITY_POLLUTION), complete_day)
+	if not had_education and ledger.qualifies("education"):
+		queue_notice("education")
+	if not had_clean_air and ledger.qualifies("clean_air"):
+		queue_notice("clean_air")
+	return change
+
+
+func check_rail_hub() -> void:
+	if not available() or ledger.qualifies("rail_hub"):
+		return
+	var previous := rail_station_count
+	rail_station_count = AchievementRailNetwork.connected_stations(city)
+	if rail_station_count >= AchievementRailNetwork.STATION_GOAL:
+		_award("rail_hub")
+	elif previous != rail_station_count and is_instance_valid(register) and register.visible:
+		register.refresh()
 
 
 func _damage_in(updates: Array[DisasterMapResult]) -> bool:
@@ -223,6 +261,7 @@ func display_name() -> String:
 func open_register(id := "") -> void:
 	if not available():
 		return
+	check_rail_hub()
 	if register == null:
 		register = CityAchievementRegister.new()
 		app.add_child(register)

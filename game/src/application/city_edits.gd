@@ -508,6 +508,8 @@ func _record_building(
 		app.reports.annual_review.record_building(building)
 	if not scurk_tool_mode:
 		app.reports.achievements.record_mayor_house(building)
+		if not building.free_mode and building.tile_id == BuildingTileIds.RAIL_STATION:
+			app.reports.achievements.check_rail_hub()
 	app.tool_state.last_edit_command = building
 	_publish_utility_usage(building)
 	var stadium_team_pending := building.stadium_team_selection_required

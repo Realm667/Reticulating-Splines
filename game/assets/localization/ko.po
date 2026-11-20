@@ -11885,3 +11885,63 @@ msgstr "%d · %s"
 #. City achievements, supplemental RS interface text.
 msgid "%s · %s / %s"
 msgstr "%s · %s / %s"
+
+#. City achievements, supplemental RS interface text.
+msgid "Rail Hub"
+msgstr "철도 거점"
+
+#. City achievements, supplemental RS interface text.
+msgid "City of Learning"
+msgstr "배움의 도시"
+
+#. City achievements, supplemental RS interface text.
+msgid "Clean Air"
+msgstr "깨끗한 공기"
+
+#. City achievements, supplemental RS interface text.
+msgid "Silver City Jubilee"
+msgstr "도시 창립 25주년"
+
+#. City achievements, supplemental RS interface text.
+msgid "Connect three railway stations to one rail network with a connection to a neighboring city."
+msgstr "철도역 3곳을 이웃 도시와 연결된 하나의 철도망에 연결하세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "Finish three consecutive years with at least 10,000 residents and an education index of 110 or higher in one city area."
+msgstr "같은 도시 구역에서 3년 연속 연말에 인구 10,000명 이상과 교육 지수 110 이상을 달성하세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "Reduce annual air pollution in one city area by at least 25% from its first recorded baseline, with at least the same population."
+msgstr "한 도시 구역에서 인구를 유지하거나 늘리면서 연간 대기 오염을 첫 기록 대비 25% 이상 줄이세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "Complete 25 game years since the city was founded."
+msgstr "도시를 창립한 뒤 게임 내 25년을 보내세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d stations"
+msgstr "철도역 %d / %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "Stations connected to a neighbor"
+msgstr "이웃 도시와 연결된 철도역"
+
+#. City achievements, supplemental RS interface text.
+msgid "Qualifying years in a row"
+msgstr "조건을 충족한 연속 연도"
+
+#. City achievements, supplemental RS interface text.
+msgid "Last education index: %d"
+msgstr "최근 교육 지수: %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "Waiting for the first annual pollution baseline."
+msgstr "첫 연간 대기 오염 기준값을 기다리는 중입니다."
+
+#. City achievements, supplemental RS interface text.
+msgid "Air pollution: %s → %s"
+msgstr "대기 오염: %s → %s"
+
+#. City achievements, supplemental RS interface text.
+msgid "Completed city years"
+msgstr "도시 창립 후 경과 연수"

@@ -42565,3 +42565,63 @@ msgstr "%d · %s"
 #. City achievements, supplemental RS interface text.
 msgid "%s · %s / %s"
 msgstr "%s · %s / %s"
+
+#. City achievements, supplemental RS interface text.
+msgid "Rail Hub"
+msgstr "Nœud ferroviaire"
+
+#. City achievements, supplemental RS interface text.
+msgid "City of Learning"
+msgstr "Ville du savoir"
+
+#. City achievements, supplemental RS interface text.
+msgid "Clean Air"
+msgstr "Air pur"
+
+#. City achievements, supplemental RS interface text.
+msgid "Silver City Jubilee"
+msgstr "Jubilé d’argent de la ville"
+
+#. City achievements, supplemental RS interface text.
+msgid "Connect three railway stations to one rail network with a connection to a neighboring city."
+msgstr "Raccordez trois gares à un même réseau ferré relié à une ville voisine."
+
+#. City achievements, supplemental RS interface text.
+msgid "Finish three consecutive years with at least 10,000 residents and an education index of 110 or higher in one city area."
+msgstr "Clôturez trois années consécutives avec au moins 10 000 habitants et un indice d’éducation d’au moins 110 dans le même secteur."
+
+#. City achievements, supplemental RS interface text.
+msgid "Reduce annual air pollution in one city area by at least 25% from its first recorded baseline, with at least the same population."
+msgstr "Réduisez d’au moins 25 % la pollution atmosphérique annuelle d’un secteur par rapport à sa première valeur enregistrée, en maintenant au moins la même population."
+
+#. City achievements, supplemental RS interface text.
+msgid "Complete 25 game years since the city was founded."
+msgstr "Accomplissez 25 années de jeu depuis la fondation de la ville."
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d stations"
+msgstr "%d gares sur %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "Stations connected to a neighbor"
+msgstr "Gares reliées à une ville voisine"
+
+#. City achievements, supplemental RS interface text.
+msgid "Qualifying years in a row"
+msgstr "Années consécutives répondant aux critères"
+
+#. City achievements, supplemental RS interface text.
+msgid "Last education index: %d"
+msgstr "Dernier indice d’éducation : %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "Waiting for the first annual pollution baseline."
+msgstr "En attente du premier relevé annuel de pollution."
+
+#. City achievements, supplemental RS interface text.
+msgid "Air pollution: %s → %s"
+msgstr "Pollution atmosphérique : %s → %s"
+
+#. City achievements, supplemental RS interface text.
+msgid "Completed city years"
+msgstr "Années révolues de la ville"

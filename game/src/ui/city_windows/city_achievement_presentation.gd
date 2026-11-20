@@ -8,6 +8,7 @@ const NAMES := {
 	"growth": "A Growing City", "budget": "Sound Finances", "debt": "Debt Free",
 	"utilities": "Fully Connected", "mayor": "Congratulations, Mayor", "recovery": "Rebuilt",
 	"expansion": "Beyond the City Limits", "centres": "One City, Two Centres",
+	"rail_hub": "Rail Hub", "education": "City of Learning", "clean_air": "Clean Air", "jubilee": "Silver City Jubilee",
 }
 const RULES := {
 	"growth": "Reach 1,000, 10,000, 50,000 or 100,000 residents for the first time.",
@@ -18,6 +19,10 @@ const RULES := {
 	"recovery": "After a disaster damages buildings, restore both the built-up area and population from before the disaster.",
 	"expansion": "Purchase your first additional city area.",
 	"centres": "Reach at least 5,000 residents in each of two city areas you own.",
+	"rail_hub": "Connect three railway stations to one rail network with a connection to a neighboring city.",
+	"education": "Finish three consecutive years with at least 10,000 residents and an education index of 110 or higher in one city area.",
+	"clean_air": "Reduce annual air pollution in one city area by at least 25% from its first recorded baseline, with at least the same population.",
+	"jubilee": "Complete 25 game years since the city was founded.",
 }
 const ICONS := {
 	"growth": preload("res://src/ui/city_windows/icons/reports/population.svg"),
@@ -28,6 +33,10 @@ const ICONS := {
 	"recovery": preload("res://src/ui/city_windows/icons/reports/construction.svg"),
 	"expansion": preload("res://src/multiplayer/icons/land_buy.svg"),
 	"centres": preload("res://src/ui/city_windows/icons/reports/city.svg"),
+	"rail_hub": preload("res://src/ui/city_windows/icons/reports/transit.svg"),
+	"education": preload("res://src/ui/shell/icons/education.svg"),
+	"clean_air": preload("res://src/ui/city_windows/icons/reports/pollution.svg"),
+	"jubilee": preload("res://src/multiplayer/icons/crown.svg"),
 }
 
 

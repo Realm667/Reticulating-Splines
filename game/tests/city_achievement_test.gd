@@ -73,5 +73,55 @@ func _run() -> void:
 	assert(not future.award("debt", 1))
 	future.store(reopened)
 	assert(reopened.sc2x_extra_entries[CityAchievementLedger.ENTRY] == unknown_schema)
+	_test_civic_years()
+	_test_rail_network()
 	print("PASS: city-owned achievement rules, dates, no duplicate unlocks, Classic/SC2X round trip and future schema preservation")
 	quit()
+
+
+func _test_civic_years() -> void:
+	var ledger := CityAchievementLedger.new()
+	assert(ledger.record_civic_year("north", 1920, 10000, 110, 120, 6299))
+	assert(not ledger.record_civic_year("north", 1920, 10000, 110, 90, 6299))
+	ledger.record_civic_year("south", 1921, 10000, 110, 88, 6599)
+	ledger.record_civic_year("north", 1922, 9999, 120, 90, 6899)
+	assert(not ledger.qualifies("clean_air"))
+	assert(ledger.civic_years.north.education_years == 0)
+	ledger.record_civic_year("north", 1923, 10000, 109, 91, 7199)
+	assert(not ledger.qualifies("clean_air"))
+	ledger.record_civic_year("north", 1924, 10000, 110, 90, 7499)
+	assert(ledger.earned.clean_air == 7499)
+	ledger.record_civic_year("north", 1925, 10100, 111, 89, 7799)
+	assert(not ledger.qualifies("education"))
+	var classic := EmptyCityTemplate.create()
+	ledger.store(classic)
+	var loaded := CityAchievementLedger.read(classic)
+	assert(loaded.civic_years.north.baseline_pollution == 120)
+	assert(loaded.civic_years.south.baseline_pollution == 88)
+	assert(loaded.record_civic_year("north", 1926, 10000, 110, 80, 8099))
+	assert(loaded.earned.education == 8099)
+	assert(loaded.award("jubilee", 25 * CityCalendar.DAYS_PER_YEAR))
+	assert(loaded.awards_in_year(1900, 1925).any(func(award: Dictionary) -> bool: return award.id == "jubilee"))
+	var archive := Sc2xDocument.from_legacy(classic)
+	assert(archive.ok, archive.error)
+	assert(CityAchievementLedger.read(archive.document).civic_years.north.education_years == 2)
+
+
+func _test_rail_network() -> void:
+	var city := CityState.from_document(EmptyCityTemplate.create())
+	var corners := [Sc2ZoneLayout.CORNER_BOTTOM_LEFT[0], Sc2ZoneLayout.CORNER_TOP_RIGHT[0],
+		Sc2ZoneLayout.CORNER_BOTTOM_RIGHT[0], Sc2ZoneLayout.CORNER_TOP_LEFT[0]]
+	for along: int in [4, 12, 29]:
+		for x in 2:
+			for y in 2:
+				assert(city.set_building_id(9 + x, along + y, BuildingTileIds.RAIL_STATION))
+				assert(city.set_building_corners(9 + x, along + y, corners[x * 2 + y]))
+	for y in 40:
+		assert(city.set_building_id(8, y, BuildingTileIds.RAIL_STRAIGHT_1))
+	assert(AchievementRailNetwork.connected_stations(city) == 0)
+	assert(city.set_text_overlay_id(8, 0, Sc2OverlayLayout.CONNECTION_MARKER))
+	assert(AchievementRailNetwork.connected_stations(city) == 3)
+	assert(city.set_building_id(8, 22, BuildingTileIds.RAIL_STRAIGHT_2))
+	assert(AchievementRailNetwork.connected_stations(city) == 2, "Perpendicular tracks must not join components")
+	assert(city.set_building_id(8, 0, BuildingTileIds.RAIL_STRAIGHT_2))
+	assert(AchievementRailNetwork.connected_stations(city) == 0, "A marker needs a rail port facing the edge")
