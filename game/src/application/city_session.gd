@@ -59,7 +59,7 @@ func activate_document(
 	app.scurk_state.edit_history.clear()
 	app.budget.reset_pending_state()
 	app.document_state.city = loaded_city
-	app.reports.attach_annual_review(loaded_city)
+	app.reports.attach_annual_review(loaded_city, content_snapshot)
 	app.map_view.pending_loaded_center = Vector2i(-1, -1)
 
 	if not document.source_path.is_empty() or not document.sc2x_converted_from.is_empty():
@@ -163,7 +163,7 @@ func activate_document(
 
 	app.city_menu_bar.set_city_name(app.document_state.city.display_name(),
 		DebugFileInfo.city_tooltip(app.document_state.city.display_name(), app.document_state.current_document))
-	app.city_menu_bar.set_scenario_available(app.simulation_state.simulation_engine.scenario != null)
+	app.city_menu_bar.set_scenario_available(app.simulation_state.simulation_engine.scenario != null, app.reports.achievements.available())
 	app.reports.refresh_newspaper_menu()
 	app.interface.refresh_details()
 	app.status_label.theme_type_variation = ""

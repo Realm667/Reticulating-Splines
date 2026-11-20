@@ -31668,8 +31668,8 @@ msgid "Switch to Expanded"
 msgstr "Cambiar a Expanded"
 
 #. EXP supplementary translation; AI-assisted from English feature source.
-msgid "Expanded adds regions, eight metropolis rewards, building upgrades and a ten-year city chronicle. This city cannot return to Classic. Save a separate SC2X copy to keep your Classic city."
-msgstr "Expanded añade regiones, ocho recompensas metropolitanas, mejoras de edificios y una crónica de diez años de la ciudad. Esta ciudad no podrá volver a Classic. Guarda una copia SC2X aparte para conservar tu ciudad Classic."
+msgid "Expanded adds regions, eight metropolis rewards and building upgrades. This city cannot return to Classic. Save a separate SC2X copy to keep your Classic city."
+msgstr "Expanded añade regiones, ocho recompensas metropolitanas y mejoras de edificios. Esta ciudad no podrá volver a Classic. Guarda una copia SC2X aparte para conservar tu ciudad Classic."
 
 #. EXP supplementary translation; AI-assisted from English feature source.
 msgid "Expanded rules enabled."
@@ -32015,8 +32015,8 @@ msgid "Original city rules, 128 × 128 tiles and the full terrain feature set."
 msgstr "Reglas originales de la ciudad, 128 × 128 casillas y todas las opciones de terreno."
 
 #. Shared Classic/Expanded terrain feature selection; supplementary RS text.
-msgid "Classic features plus larger maps, regions, metropolis rewards, building upgrades and a ten-year city chronicle."
-msgstr "Funciones clásicas más mapas mayores, regiones, recompensas metropolitanas, mejoras de edificios y una crónica urbana de diez años."
+msgid "Classic features plus larger maps, regions, metropolis rewards and building upgrades."
+msgstr "Funciones clásicas más mapas mayores, regiones, recompensas metropolitanas y mejoras de edificios."
 
 #. Supplementary interface translation, QOL review 2026-11-12.
 msgid "site is not clear"
@@ -32167,3 +32167,647 @@ msgstr "La API de prueba local no está disponible en multijugador."
 #: src/application/remote_api.gd
 msgid "The local test API is unavailable while signed in to Cloud."
 msgstr "La API de prueba local no está disponible con una sesión de Cloud iniciada."
+
+#. City achievements, supplemental RS interface text.
+msgid "City achievements"
+msgstr "Logros de la ciudad"
+
+#. City achievements, supplemental RS interface text.
+msgid "City achievement unlocked"
+msgstr "Logro de la ciudad desbloqueado"
+
+#. City achievements, supplemental RS interface text.
+msgid "Open city achievements"
+msgstr "Abrir logros de la ciudad"
+
+#. City achievements, supplemental RS interface text.
+msgid "City register of %s"
+msgstr "Registro municipal de %s"
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d achievements"
+msgstr "%d de %d logros"
+
+#. City achievements, supplemental RS interface text.
+msgid "City honours"
+msgstr "Distinciones municipales"
+
+#. City achievements, supplemental RS interface text.
+msgid "A Growing City"
+msgstr "Una ciudad en crecimiento"
+
+#. City achievements, supplemental RS interface text.
+msgid "Sound Finances"
+msgstr "Finanzas sólidas"
+
+#. City achievements, supplemental RS interface text.
+msgid "Debt Free"
+msgstr "Sin deudas"
+
+#. City achievements, supplemental RS interface text.
+msgid "Fully Connected"
+msgstr "Servicios bien conectados"
+
+#. City achievements, supplemental RS interface text.
+msgid "Congratulations, Mayor"
+msgstr "Enhorabuena, alcalde"
+
+#. City achievements, supplemental RS interface text.
+msgid "Rebuilt"
+msgstr "Reconstrucción"
+
+#. City achievements, supplemental RS interface text.
+msgid "Beyond the City Limits"
+msgstr "Más allá del término municipal"
+
+#. City achievements, supplemental RS interface text.
+msgid "One City, Two Centres"
+msgstr "Una ciudad, dos centros"
+
+#. City achievements, supplemental RS interface text.
+msgid "Reach 1,000, 10,000, 50,000 or 100,000 residents for the first time."
+msgstr "Alcanza por primera vez 1.000, 10.000, 50.000 o 100.000 habitantes."
+
+#. City achievements, supplemental RS interface text.
+msgid "Close three consecutive game years with a budget surplus."
+msgstr "Cierra tres años de juego consecutivos con superávit presupuestario."
+
+#. City achievements, supplemental RS interface text.
+msgid "Repay the last outstanding bond in your city."
+msgstr "Liquida el último bono pendiente de tu ciudad."
+
+#. City achievements, supplemental RS interface text.
+msgid "For twelve consecutive months, supply at least 95% of power consumers and 95% of water consumers in a city area with at least 5,000 residents."
+msgstr "Durante doce meses seguidos, abastece al menos al 95 % de los usuarios de electricidad y al 95 % de los de agua en una zona con un mínimo de 5.000 habitantes."
+
+#. City achievements, supplemental RS interface text.
+msgid "Build the Mayor’s House for the first time."
+msgstr "Construye la Casa del Alcalde por primera vez."
+
+#. City achievements, supplemental RS interface text.
+msgid "After a disaster damages buildings, restore both the built-up area and population from before the disaster."
+msgstr "Tras un desastre con daños en edificios, recupera tanto la superficie construida como la población anteriores."
+
+#. City achievements, supplemental RS interface text.
+msgid "Purchase your first additional city area."
+msgstr "Compra tu primera zona urbana adicional."
+
+#. City achievements, supplemental RS interface text.
+msgid "Reach at least 5,000 residents in each of two city areas you own."
+msgstr "Alcanza al menos 5.000 habitantes en cada una de dos zonas de tu propiedad."
+
+#. City achievements, supplemental RS interface text.
+msgid "Already fulfilled"
+msgstr "Ya cumplido"
+
+#. City achievements, supplemental RS interface text.
+msgid "%s %d"
+msgstr "%s de %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "%s residents"
+msgstr "%s habitantes"
+
+#. City achievements, supplemental RS interface text.
+msgid "Expanded only"
+msgstr "Solo en Expanded"
+
+#. City achievements, supplemental RS interface text.
+msgid "Tier %d of %d"
+msgstr "Nivel %d de %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d years"
+msgstr "%d de %d años"
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d months"
+msgstr "%d de %d meses"
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d areas"
+msgstr "%d de %d zonas"
+
+#. City achievements, supplemental RS interface text.
+msgid "Awarded to this city"
+msgstr "Otorgado a esta ciudad"
+
+#. City achievements, supplemental RS interface text.
+msgid "Next population milestone"
+msgstr "Próximo hito de población"
+
+#. City achievements, supplemental RS interface text.
+msgid "Consecutive budget surpluses"
+msgstr "Superávits presupuestarios consecutivos"
+
+#. City achievements, supplemental RS interface text.
+msgid "Outstanding bonds: %d"
+msgstr "Bonos pendientes: %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "Consecutive months of coverage"
+msgstr "Meses consecutivos de cobertura"
+
+#. City achievements, supplemental RS interface text.
+msgid "Power %d%% · Water %d%%"
+msgstr "Electricidad %d%% · Agua %d%%"
+
+#. City achievements, supplemental RS interface text.
+msgid "No building damage recorded for this area."
+msgstr "No se han registrado daños en edificios de esta zona."
+
+#. City achievements, supplemental RS interface text.
+msgid "City areas owned"
+msgstr "Zonas urbanas en propiedad"
+
+#. City achievements, supplemental RS interface text.
+msgid "Areas with at least 5,000 residents"
+msgstr "Zonas con al menos 5.000 habitantes"
+
+#. City achievements, supplemental RS interface text.
+msgid "%s · %s"
+msgstr "%s · %s"
+
+#. City achievements, supplemental RS interface text.
+msgid "%d · %s"
+msgstr "%d · %s"
+
+#. City achievements, supplemental RS interface text.
+msgid "%s · %s / %s"
+msgstr "%s · %s / %s"
+
+#. City achievements, supplemental RS interface text.
+msgid "Rail Hub"
+msgstr "Nudo ferroviario"
+
+#. City achievements, supplemental RS interface text.
+msgid "City of Learning"
+msgstr "Ciudad del conocimiento"
+
+#. City achievements, supplemental RS interface text.
+msgid "Clean Air"
+msgstr "Aire limpio"
+
+#. City achievements, supplemental RS interface text.
+msgid "Silver City Jubilee"
+msgstr "Jubileo de plata de la ciudad"
+
+#. City achievements, supplemental RS interface text.
+msgid "Connect three railway stations to one rail network with a connection to a neighboring city."
+msgstr "Conecta tres estaciones a una misma red ferroviaria con enlace a una ciudad vecina."
+
+#. City achievements, supplemental RS interface text.
+msgid "Finish three consecutive years with at least 10,000 residents and an education index of 110 or higher in one city area."
+msgstr "Cierra tres años consecutivos con al menos 10.000 habitantes y un índice educativo de al menos 110 en una misma zona urbana."
+
+#. City achievements, supplemental RS interface text.
+msgid "Reduce annual air pollution in one city area by at least 25% from its first recorded baseline, with at least the same population."
+msgstr "Reduce al menos un 25 % la contaminación atmosférica anual de una zona respecto a su primer valor registrado, manteniendo al menos la misma población."
+
+#. City achievements, supplemental RS interface text.
+msgid "Complete 25 game years since the city was founded."
+msgstr "Completa 25 años de juego desde la fundación de la ciudad."
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d stations"
+msgstr "%d de %d estaciones"
+
+#. City achievements, supplemental RS interface text.
+msgid "Stations connected to a neighbor"
+msgstr "Estaciones conectadas a una ciudad vecina"
+
+#. City achievements, supplemental RS interface text.
+msgid "Qualifying years in a row"
+msgstr "Años consecutivos que cumplen los requisitos"
+
+#. City achievements, supplemental RS interface text.
+msgid "Last education index: %d"
+msgstr "Último índice educativo: %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "Waiting for the first annual pollution baseline."
+msgstr "A la espera del primer valor anual de contaminación."
+
+#. City achievements, supplemental RS interface text.
+msgid "Air pollution: %s → %s"
+msgstr "Contaminación atmosférica: %s → %s"
+
+#. City achievements, supplemental RS interface text.
+msgid "Completed city years"
+msgstr "Años de la ciudad completados"
+
+#. Profile-wide city achievements.
+msgid "Across all your cities"
+msgstr "En todas tus ciudades"
+
+#. Profile-wide city achievements.
+msgid "First earned in %s"
+msgstr "Conseguido por primera vez en %s"
+
+#. Profile-wide city achievements.
+msgid "Not yet earned"
+msgstr "Aún por conseguir"
+
+#. Profile-wide city achievements.
+msgid "Already earned in another city"
+msgstr "Ya conseguido en otra ciudad"
+
+#. Stadterfolge, goal 1.
+msgid "Compact City"
+msgstr "Ciudad compacta"
+
+#. Stadterfolge, goal 1.
+msgid "Reach 25,000 residents while building on at most 25% of the dry map area."
+msgstr "Alcanza 25.000 habitantes ocupando como máximo el 25 % de la superficie seca."
+
+#. Stadterfolge, goal 2.
+msgid "Grow Inward"
+msgstr "Densificación"
+
+#. Stadterfolge, goal 2.
+msgid "Gain 5,000 residents in five years while increasing built-up area by at most 2%."
+msgstr "Gana 5.000 habitantes en cinco años con un aumento de superficie edificada de hasta el 2 %."
+
+#. Stadterfolge, goal 3.
+msgid "Green Between Buildings"
+msgstr "Verde entre edificios"
+
+#. Stadterfolge, goal 3.
+msgid "At 20,000 residents, use at least 10% of the combined building and park area for parks."
+msgstr "Con 20.000 habitantes, dedica a parques al menos el 10 % de la superficie de edificios y parques."
+
+#. Stadterfolge, goal 4.
+msgid "Distinct Skyline"
+msgstr "Perfil inconfundible"
+
+#. Stadterfolge, goal 4.
+msgid "Have six different types of large residential or commercial buildings in one city area."
+msgstr "Reúne seis tipos de edificios residenciales o comerciales grandes en una misma área."
+
+#. Stadterfolge, goal 5.
+msgid "From Factory to Neighborhood"
+msgstr "De fábrica a barrio"
+
+#. Stadterfolge, goal 5.
+msgid "Convert 100 formerly developed industrial tiles into developed residential or commercial tiles."
+msgstr "Convierte 100 parcelas industriales edificadas en parcelas residenciales o comerciales edificadas."
+
+#. Stadterfolge, goal 6.
+msgid "Lively Center"
+msgstr "Centro animado"
+
+#. Stadterfolge, goal 6.
+msgid "Develop 75 residential and 75 commercial tiles within 12 tiles of City Hall."
+msgstr "Desarrolla 75 parcelas residenciales y 75 comerciales a doce casillas o menos del ayuntamiento."
+
+#. Stadterfolge, goal 7.
+msgid "Hillside City"
+msgstr "Ciudad en laderas"
+
+#. Stadterfolge, goal 7.
+msgid "Develop at least ten residential tiles at each of four elevations."
+msgstr "Desarrolla diez parcelas residenciales en cada una de cuatro alturas."
+
+#. Stadterfolge, goal 8.
+msgid "Island Gem"
+msgstr "Joya insular"
+
+#. Stadterfolge, goal 8.
+msgid "Develop 100 residential tiles on an island connected to the mainland by a road bridge."
+msgstr "Desarrolla 100 parcelas residenciales en una isla y únela al continente con un puente de carretera."
+
+#. Stadterfolge, goal 9.
+msgid "Promenade"
+msgstr "Paseo marítimo"
+
+#. Stadterfolge, goal 9.
+msgid "Build port structures, a marina and a park along the same stretch of shore."
+msgstr "Construye instalaciones portuarias, un puerto deportivo y un parque en el mismo tramo de costa."
+
+#. Stadterfolge, goal 10.
+msgid "Fill the Gaps"
+msgstr "Rellenar huecos"
+
+#. Stadterfolge, goal 10.
+msgid "Develop 25 formerly empty residential or commercial tiles bordered by development on three sides."
+msgstr "Edifica 25 parcelas vacías residenciales o comerciales con construcciones en tres de sus lados."
+
+#. Stadterfolge, goal 11.
+msgid "Bus City"
+msgstr "Ciudad del autobús"
+
+#. Stadterfolge, goal 11.
+msgid "Place 75% of developed residential tiles within six tiles of a bus depot."
+msgstr "Sitúa el 75 % de las parcelas residenciales edificadas a seis casillas o menos de una estación de autobuses."
+
+#. Stadterfolge, goal 12.
+msgid "Loop Line"
+msgstr "Línea circular"
+
+#. Stadterfolge, goal 12.
+msgid "Build a closed subway loop with six connected stations."
+msgstr "Construye un circuito cerrado de metro con seis estaciones conectadas."
+
+#. Stadterfolge, goal 13.
+msgid "One Transfer"
+msgstr "Un transbordo"
+
+#. Stadterfolge, goal 13.
+msgid "Place a bus depot, railway station and subway station within four tiles of one another and connect each to its network."
+msgstr "Coloca estaciones de autobús, tren y metro a cuatro casillas o menos entre sí y conéctalas a sus redes."
+
+#. Stadterfolge, goal 14.
+msgid "Bridge the Gap"
+msgstr "Dos puentes"
+
+#. Stadterfolge, goal 14.
+msgid "Build connected road and rail bridges across the same body of water."
+msgstr "Construye puentes de carretera y ferrocarril conectados sobre la misma masa de agua."
+
+#. Stadterfolge, goal 15.
+msgid "Free-Flowing Traffic"
+msgstr "Tráfico fluido"
+
+#. Stadterfolge, goal 15.
+msgid "Cut the recorded city traffic value by 30% from the previous year while maintaining population."
+msgstr "Reduce un 30 % el valor de tráfico del año anterior y mantén la población."
+
+#. Stadterfolge, goal 16.
+msgid "Highway Junction"
+msgstr "Enlace de autopistas"
+
+#. Stadterfolge, goal 16.
+msgid "Connect highway links to two different neighbors through one continuous highway network."
+msgstr "Conecta dos enlaces con vecinos distintos por una misma red continua de autopistas."
+
+#. Stadterfolge, goal 17.
+msgid "At the Quay"
+msgstr "En el muelle"
+
+#. Stadterfolge, goal 17.
+msgid "Develop three port warehouses along the same shore with access to the road network."
+msgstr "Desarrolla tres almacenes portuarios en el mismo litoral y con acceso por carretera."
+
+#. Stadterfolge, goal 18.
+msgid "Airport Open"
+msgstr "Aeropuerto abierto"
+
+#. Stadterfolge, goal 18.
+msgid "Complete a runway and a road-connected terminal in one continuous airport area."
+msgstr "Construye una pista y una terminal conectada por carretera en un recinto aeroportuario continuo."
+
+#. Stadterfolge, goal 19.
+msgid "Under the Mountain"
+msgstr "Bajo la montaña"
+
+#. Stadterfolge, goal 19.
+msgid "Connect a road tunnel at least ten tiles long to the road network at both ends."
+msgstr "Conecta ambos extremos de un túnel de carretera de al menos diez casillas."
+
+#. Stadterfolge, goal 20.
+msgid "Alternate Route"
+msgstr "Ruta alternativa"
+
+#. Stadterfolge, goal 20.
+msgid "Connect two residential neighborhoods with two routes that share no road segment between them."
+msgstr "Une dos barrios residenciales mediante dos rutas sin tramos de carretera compartidos entre ellos."
+
+#. Stadterfolge, goal 21.
+msgid "Renewable City"
+msgstr "Ciudad renovable"
+
+#. Stadterfolge, goal 21.
+msgid "At 10,000 residents, fully supply every monthly power check for a year with only wind, solar or hydro plants built."
+msgstr "Con 10.000 habitantes, suministra toda la electricidad en doce controles mensuales con solo centrales eólicas, solares o hidroeléctricas."
+
+#. Stadterfolge, goal 22.
+msgid "Power Reserve"
+msgstr "Reserva eléctrica"
+
+#. Stadterfolge, goal 22.
+msgid "Supply every power consumer for twelve monthly checks while using at most 75% of capacity."
+msgstr "Abastece a todos los abonados durante doce controles mensuales usando como máximo el 75 % de la capacidad."
+
+#. Stadterfolge, goal 23.
+msgid "Treatment Capacity"
+msgstr "Capacidad de depuración"
+
+#. Stadterfolge, goal 23.
+msgid "Operate a treatment plant and cover all supplied water consumers with treatment capacity for twelve months."
+msgstr "Mantén doce meses una depuradora activa con capacidad para todos los abonados de agua abastecidos."
+
+#. Stadterfolge, goal 24.
+msgid "Water Uphill"
+msgstr "Agua en altura"
+
+#. Stadterfolge, goal 24.
+msgid "Supply water to at least 100 developed tiles at each of three elevations."
+msgstr "Suministra agua a 100 parcelas edificadas en cada una de tres alturas."
+
+#. Stadterfolge, goal 25.
+msgid "Green Corridor"
+msgstr "Corredor verde"
+
+#. Stadterfolge, goal 25.
+msgid "Connect two residential neighborhoods with at least 50 continuous park or forest tiles."
+msgstr "Une dos barrios residenciales con al menos 50 casillas de parque o bosque conectadas."
+
+#. Stadterfolge, goal 26.
+msgid "Original Woodland"
+msgstr "Bosque original"
+
+#. Stadterfolge, goal 26.
+msgid "After 20 years, retain trees on at least 85% of the original woodland and reach 10,000 residents."
+msgstr "Tras 20 años, conserva árboles en al menos el 85 % del bosque original y ten 10.000 habitantes."
+
+#. Stadterfolge, goal 27.
+msgid "Cleaner Shores"
+msgstr "Orillas más limpias"
+
+#. Stadterfolge, goal 27.
+msgid "Cut average pollution along the same developed shoreline by one third from the previous year."
+msgstr "Reduce en un tercio la contaminación media del mismo tramo de costa edificada respecto al año anterior."
+
+#. Stadterfolge, goal 28.
+msgid "Power Plant Switch"
+msgstr "Cambio de central"
+
+#. Stadterfolge, goal 28.
+msgid "Replace a coal plant with a solar plant while fully supplying the power checks directly before and after the switch."
+msgstr "Sustituye una central de carbón por una solar con suministro completo en los controles inmediatamente anterior y posterior."
+
+#. Stadterfolge, goal 29.
+msgid "Park Around the Corner"
+msgstr "Parque a la vuelta"
+
+#. Stadterfolge, goal 29.
+msgid "Place 80% of developed residential tiles within six tiles of a park."
+msgstr "Sitúa el 80 % de las parcelas residenciales edificadas a seis casillas o menos de un parque."
+
+#. Stadterfolge, goal 30.
+msgid "Water from the Sea"
+msgstr "Agua del mar"
+
+#. Stadterfolge, goal 30.
+msgid "At 5,000 residents, fully supply three monthly water checks with only desalination plants built as water sources."
+msgstr "Con 5.000 habitantes, completa tres controles mensuales de agua con suministro total y solo desaladoras como fuentes."
+
+#. Stadterfolge, goal 31.
+msgid "Well Funded"
+msgstr "Buenas reservas"
+
+#. Stadterfolge, goal 31.
+msgid "End a year with cash equal to twice the operating expenses booked in that year."
+msgstr "Cierra el año con el doble en caja que el total de los gastos de funcionamiento contabilizados ese año."
+
+#. Stadterfolge, goal 32.
+msgid "Broader Tax Base"
+msgstr "Base tributaria más amplia"
+
+#. Stadterfolge, goal 32.
+msgid "Increase annual property tax revenue by 10% in three years without exceeding the original property tax rates."
+msgstr "Aumenta un 10 % los ingresos anuales de los impuestos sobre la propiedad en tres años sin superar los tipos originales."
+
+#. Stadterfolge, goal 33.
+msgid "Steady Taxes"
+msgstr "Impuestos estables"
+
+#. Stadterfolge, goal 33.
+msgid "Close five years with unchanged property tax rates and a balanced or positive year-end result."
+msgstr "Cierra cinco años con tipos inmobiliarios sin cambios y saldo anual equilibrado o positivo."
+
+#. Stadterfolge, goal 34.
+msgid "Jobs Close to Home"
+msgstr "Empleo cercano"
+
+#. Stadterfolge, goal 34.
+msgid "At 20,000 residents, keep reported unemployment at or below 5% for three year-end reports."
+msgstr "Con 20.000 habitantes, mantén el desempleo en un 5 % o menos durante tres cierres anuales consecutivos."
+
+#. Stadterfolge, goal 35.
+msgid "Broad Economy"
+msgstr "Economía diversificada"
+
+#. Stadterfolge, goal 35.
+msgid "Have five industries each contribute at least 5% of the combined industry value and keep the largest below 35%."
+msgstr "Consigue que cinco sectores aporten al menos el 5 % del valor sectorial total cada uno y el mayor menos del 35 %."
+
+#. Stadterfolge, goal 36.
+msgid "Electronics Hub"
+msgstr "Polo electrónico"
+
+#. Stadterfolge, goal 36.
+msgid "Increase electronics' share of combined industry value by ten percentage points within ten years."
+msgstr "Aumenta en diez puntos porcentuales el peso de la electrónica en el valor sectorial total en diez años."
+
+#. Stadterfolge, goal 37.
+msgid "Healthy Working Lives"
+msgstr "Vida laboral saludable"
+
+#. Stadterfolge, goal 37.
+msgid "Reach a workforce life expectancy of at least 75 years at three consecutive year-end reports."
+msgstr "Alcanza una esperanza de vida laboral de 75 años en tres cierres anuales consecutivos."
+
+#. Stadterfolge, goal 38.
+msgid "Hospital Network"
+msgstr "Red hospitalaria"
+
+#. Stadterfolge, goal 38.
+msgid "At 25,000 residents, supply three hospitals with power and water and fully fund health services."
+msgstr "Con 25.000 habitantes, suministra agua y electricidad a tres hospitales y financia íntegramente sanidad."
+
+#. Stadterfolge, goal 39.
+msgid "Citywide Fire Protection"
+msgstr "Protección contra incendios"
+
+#. Stadterfolge, goal 39.
+msgid "At 10,000 residents, reach at least medium fire coverage on 85% of developed tiles."
+msgstr "Con 10.000 habitantes, alcanza cobertura media de bomberos o superior en el 85 % de las parcelas edificadas."
+
+#. Stadterfolge, goal 40.
+msgid "Safer Streets"
+msgstr "Calles más seguras"
+
+#. Stadterfolge, goal 40.
+msgid "Cut the crime value in the city graph by 25% from the previous year while maintaining population."
+msgstr "Reduce un 25 % el valor de delincuencia del gráfico respecto al año anterior y mantén la población."
+
+#. Stadterfolge, goal 41.
+msgid "Crisis Manager"
+msgstr "Gestión de crisis"
+
+#. Stadterfolge, goal 41.
+msgid "Win three different supplied scenarios."
+msgstr "Gana tres escenarios incluidos distintos."
+
+#. Stadterfolge, goal 42.
+msgid "Back on the Grid"
+msgstr "De vuelta a la red"
+
+#. Stadterfolge, goal 42.
+msgid "After a disaster disrupts service, restore at least 95% power and water coverage within 30 game days."
+msgstr "Tras un desastre que interrumpa el servicio, recupera una cobertura de electricidad y agua del 95 % en 30 días de juego."
+
+#. Stadterfolge, goal 43.
+msgid "Three Ways to the Neighbor"
+msgstr "Tres vías al vecino"
+
+#. Stadterfolge, goal 43.
+msgid "Connect two areas you own across the same border by road, rail and highway in both directions."
+msgstr "Conecta dos áreas de tu propiedad por la misma frontera en ambos sentidos con carretera, ferrocarril y autopista."
+
+#. Stadterfolge, goal 44.
+msgid "An Area Pays Its Way"
+msgstr "Un área rentable"
+
+#. Stadterfolge, goal 44.
+msgid "Own at least three areas and close three years in a purchased area with a surplus after administration costs."
+msgstr "Posee tres áreas y cierra tres años con superávit en una adquirida después de pagar la administración."
+
+#. Stadterfolge, goal 45.
+msgid "City of Landmarks"
+msgstr "Ciudad monumental"
+
+#. Stadterfolge, goal 45.
+msgid "Have four different reward buildings standing at the same time."
+msgstr "Conserva cuatro edificios de recompensa distintos a la vez."
+
+#. Stadterfolge, goal 46.
+msgid "Liftoff!"
+msgstr "¡Despegue!"
+
+#. Stadterfolge, goal 46.
+msgid "Witness a launch arcology lift off, as confirmed by the simulation."
+msgstr "Presencia el despegue de una arcología de lanzamiento confirmado por la simulación."
+
+#. Stadterfolge, goal 47.
+msgid "Three Complementary Areas"
+msgstr "Tres áreas complementarias"
+
+#. Stadterfolge, goal 47.
+msgid "Develop at least 500 zoned building tiles in each of three owned areas with a different dominant use in each."
+msgstr "Desarrolla 500 parcelas zonificadas edificadas en cada una de tres áreas propias con usos predominantes distintos."
+
+#. Stadterfolge, goal 48.
+msgid "Historic City Hall"
+msgstr "Ayuntamiento histórico"
+
+#. Stadterfolge, goal 48.
+msgid "Keep a City Hall you built on the same site for 25 consecutive year-end reports."
+msgstr "Mantén un ayuntamiento que construiste en el mismo lugar durante 25 cierres anuales consecutivos."
+
+#. Stadterfolge, goal 49.
+msgid "Classic Revival"
+msgstr "Renacer clásico"
+
+#. Stadterfolge, goal 49.
+msgid "Grow a city imported from SimCity Classic by 30% above its population at import."
+msgstr "Aumenta un 30 % la población de una ciudad importada de SimCity Classic respecto a su importación."
+
+#. Stadterfolge, goal 50.
+msgid "Fire Under Control"
+msgstr "Incendio controlado"
+
+#. Stadterfolge, goal 50.
+msgid "Dispatch firefighters when at least ten tiles are burning and extinguish all burning tiles within 30 game days."
+msgstr "Envía bomberos con al menos diez casillas en llamas y apaga todas en un máximo de 30 días de juego."

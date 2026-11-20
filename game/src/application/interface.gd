@@ -183,6 +183,7 @@ func _build_main_menu() -> void:
 	app.main_menu.new_city_requested.connect(app.new_city.open_new_city_dialog)
 	app.main_menu.open_city_requested.connect(app.city_files.open_city_dialog)
 	app.main_menu.scenario_requested.connect(app.city_files.open_scenario_dialog)
+	app.main_menu.achievements_requested.connect(app.reports.achievements.open_overview)
 	app.main_menu.settings_requested.connect(app.settings.open_settings_dialog)
 	app.main_menu.import_assets_requested.connect(app.settings.open_import_settings)
 	app.main_menu.scurk_requested.connect(app.scurk_workspace.open_scurk_dialog)

@@ -58,6 +58,7 @@ func open(document: Sc2File) -> bool:
 	# Saved authentication/municipality data is restored by the session, never
 	# sent to guests as an extra entry in the public display city.
 	city.document.sc2x_extra_entries.erase("multiplayer.json")
+	city.document.sc2x_extra_entries.erase(CityAchievementLedger.ENTRY)
 	if not city.is_valid():
 		error = city.load_error
 		return false

@@ -309,7 +309,7 @@ func _rules_changed(index: int) -> void:
 	game_type_input.set_item_disabled(1, not expanded)
 	if not expanded:
 		game_type_input.select(0)
-	rules_description.text = ("Classic features plus larger maps, regions, metropolis rewards, building upgrades and a ten-year city chronicle."
+	rules_description.text = ("Classic features plus larger maps, regions, metropolis rewards and building upgrades."
 		if expanded else "Original city rules, 128 × 128 tiles and the full terrain feature set.")
 	_region_type_changed(game_type_input.selected)
 	_refresh_feature_constraints()

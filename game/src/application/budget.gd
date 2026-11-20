@@ -200,6 +200,7 @@ func resolve_bond_action(action: String, confirmed: bool) -> void:
 		"issued":
 			app.status_label.text = tr("Issued a $10,000 bond at %d%%.") % int(result.rate)
 		"repaid":
+			app.reports.achievements.bond_repaid()
 			app.status_label.text = tr("Repaid the oldest $10,000 bond at %d%%.") % int(result.rate)
 		"cancelled":
 			app.status_label.text = "Bond action canceled. No bond balance changed."

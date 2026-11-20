@@ -3,6 +3,7 @@ extends Window
 ## An archival newspaper spread covering the last ten completed city years.
 
 signal location_requested(point: Vector2i)
+signal achievement_requested(id: String)
 
 const INK := Color("#382719")
 const PAPER := Color("#f1e3c8")
@@ -14,6 +15,7 @@ const SEAL_ART = preload("res://assets/ui/charter/seal.png")
 const PRINT_SHADER = preload("res://src/ui/newspaper/paper_ink.gdshader")
 
 var _review: AnnualCityReview
+var _achievements: CityAchievementLedger
 var _page: VBoxContainer
 var _years: OptionButton
 var _stories: VBoxContainer
@@ -154,8 +156,9 @@ func _ready() -> void:
 	footer.add_child(_art(SEAL_ART, Rect2(310, 70, 920, 920), Vector2(62, 62)))
 
 
-func open(review: AnnualCityReview) -> void:
+func open(review: AnnualCityReview, achievements: CityAchievementLedger = null) -> void:
 	_review = review
+	_achievements = achievements
 	_fit()
 	_rebuild()
 	popup_centered(size)
@@ -243,7 +246,51 @@ func _select_year(index: int) -> void:
 	_stories.add_child(chronicles)
 	_event_section(chronicles, edition, "disaster", tr("Disaster chronicle"), tr("No disasters recorded."))
 	_event_section(chronicles, edition, "building", tr("Landmark buildings"), tr("No landmark buildings recorded."))
+	_achievement_section(int(edition.year))
 	(_stories.get_parent() as ScrollContainer).set_deferred("scroll_vertical", 0)
+
+
+func _achievement_section(year: int) -> void:
+	if _achievements == null:
+		return
+	var awards := _achievements.awards_in_year(_review.city.founding_year(), year)
+	if awards.is_empty():
+		return
+	var heading := _label(tr("City honours"), 18, NewspaperFonts.body_italic())
+	heading.add_theme_color_override("font_color", ACCENT)
+	_stories.add_child(heading)
+	for award: Dictionary in awards:
+		var key: String = award.id
+		var name := (CityAchievementPresentation.population_goal(award.stage) if key == "growth"
+			else CityAchievementPresentation.label(key))
+		var date := CityAchievementPresentation.date(_review.city.founding_year(), award.day)
+		var row := _button("", _open_achievement.bind(key))
+		row.tooltip_text = tr("%s · %s") % [name, date]
+		var contents := HBoxContainer.new()
+		contents.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		contents.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		contents.offset_left = 8
+		contents.offset_right = -10
+		contents.add_theme_constant_override("separation", 8)
+		row.add_child(contents)
+		contents.add_child(CityAchievementPresentation.seal(key, 23, true, true))
+		var award_label := _label(name, 15, NewspaperFonts.body_bold())
+		award_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		award_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		award_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		contents.add_child(award_label)
+		var date_label := _label(date, 13)
+		date_label.size_flags_horizontal = Control.SIZE_SHRINK_END
+		date_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		date_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		date_label.add_theme_color_override("font_color", ACCENT)
+		contents.add_child(date_label)
+		_stories.add_child(row)
+
+
+func _open_achievement(id: String) -> void:
+	hide()
+	achievement_requested.emit.call_deferred(id)
 
 
 func _figure(parent: GridContainer, caption: String, value: String, help := "") -> void:

@@ -49,7 +49,7 @@ func _run() -> void:
 		confirmation.hide()
 		confirmation.queue_free()
 		var before := original.content_snapshot()
-		assert(app.reports.annual_review.city == null, "Classic does not record a chronicle")
+		assert(app.reports.annual_review.city == app.document_state.city, "Classic records its city awards in the chronicle")
 		app.regions.pending_edge = 2
 		assert(not app.regions.found_region(), "Classic cannot found a region through a stale request")
 		app.regions.pending_edge = 0
