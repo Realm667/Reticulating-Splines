@@ -12361,3 +12361,11 @@ msgstr "불길 진압"
 #. Stadterfolge, goal 50.
 msgid "Dispatch firefighters when at least ten tiles are burning and extinguish all burning tiles within 30 game days."
 msgstr "열 타일 이상이 불탈 때 소방대를 보내고 게임 내 30일 안에 모든 불을 끄세요."
+
+#: src/ui/shared/city_open_dialog.gd
+msgid "Move the local save file “%s” to the trash?"
+msgstr "로컬 저장 파일 ‘%s’을(를) 휴지통으로 이동할까요?"
+
+#: src/ui/shared/city_open_dialog.gd
+msgid "Could not move “%s” to the trash."
+msgstr "‘%s’을(를) 휴지통으로 이동할 수 없습니다."

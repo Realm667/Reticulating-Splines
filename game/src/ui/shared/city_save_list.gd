@@ -3,6 +3,7 @@ extends CityLibraryTable
 ## A detailed view of the native file list, retaining its navigation and selection.
 
 signal upload_requested(path: String)
+signal trash_requested(path: String)
 const STAR := preload("res://src/ui/shared/city_star.svg")
 const FILLED_STAR := preload("res://src/ui/shared/city_star_filled.svg")
 const TITLES := ["Favorite", "File name", "Date modified", "Game mode", "Multi-region", "Expanded", "Cloud"]
@@ -11,6 +12,7 @@ var native_list: ItemList
 var cloud: Node
 var favorites: CityFavorites
 var context: PopupMenu
+var can_trash: Callable
 var _context_path := ""
 var _context_signature: Array = []
 var _signature: Array = []
@@ -346,6 +348,9 @@ func _open_context(path: String, screen_position: Vector2i) -> void:
 	context.add_separator()
 	context.add_item(tr("Show in file manager"), 3)
 	context.add_item(tr("Copy path"), 4)
+	if can_trash.is_valid() and can_trash.call(path):
+		context.add_separator()
+		context.add_item(tr("Move to trash"), 5)
 	context.position = screen_position
 	context.popup()
 
@@ -371,6 +376,8 @@ func _context_action(id: int) -> void:
 			OS.shell_show_in_file_manager(path)
 		4:
 			DisplayServer.clipboard_set(path)
+		5:
+			trash_requested.emit(path)
 
 
 func _exit_tree() -> void:

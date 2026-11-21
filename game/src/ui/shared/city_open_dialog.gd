@@ -23,6 +23,8 @@ var save_list: CitySaveList
 var favorites: CityFavorites
 var _pending_upload := ""
 var _upload_busy := false
+var _trash_confirmation: ConfirmationDialog
+var _trash_path := ""
 var _fit_pending := true
 var scenario_mode := false
 
@@ -40,6 +42,8 @@ func _ready() -> void:
 	save_list.configure(self)
 	save_list.bind_favorites(favorites)
 	save_list.upload_requested.connect(_upload_city)
+	save_list.can_trash = _can_trash
+	save_list.trash_requested.connect(_confirm_trash)
 	_translate_navigation.call_deferred()
 	var navigation: HSplitContainer
 	for child in get_vbox().get_children():
@@ -214,6 +218,7 @@ func _visibility_changed() -> void:
 		_fit_bounds()
 	else:
 		_pending_upload = ""
+		_trash_path = ""
 
 
 func _process(_delta: float) -> void:
@@ -300,6 +305,54 @@ func _resume_upload() -> void:
 	var path := _pending_upload
 	_pending_upload = ""
 	_upload_city.call_deferred(path)
+
+
+func _can_trash(path: String) -> bool:
+	return not scenario_mode and path.get_extension().to_lower() != "scn" and _is_city(path) \
+		and (assets == null or not CityFileStore.is_reference_path(path, assets.reference_root))
+
+
+func _confirm_trash(path: String) -> void:
+	if not visible or sources.current_tab != 0 or not _can_trash(path):
+		return
+	if not is_instance_valid(_trash_confirmation):
+		_trash_confirmation = ConfirmationDialog.new()
+		add_child(_trash_confirmation)
+		_trash_confirmation.transient = true
+		_trash_confirmation.exclusive = true
+		_trash_confirmation.confirmed.connect(_trash_city)
+		_trash_confirmation.canceled.connect(func() -> void: _trash_path = "")
+	_trash_path = path
+	_trash_confirmation.theme = theme
+	_trash_confirmation.title = tr("Move to trash")
+	_trash_confirmation.ok_button_text = tr("Move to trash")
+	_trash_confirmation.cancel_button_text = tr("Cancel")
+	_trash_confirmation.dialog_text = tr("Move the local save file “%s” to the trash?") % path.get_file()
+	_trash_confirmation.popup_centered()
+	_trash_confirmation.get_cancel_button().grab_focus()
+
+
+func _trash_city() -> void:
+	var path := _trash_path
+	_trash_path = ""
+	if not visible or sources.current_tab != 0 or not _can_trash(path):
+		invalidate()
+		return
+	if OS.move_to_trash(path) != OK:
+		var error := AcceptDialog.new()
+		add_child(error)
+		error.transient = true
+		error.exclusive = true
+		error.theme = theme
+		error.title = tr("Move to trash")
+		error.dialog_text = tr("Could not move “%s” to the trash.") % path.get_file()
+		error.confirmed.connect(error.queue_free)
+		error.close_requested.connect(error.queue_free)
+		error.popup_centered.call_deferred()
+		return
+	if current_path.simplify_path() == path:
+		current_file = ""
+	invalidate()
 
 
 func _update_details() -> void:

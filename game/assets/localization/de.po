@@ -31221,3 +31221,11 @@ msgstr "Feuer unter Kontrolle"
 #. Stadterfolge, goal 50.
 msgid "Dispatch firefighters when at least ten tiles are burning and extinguish all burning tiles within 30 game days."
 msgstr "Entsende bei mindestens zehn gleichzeitig brennenden Feldern die Feuerwehr und lösche alle Brände innerhalb von 30 Spieltagen."
+
+#: src/ui/shared/city_open_dialog.gd
+msgid "Move the local save file “%s” to the trash?"
+msgstr "Lokalen Spielstand „%s“ in den Papierkorb verschieben?"
+
+#: src/ui/shared/city_open_dialog.gd
+msgid "Could not move “%s” to the trash."
+msgstr "„%s“ konnte nicht in den Papierkorb verschoben werden."
