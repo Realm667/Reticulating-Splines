@@ -273,7 +273,7 @@ func _achievement_section(year: int) -> void:
 		contents.offset_right = -10
 		contents.add_theme_constant_override("separation", 8)
 		row.add_child(contents)
-		contents.add_child(CityAchievementPresentation.seal(key, 23, true, true))
+		contents.add_child(CityAchievementPresentation.seal(key, 23, true, true, false, int(award.get("stage", -1))))
 		var award_label := _label(name, 15, NewspaperFonts.body_bold())
 		award_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		award_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
