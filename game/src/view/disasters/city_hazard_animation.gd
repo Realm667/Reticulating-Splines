@@ -177,7 +177,7 @@ func _refresh_mask(entry: Entry) -> void:
 	entry.mask_epoch = app.static_render_state.epoch
 	var size := Vector2i(entry.visual.size)
 	var position := Vector2i(entry.visual.position)
-	var mask := app.moving_sprites.effect_occluder_mask(position, size, entry.tile, app.static_render.city_view_size())
+	var mask := app.moving_sprites.effect_occluder_mask(position, size, entry.tile, app.static_render.city_view_size(), entry.overlay == 0xff)
 	var image := entry.original
 	if mask != null:
 		image = entry.original.duplicate()

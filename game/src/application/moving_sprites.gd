@@ -167,7 +167,7 @@ func refresh_moving_things(view_size := -1) -> void:
 				sprite_archive, divisor, position, resource.native_size,
 				int(command.depth_order), bool(command.train), factor,
 				resource if command.floating_altitude >= 0 else null, int(command.floating_altitude), supports, aircraft_shadow, command.overlay >= 0,
-				surface_altitude
+				surface_altitude, command.overlay == 0xff
 			)
 
 		var samples_static: bool = bool(command.shadow) and not transparent_shadow
@@ -321,7 +321,7 @@ func audible_sound_events(sound_events: Array[SoundEvent]) -> Array[SoundEvent]:
 # the static silhouettes over an effect sprite at `position` that the painter
 # draws after `depth_tile`. null when none cover it. `position` and `size` use
 # the scaled view pixels
-func effect_occluder_mask(position: Vector2i, size: Vector2i, depth_tile: Vector2i, view_size: int) -> Image:
+func effect_occluder_mask(position: Vector2i, size: Vector2i, depth_tile: Vector2i, view_size: int, fire := false) -> Image:
 	var city := app.document_state.city
 
 	if city == null or city.index_of(depth_tile.x, depth_tile.y) < 0:
@@ -331,7 +331,7 @@ func effect_occluder_mask(position: Vector2i, size: Vector2i, depth_tile: Vector
 	var order := (depth_tile.x + depth_tile.y) * city.map_size + depth_tile.y
 
 	return _dynamic_occluder_image(app.static_render.sprite_archive_for_view(view_size), divisor, position, size, order,
-		false, 1, null, -1, PackedInt32Array(), false, true)
+		false, 1, null, -1, PackedInt32Array(), false, true, -1.0, fire)
 
 
 func static_occlusion_candidates(bounds: Rect2i) -> Array[CityStaticCommand]:
@@ -355,7 +355,7 @@ func _dynamic_occluder_image(
 	is_train := false, texture_factor := 1,
 	floating: CitySpriteResource = null, floating_altitude := -1,
 	train_support_orders := PackedInt32Array(), aircraft_shadow := false, preserve_dispatch := false,
-	surface_altitude := -1.0
+	surface_altitude := -1.0, fire := false
 ) -> Image:
 	if draw_order < 0 or (caches.static_occlusion_commands.is_empty() and caches.region_cache == null):
 		return null
@@ -374,6 +374,7 @@ func _dynamic_occluder_image(
 	]
 	cache_key += ":shadow" if aircraft_shadow else ""
 	cache_key += ":dispatch" if preserve_dispatch else ""
+	cache_key += ":fire" if fire else ""
 	# Surface heights are integral. Reuse a silhouette throughout the same
 	# height interval instead of rebuilding it for every fractional flight step.
 	cache_key += ":surface:%d" % floori(surface_altitude + 0.00001)
@@ -402,6 +403,11 @@ func _dynamic_occluder_image(
 	var train_height := _train_support_height(train_support_orders) if is_train else -1
 	var height := float(train_height) if train_height >= 0 else surface_altitude
 	var surfaces := CitySurfaceOcclusion.train_supports(app.document_state.city, train_support_orders) if train_height >= 0 else train_support_orders
+	var edge := app.document_state.city.map_size if fire else 0
+	var fire_tile := IsometricFloatingOcclusion.depth_tile(draw_order, edge) if fire else Vector2i.ZERO
+	if fire:
+		# Flat ground repainted with a building must not punch holes in a flame.
+		height = app.document_state.city.object_altitude(fire_tile.x, fire_tile.y)
 	for command in static_occlusion_candidates(bounds):
 		if aircraft_shadow and _shadow_receiver(command):
 			continue
@@ -415,7 +421,10 @@ func _dynamic_occluder_image(
 		# Raised emergency markers are UI symbols. Effects must not paint over
 		# their heads or posts, even when their ground tile is behind the effect.
 		var dispatch := preserve_dispatch and posmod(command.sprite_id, 500) in [382, 383, 384]
-		var later_static := int(command.depth_order) > draw_order or dispatch
+		var later_static := int(command.depth_order) > draw_order
+		if fire:
+			later_static = CitySurfaceOcclusion.in_front_of_fire(command, sprite_archive, divisor, edge, fire_tile, later_static)
+		later_static = later_static or dispatch
 		var train_foreground := (
 			is_train and (command.train_foreground_reference_sprite_id != 0 or command.train_deck_thickness != 0)
 			and (not (bool(command.train_foreground_requires_depth) or command.train_deck_thickness != 0)
@@ -444,7 +453,8 @@ func _dynamic_occluder_image(
 		if resource == null:
 			continue
 
-		var occluder_image: Image = resource.image
+		# Clip fire against the alpha of the artwork visible on the map.
+		var occluder_image: Image = resource.artwork_image if fire and resource.artwork_image != null else resource.image
 
 		var surface_reference := command.train_foreground_reference_sprite_id > 0 and command.train_deck_thickness == 0 \
 			and CitySurfaceOcclusion.at_or_below(app.document_state.city, command, height, surfaces)

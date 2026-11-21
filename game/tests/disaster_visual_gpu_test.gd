@@ -769,6 +769,43 @@ func _check_lighting() -> void:
 			assert(center.g > center.r and center.g > outside.g)
 		else:
 			assert(center.b > center.r and center.b > outside.b)
+	# A foreground hangar covers only its opaque pixels at the fire's projected height.
+	var archive := FixtureGraphics.pack().large_sprites
+	var hangar := archive.find_sprite(1246).create_image(Sc2Palette.index_encoding()).image
+	var bounds := Rect2i(-13, -40, 220, 184)
+	var silhouette := Image.create(bounds.size.x, bounds.size.y, false, Image.FORMAT_RGBA8)
+	var origin := Vector2i(64, 56)
+	silhouette.blit_rect(hangar, Rect2i(Vector2i.ZERO, hangar.get_size()), origin - bounds.position)
+	light.hide()
+	var lighting := CityDisasterLighting.new()
+	lighting.canvas = Node2D.new()
+	viewport.add_child(lighting.canvas)
+	var white := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+	white.fill(Color.WHITE)
+	lighting.texture = ImageTexture.create_from_image(white)
+	var source := {"position": CityDisasterLighting.ANCHOR, "color": Color(1, 0.24, 0.035),
+		"foreground": ImageTexture.create_from_image(silhouette), "mask_bounds": bounds,
+		"fade": 1.0, "heat": 1.0, "seed": 3.0}
+	lighting.update([source], Vector2.ZERO, 1.0, 0.5, 1.0)
+	await RenderingServer.frame_post_draw
+	var masked := viewport.get_texture().get_image()
+	var covered := 0
+	var gaps := 0
+	for y in hangar.get_height():
+		for x in hangar.get_width():
+			var color := masked.get_pixelv(origin + Vector2i(x, y))
+			if hangar.get_pixel(x, y).a > 0.99:
+				assert(color == masked.get_pixel(0, 0), "Fire glare must stay behind the hangar silhouette")
+				covered += 1
+			elif color.r > color.g:
+				gaps += 1
+	assert(covered > 0 and gaps > 0, "Firelight remains visible outside the silhouette")
+	source.foreground = null
+	lighting.update([source], Vector2.ZERO, 1.0, 0.5, 1.0)
+	await RenderingServer.frame_post_draw
+	assert(viewport.get_texture().get_image().get_pixel(96, 76).r > masked.get_pixel(0, 0).r, "A reused lamp releases its old mask")
+	lighting.clear()
+	light.show()
 	material.set_shader_parameter("light_amount", 0.0)
 	await RenderingServer.frame_post_draw
 	var off := viewport.get_texture().get_image()

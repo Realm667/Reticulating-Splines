@@ -222,6 +222,26 @@ func _check_dispatch_occlusion(app: CityApplication) -> void:
 	for view in [CityIsometricRenderer.VIEW_SMALL, CityIsometricRenderer.VIEW_MEDIUM, CityIsometricRenderer.VIEW_LARGE]:
 		var config := CityIsometricRenderer.view_configuration(view)
 		var archive := app.static_render.sprite_archive_for_view(view)
+		# Reproduce the two front edges of a two-tile-wide hangar. The right edge
+		# has an earlier tile order than the one command that draws the whole building.
+		var hangar := CityStaticCommand.new(config.sprite_base + BuildingTileIds.HANGAR_2, false)
+		var artwork := archive.find_sprite(hangar.sprite_id)
+		hangar.size = Vector2i(artwork.width, artwork.height)
+		hangar.position = origin / config.divisor
+		var edge := app.document_state.city.map_size
+		var anchor := Vector2i(64, 65)
+		hangar.depth_order = (anchor.x + anchor.y) * edge + anchor.y
+		caches.static_occlusion_commands = [hangar]
+		caches.static_occlusion_grid = null
+		caches.dynamic_occluder_cache.clear()
+		var size := hangar.size * config.divisor
+		for tile: Vector2i in [Vector2i(64, 64), Vector2i(65, 64), Vector2i(64, 65), Vector2i(66, 65)]:
+			var fire := app.moving_sprites.effect_occluder_mask(origin, size, tile, view, true)
+			if tile == Vector2i(64, 64):
+				var raw := app.moving_sprites.dynamic_sprite_resource(archive, hangar.sprite_id, false, config.divisor)
+				assert(fire != null and fire.get_used_rect() == raw.image.get_used_rect(), "The hangar covers the rear fire")
+			else:
+				assert(fire == null, "Both front edges leave the fire visible at every zoom")
 		for offset in [382, 383, 384]:
 			var resource := app.moving_sprites.dynamic_sprite_resource(archive, config.sprite_base + offset, false, config.divisor)
 			assert(resource != null)
