@@ -4,6 +4,7 @@ extends CityLibraryTable
 
 signal upload_requested(path: String)
 signal trash_requested(path: String)
+signal rename_requested(path: String)
 const STAR := preload("res://src/ui/shared/city_star.svg")
 const FILLED_STAR := preload("res://src/ui/shared/city_star_filled.svg")
 const TITLES := ["Favorite", "File name", "Date modified", "Game mode", "Multi-region", "Expanded", "Cloud"]
@@ -12,7 +13,7 @@ var native_list: ItemList
 var cloud: Node
 var favorites: CityFavorites
 var context: PopupMenu
-var can_trash: Callable
+var can_modify: Callable
 var _context_path := ""
 var _context_signature: Array = []
 var _signature: Array = []
@@ -339,7 +340,8 @@ func _open_context(path: String, screen_position: Vector2i) -> void:
 	_context_signature = _native_signature()
 	context.clear()
 	context.add_item(tr("Open"), 0)
-	if not DirAccess.dir_exists_absolute(_context_path):
+	var directory := DirAccess.dir_exists_absolute(path)
+	if not directory:
 		context.add_item(tr("Remove from favorites") if favorites != null and favorites.contains(CityFavorites.local_key(_context_path)) else tr("Add to favorites"), 1)
 		var available := int(cloud.local_availability(_context_path)) if cloud != null else -1
 		if available != 1 and not scenario_mode:
@@ -348,9 +350,10 @@ func _open_context(path: String, screen_position: Vector2i) -> void:
 	context.add_separator()
 	context.add_item(tr("Show in file manager"), 3)
 	context.add_item(tr("Copy path"), 4)
-	if can_trash.is_valid() and can_trash.call(path):
+	if can_modify.is_valid() and can_modify.call(path):
 		context.add_separator()
-		context.add_item(tr("Move to trash"), 5)
+		context.add_item(tr("Rename"), 6)
+		context.add_item(tr("Delete") if directory else tr("Move to trash"), 5)
 	context.position = screen_position
 	context.popup()
 
@@ -378,6 +381,8 @@ func _context_action(id: int) -> void:
 			DisplayServer.clipboard_set(path)
 		5:
 			trash_requested.emit(path)
+		6:
+			rename_requested.emit(path)
 
 
 func _exit_tree() -> void:

@@ -12699,3 +12699,71 @@ msgstr ""
 #: src/ui/shared/city_open_dialog.gd
 msgid "Could not move “%s” to the trash."
 msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Reset"
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Reset achievements"
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Do you really want to reset all achievements?"
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "This resets the global overview. Achievements stored in your cities are kept."
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not reset achievements."
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "New folder"
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Create folder"
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Enter a valid name."
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "That name is already in use."
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not create the folder."
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not rename the item."
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not keep the Cloud link. The name was not changed."
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "The item was renamed, but its Cloud link could not be updated."
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Move the folder “%s” and all its contents to the trash?"
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "site contains a protected tile"
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Sort by"
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Alphabetical"
+msgstr ""

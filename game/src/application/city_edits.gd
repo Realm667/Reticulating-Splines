@@ -494,7 +494,7 @@ func _report_building_rejection(
 
 	app.interface.show_error(
 		tr("Cannot build %s: %s")
-		% [tr(building_name), building.error]
+		% [tr(building_name), tr(building.error)]
 	)
 	app.effects_audio.play_tool_failure_sound(
 		building_group, building_subtool, str(building.error), scurk_tool_mode

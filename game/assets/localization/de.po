@@ -31229,3 +31229,71 @@ msgstr "Lokalen Spielstand „%s“ in den Papierkorb verschieben?"
 #: src/ui/shared/city_open_dialog.gd
 msgid "Could not move “%s” to the trash."
 msgstr "„%s“ konnte nicht in den Papierkorb verschoben werden."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Reset"
+msgstr "Zurücksetzen"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Reset achievements"
+msgstr "Stadterfolge zurücksetzen"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Do you really want to reset all achievements?"
+msgstr "Willst Du wirklich alle Achievements zurücksetzen?"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "This resets the global overview. Achievements stored in your cities are kept."
+msgstr "Die globale Übersicht beginnt wieder bei null. Die Erfolge in deinen Spielständen bleiben erhalten."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not reset achievements."
+msgstr "Die Stadterfolge konnten nicht zurückgesetzt werden."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "New folder"
+msgstr "Neuer Ordner"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Create folder"
+msgstr "Ordner erstellen"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Enter a valid name."
+msgstr "Gib einen gültigen Namen ein."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "That name is already in use."
+msgstr "Dieser Name wird bereits verwendet."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not create the folder."
+msgstr "Der Ordner konnte nicht erstellt werden."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not rename the item."
+msgstr "Der Eintrag konnte nicht umbenannt werden."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not keep the Cloud link. The name was not changed."
+msgstr "Die Cloud-Verknüpfung konnte nicht übernommen werden. Der bisherige Name bleibt erhalten."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "The item was renamed, but its Cloud link could not be updated."
+msgstr "Der Eintrag wurde umbenannt. Die Cloud-Verknüpfung konnte nicht aktualisiert werden."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Move the folder “%s” and all its contents to the trash?"
+msgstr "Den Ordner „%s“ samt Inhalt in den Papierkorb verschieben?"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "site contains a protected tile"
+msgstr "Ein Teil der Baufläche ist geschützt"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Sort by"
+msgstr "Sortieren nach"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Alphabetical"
+msgstr "Alphabetisch"

@@ -145,7 +145,7 @@ func observe(tick: SimulationTickResult) -> void:
 	if not tick.day_results.is_empty():
 		changed = ledger.update_growth(total_population(), date) or changed
 		if ledger.growth_days.size() > stage_count:
-			queue_notice("growth", ledger.growth_days.size() - 1)
+			queue_notice("growth", ledger.growth_days.size() - 1, stage_count)
 		if not ledger.qualifies("centres") and populated_area_count() >= 2 and ledger.award("centres", date):
 			changed = true
 			queue_notice("centres")
@@ -372,10 +372,10 @@ func _global_profile() -> CityAchievementProfile:
 	return _profile
 
 
-func queue_notice(id: String, stage := -1) -> void:
+func queue_notice(id: String, stage := -1, first_stage := 0) -> void:
 	var profile := _global_profile()
 	var previously_earned := profile.earned_elsewhere(CityAchievementProfile.key_for(id, stage), ledger.city_key)
-	profile.record_city(ledger, display_name())
+	profile.record_award(ledger, display_name(), id, first_stage)
 	_pending.append({"id": id, "stage": stage, "repeat": previously_earned})
 
 

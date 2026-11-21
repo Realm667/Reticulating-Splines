@@ -2,6 +2,9 @@ class_name CityOpenDialog
 extends FileDialog
 ## Preserve Godot's file navigation and add a read-only city preview beside it.
 
+signal entry_renamed(previous: String, path: String)
+signal entry_trashed(path: String)
+
 var assets: LoadedAssetState
 var preview_panel: PanelContainer
 var preview_image: TextureRect
@@ -25,6 +28,13 @@ var _pending_upload := ""
 var _upload_busy := false
 var _trash_confirmation: ConfirmationDialog
 var _trash_path := ""
+var _new_folder_button: Button
+var _name_dialog: ConfirmationDialog
+var _entry_name: LineEdit
+var _name_error: Label
+var _name_parent := ""
+var _rename_path := ""
+var _rename_extension := ""
 var _fit_pending := true
 var scenario_mode := false
 
@@ -42,8 +52,10 @@ func _ready() -> void:
 	save_list.configure(self)
 	save_list.bind_favorites(favorites)
 	save_list.upload_requested.connect(_upload_city)
-	save_list.can_trash = _can_trash
+	save_list.can_modify = _can_modify_entry
 	save_list.trash_requested.connect(_confirm_trash)
+	save_list.rename_requested.connect(_begin_rename)
+	_add_folder_button()
 	_translate_navigation.call_deferred()
 	var navigation: HSplitContainer
 	for child in get_vbox().get_children():
@@ -166,6 +178,8 @@ func set_scenario_mode(enabled: bool) -> void:
 	select_source(0)
 	sources.visible = not enabled
 	save_list.set_scenario_mode(enabled)
+	if _new_folder_button != null:
+		_new_folder_button.visible = not enabled
 
 
 func _fit_bounds() -> void:
@@ -219,6 +233,8 @@ func _visibility_changed() -> void:
 	else:
 		_pending_upload = ""
 		_trash_path = ""
+		_name_parent = ""
+		_rename_path = ""
 
 
 func _process(_delta: float) -> void:
@@ -246,6 +262,8 @@ func _process(_delta: float) -> void:
 		return
 	if cloud_panel != null and cloud_panel.visible:
 		return
+	if _new_folder_button != null:
+		_new_folder_button.disabled = assets != null and CityFileStore.is_reference_path(current_dir, assets.reference_root)
 	var path := current_path
 	if path != selected_path:
 		selected_path = path
@@ -280,6 +298,8 @@ func _translate_navigation() -> void:
 		if label.has_meta("city_library_source"):
 			label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 			label.text = tr(str(label.get_meta("city_library_source")))
+	if _new_folder_button != null:
+		_new_folder_button.tooltip_text = tr("New folder")
 
 
 func _upload_city(path: String) -> void:
@@ -307,13 +327,141 @@ func _resume_upload() -> void:
 	_upload_city.call_deferred(path)
 
 
-func _can_trash(path: String) -> bool:
-	return not scenario_mode and path.get_extension().to_lower() != "scn" and _is_city(path) \
+func _add_folder_button() -> void:
+	if save_list.native_list == null:
+		return
+	var file_column := save_list.native_list.get_parent()
+	var toolbar := file_column.get_child(0) as HBoxContainer
+	if toolbar == null:
+		return
+	var hidden_icon := get_theme_icon(&"toggle_hidden", get_class())
+	for item in toolbar.get_children():
+		if not item is Button or item.icon != hidden_icon:
+			continue
+		_new_folder_button = Button.new()
+		_new_folder_button.icon = get_theme_icon(&"create_folder", get_class())
+		_new_folder_button.expand_icon = true
+		_new_folder_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_new_folder_button.tooltip_text = tr("New folder")
+		_new_folder_button.pressed.connect(_begin_create_folder)
+		toolbar.add_child(_new_folder_button)
+		toolbar.move_child(_new_folder_button, item.get_index())
+		var fit_square := func() -> void:
+			var side: float = item.get_combined_minimum_size().y
+			_new_folder_button.custom_minimum_size = Vector2(side, side)
+		item.theme_changed.connect(fit_square)
+		fit_square.call()
+		return
+
+
+func _allows_file_management(path: String) -> bool:
+	return DirAccess.dir_exists_absolute(path) \
 		and (assets == null or not CityFileStore.is_reference_path(path, assets.reference_root))
 
 
+func _can_modify_entry(path: String) -> bool:
+	var directory := DirAccess.dir_exists_absolute(path)
+	return not scenario_mode and path.get_base_dir() == current_dir.simplify_path() \
+		and _allows_file_management(current_dir) \
+		and (directory or (path.get_extension().to_lower() != "scn" and _is_city(path))) \
+		and (assets == null or not CityFileStore.is_reference_path(path, assets.reference_root)) \
+		and (not directory or assets == null or not CityFileStore.is_reference_path(assets.reference_root, path))
+
+
+func _begin_create_folder() -> void:
+	if visible and not scenario_mode and sources.current_tab == 0 and _allows_file_management(current_dir):
+		_show_name_dialog("")
+
+
+func _begin_rename(path: String) -> void:
+	if visible and sources.current_tab == 0 and _can_modify_entry(path):
+		_show_name_dialog(path)
+
+
+func _show_name_dialog(path: String) -> void:
+	if _name_dialog == null:
+		_name_dialog = ConfirmationDialog.new()
+		add_child(_name_dialog)
+		_name_dialog.transient = true
+		_name_dialog.exclusive = true
+		_name_dialog.dialog_hide_on_ok = false
+		var fields := VBoxContainer.new()
+		_name_dialog.add_child(fields)
+		_entry_name = LineEdit.new()
+		_entry_name.custom_minimum_size.x = 300
+		fields.add_child(_entry_name)
+		_name_dialog.register_text_enter(_entry_name)
+		_name_error = Label.new()
+		_name_error.theme_type_variation = &"ErrorLabel"
+		_name_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		fields.add_child(_name_error)
+		_name_dialog.confirmed.connect(_apply_entry_name)
+		_name_dialog.canceled.connect(_name_dialog.hide)
+		_entry_name.text_changed.connect(func(_text: String) -> void: _name_error.hide())
+	_name_parent = current_dir.simplify_path()
+	_rename_path = path
+	_rename_extension = path.get_extension() if not path.is_empty() and not DirAccess.dir_exists_absolute(path) else ""
+	var previous_name := path.get_file()
+	_name_dialog.theme = theme
+	_name_dialog.title = tr("New folder") if path.is_empty() else tr("Rename")
+	_name_dialog.ok_button_text = tr("Create folder") if path.is_empty() else tr("Rename")
+	_name_dialog.get_ok_button().disabled = false
+	_name_dialog.cancel_button_text = tr("Cancel")
+	_entry_name.text = previous_name if _rename_extension.is_empty() else previous_name.get_basename()
+	_name_error.hide()
+	_name_dialog.popup_centered()
+	_entry_name.grab_focus()
+	_entry_name.select_all()
+
+
+func _apply_entry_name() -> void:
+	if not visible or scenario_mode or sources.current_tab != 0 or current_dir.simplify_path() != _name_parent \
+			or not _allows_file_management(_name_parent) or (not _rename_path.is_empty() and not _can_modify_entry(_rename_path)):
+		_name_dialog.hide()
+		return
+	var name := _entry_name.text.strip_edges()
+	if name.is_empty() or name in [".", ".."] or not name.is_valid_filename() or name.ends_with("."):
+		_show_name_error("Enter a valid name.")
+		return
+	if not _rename_extension.is_empty() and name.get_extension().nocasecmp_to(_rename_extension) != 0:
+		name += "." + _rename_extension
+	var path := _name_parent.path_join(name)
+	if path == _rename_path:
+		_name_dialog.hide()
+		return
+	var case_only := OS.has_feature("windows") and path.nocasecmp_to(_rename_path) == 0
+	if not case_only and (FileAccess.file_exists(path) or DirAccess.dir_exists_absolute(path)):
+		_show_name_error("That name is already in use.")
+		return
+	var result := DirAccess.make_dir_absolute(path) if _rename_path.is_empty() else DirAccess.rename_absolute(_rename_path, path)
+	if result != OK:
+		_show_name_error("Could not create the folder." if _rename_path.is_empty() else "Could not rename the item.")
+		return
+	if not _rename_path.is_empty():
+		var sync := cloud_panel.sync as CloudSync
+		if sync != null and not sync.relocate_local_paths(_rename_path, path):
+			if DirAccess.rename_absolute(path, _rename_path) == OK:
+				_show_name_error("Could not keep the Cloud link. The name was not changed.")
+				return
+			_show_name_error("The item was renamed, but its Cloud link could not be updated.")
+			_name_dialog.get_ok_button().disabled = true
+		favorites.move_local(_rename_path, path)
+		entry_renamed.emit(_rename_path, path)
+		if current_path.simplify_path() == _rename_path:
+			current_file = path.get_file()
+	if not _name_error.visible:
+		_name_dialog.hide()
+	invalidate()
+
+
+func _show_name_error(message: String) -> void:
+	_name_error.text = tr(message)
+	_name_error.show()
+	_entry_name.grab_focus()
+
+
 func _confirm_trash(path: String) -> void:
-	if not visible or sources.current_tab != 0 or not _can_trash(path):
+	if not visible or sources.current_tab != 0 or not _can_modify_entry(path):
 		return
 	if not is_instance_valid(_trash_confirmation):
 		_trash_confirmation = ConfirmationDialog.new()
@@ -327,15 +475,18 @@ func _confirm_trash(path: String) -> void:
 	_trash_confirmation.title = tr("Move to trash")
 	_trash_confirmation.ok_button_text = tr("Move to trash")
 	_trash_confirmation.cancel_button_text = tr("Cancel")
-	_trash_confirmation.dialog_text = tr("Move the local save file “%s” to the trash?") % path.get_file()
-	_trash_confirmation.popup_centered()
+	var message := "Move the folder “%s” and all its contents to the trash?" if DirAccess.dir_exists_absolute(path) \
+		else "Move the local save file “%s” to the trash?"
+	_trash_confirmation.get_label().autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_trash_confirmation.dialog_text = tr(message) % path.get_file()
+	_trash_confirmation.popup_centered(Vector2i(440, 0))
 	_trash_confirmation.get_cancel_button().grab_focus()
 
 
 func _trash_city() -> void:
 	var path := _trash_path
 	_trash_path = ""
-	if not visible or sources.current_tab != 0 or not _can_trash(path):
+	if not visible or sources.current_tab != 0 or not _can_modify_entry(path):
 		invalidate()
 		return
 	if OS.move_to_trash(path) != OK:
@@ -352,6 +503,7 @@ func _trash_city() -> void:
 		return
 	if current_path.simplify_path() == path:
 		current_file = ""
+	entry_trashed.emit(path)
 	invalidate()
 
 

@@ -31,6 +31,24 @@ func set_favorite(key: String, enabled: bool) -> bool:
 	return true
 
 
+func move_local(previous: String, next: String) -> void:
+	var old_key := local_key(previous)
+	var new_key := local_key(next)
+	if old_key == new_key:
+		return
+	reload()
+	if not contains(old_key):
+		return
+	var already_favorite := contains(new_key)
+	config.erase_section_key("cities", old_key)
+	config.set_value("cities", new_key, true)
+	if config.save(path) != OK:
+		config.set_value("cities", old_key, true)
+		config.set_value("cities", new_key, already_favorite)
+		return
+	changed.emit()
+
+
 static func local_key(file_path: String) -> String:
 	var stored := AppPaths.stored_path(file_path.simplify_path())
 	return "local:" + (stored.to_lower() if OS.has_feature("windows") else stored).sha256_text()

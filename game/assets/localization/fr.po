@@ -43049,3 +43049,71 @@ msgstr "Mettre la sauvegarde locale « %s » à la corbeille ?"
 #: src/ui/shared/city_open_dialog.gd
 msgid "Could not move “%s” to the trash."
 msgstr "Impossible de mettre « %s » à la corbeille."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Reset"
+msgstr "Réinitialiser"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Reset achievements"
+msgstr "Réinitialiser les succès"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Do you really want to reset all achievements?"
+msgstr "Voulez-vous vraiment réinitialiser tous les succès ?"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "This resets the global overview. Achievements stored in your cities are kept."
+msgstr "La vue d’ensemble repart de zéro. Les succès enregistrés dans vos villes sont conservés."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not reset achievements."
+msgstr "Impossible de réinitialiser les succès."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "New folder"
+msgstr "Nouveau dossier"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Create folder"
+msgstr "Créer le dossier"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Enter a valid name."
+msgstr "Saisissez un nom valide."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "That name is already in use."
+msgstr "Ce nom est déjà utilisé."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not create the folder."
+msgstr "Impossible de créer le dossier."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not rename the item."
+msgstr "Impossible de renommer l’élément."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not keep the Cloud link. The name was not changed."
+msgstr "Impossible de conserver le lien avec le cloud. Le nom précédent a été conservé."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "The item was renamed, but its Cloud link could not be updated."
+msgstr "L’élément a été renommé, mais le lien avec le cloud n’a pas pu être mis à jour."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Move the folder “%s” and all its contents to the trash?"
+msgstr "Placer le dossier « %s » et tout son contenu dans la corbeille ?"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "site contains a protected tile"
+msgstr "Une partie du terrain est protégée"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Sort by"
+msgstr "Trier par"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Alphabetical"
+msgstr "Ordre alphabétique"

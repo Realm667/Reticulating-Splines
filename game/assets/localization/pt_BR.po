@@ -34182,3 +34182,71 @@ msgstr "Mover o jogo salvo local “%s” para a lixeira?"
 #: src/ui/shared/city_open_dialog.gd
 msgid "Could not move “%s” to the trash."
 msgstr "Não foi possível mover “%s” para a lixeira."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Reset"
+msgstr "Redefinir"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Reset achievements"
+msgstr "Redefinir conquistas"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Do you really want to reset all achievements?"
+msgstr "Tem certeza de que deseja redefinir todas as conquistas?"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "This resets the global overview. Achievements stored in your cities are kept."
+msgstr "A visão geral volta a zero. As conquistas salvas nas suas cidades são preservadas."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not reset achievements."
+msgstr "Não foi possível redefinir as conquistas."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "New folder"
+msgstr "Nova pasta"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Create folder"
+msgstr "Criar pasta"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Enter a valid name."
+msgstr "Digite um nome válido."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "That name is already in use."
+msgstr "Esse nome já está em uso."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not create the folder."
+msgstr "Não foi possível criar a pasta."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not rename the item."
+msgstr "Não foi possível renomear o item."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not keep the Cloud link. The name was not changed."
+msgstr "Não foi possível manter o vínculo com a nuvem. O nome anterior foi mantido."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "The item was renamed, but its Cloud link could not be updated."
+msgstr "O item foi renomeado, mas não foi possível atualizar o vínculo com a nuvem."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Move the folder “%s” and all its contents to the trash?"
+msgstr "Mover a pasta “%s” e todo o seu conteúdo para a lixeira?"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "site contains a protected tile"
+msgstr "Parte da área de construção é protegida"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Sort by"
+msgstr "Ordenar por"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Alphabetical"
+msgstr "Ordem alfabética"

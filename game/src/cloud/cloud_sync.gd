@@ -220,6 +220,13 @@ func is_enabled(path: String) -> bool:
 	return queue != null and queue.state.bindings.get(_local_path(path), {}).get("enabled", false)
 
 
+func relocate_local_paths(previous: String, next: String) -> bool:
+	if queue != null and not queue.relocate_local_paths(_local_path(previous), _local_path(next)):
+		return false
+	changed.emit()
+	return true
+
+
 func favorite_scope() -> String:
 	return transport.endpoint + "|" + str(account.get("id", "")) if transport != null else str(account.get("id", ""))
 

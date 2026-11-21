@@ -44,7 +44,7 @@ func earned_elsewhere(key: String, city_key: String) -> bool:
 
 
 func record_city(ledger: CityAchievementLedger, city_name: String) -> void:
-	if not ledger.writable or ledger.city_key.is_empty():
+	if _records.get_value("profile", "fresh_start", false) or not ledger.writable or ledger.city_key.is_empty():
 		return
 	var changed := false
 	for id: String in ledger.earned:
@@ -53,6 +53,37 @@ func record_city(ledger: CityAchievementLedger, city_name: String) -> void:
 		changed = _record_city(key_for("growth", stage), ledger.city_key, city_name) or changed
 	_dirty = changed or _dirty
 	_save()
+
+
+func record_award(ledger: CityAchievementLedger, city_name: String, id: String, first_stage: int) -> void:
+	if not ledger.writable or ledger.city_key.is_empty():
+		return
+	if id == "growth":
+		for stage in range(first_stage, ledger.growth_days.size()):
+			_dirty = _record_city(key_for(id, stage), ledger.city_key, city_name) or _dirty
+	elif ledger.qualifies(id):
+		_dirty = _record_city(id, ledger.city_key, city_name) or _dirty
+	_save()
+
+
+func reset() -> bool:
+	if not _writable:
+		return false
+	var cleared := ConfigFile.new()
+	if cleared.parse(_records.encode_to_text()) != OK:
+		return false
+	for section in [SECTION, "scenarios"]:
+		if cleared.has_section(section):
+			cleared.erase_section(section)
+	cleared.set_value("profile", "fresh_start", true)
+	if not _write(cleared):
+		return false
+	_records = cleared
+	_dirty = false
+	# Keep a fallback from before the reset from restoring cleared progress.
+	if FileAccess.file_exists(_path + ".bak") and DirAccess.remove_absolute(_path + ".bak") != OK:
+		push_warning("Could not remove the previous city achievements backup.")
+	return true
 
 
 func record_scenario(key: String) -> int:
@@ -68,12 +99,15 @@ func record_scenario(key: String) -> int:
 
 
 func _save() -> void:
-	if _dirty and _writable:
-		if DirAccess.make_dir_recursive_absolute(_path.get_base_dir()) != OK \
-				or not CloudQueue.atomic_bytes(_path, _records.encode_to_text().to_utf8_buffer()):
-			push_warning("Could not write the city achievements profile.")
-		else:
-			_dirty = false
+	if _dirty and _writable and not _write(_records):
+		push_warning("Could not write the city achievements profile.")
+	else:
+		_dirty = false
+
+
+func _write(records: ConfigFile) -> bool:
+	return DirAccess.make_dir_recursive_absolute(_path.get_base_dir()) == OK \
+		and CloudQueue.atomic_bytes(_path, records.encode_to_text().to_utf8_buffer())
 
 
 func _record(key: String) -> Dictionary:

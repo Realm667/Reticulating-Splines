@@ -69,6 +69,19 @@ func open_scenario_dialog() -> void:
 	app.city_dialogs.city_open_dialog.popup_centered_ratio(0.8)
 
 
+func local_entry_renamed(previous: String, path: String) -> void:
+	document_state.current_save_path = CityFiles.relocated_path(document_state.current_save_path, previous, path)
+	var document := document_state.current_document
+	if document != null:
+		document.source_path = CityFiles.relocated_path(document.source_path, previous, path)
+		document.sc2x_converted_from = CityFiles.relocated_path(document.sc2x_converted_from, previous, path)
+
+
+func local_entry_trashed(path: String) -> void:
+	if CityFiles.relocated_path(document_state.current_save_path, path, "") != document_state.current_save_path:
+		document_state.current_save_path = ""
+
+
 func save_city() -> void:
 	if app.coop.active():
 		app.coop.save()

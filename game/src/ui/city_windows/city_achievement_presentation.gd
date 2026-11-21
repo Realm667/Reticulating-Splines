@@ -116,7 +116,7 @@ static func population_goal(stage: int) -> String:
 	return TranslationServer.translate("%s residents") % MultiplayerScoreboard.number(CityAchievementLedger.POPULATION_GOALS[stage])
 
 
-static func seal(id: String, diameter: int, awarded: bool, paper := false, monochrome := false, stage := -1) -> PanelContainer:
+static func seal(id: String, diameter: int, awarded: bool, paper := false, monochrome := false, stage := -1, green := false) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(diameter, diameter)
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -126,19 +126,24 @@ static func seal(id: String, diameter: int, awarded: bool, paper := false, monoc
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color("#e4ca9e") if paper else (Color("#5b4525") if awarded else Color("#68727c26"))
 	box.border_color = Color("#7b3830") if paper else (Color("#d9ae67") if awarded else theme.get_color("font_color", "Label").darkened(0.48))
+	if green:
+		box.bg_color = Color("#213523")
+		box.border_color = Color("#85b971")
 	box.set_border_width_all(2 if diameter >= 44 else 1)
 	box.set_corner_radius_all(diameter / 2)
 	box.set_content_margin_all(diameter * 0.22)
 	panel.add_theme_stylebox_override("panel", box)
 	var icon := TextureRect.new()
 	icon.texture = GROWTH_ICONS[stage] if id == "growth" and stage >= 0 else ICONS[id]
-	if monochrome:
+	if monochrome or green:
 		icon.texture = NewspaperPage.grayscale(icon.texture)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.modulate = Color("#873d30") if paper else (Color("#f6cc83") if awarded else Color("#c1cbd0"))
 	if monochrome:
 		icon.modulate = Color("#eeeeee")
+	if green:
+		icon.modulate = Color("#b5ed9b")
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(icon)
 	return panel
