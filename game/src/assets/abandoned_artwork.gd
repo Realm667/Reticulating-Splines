@@ -17,7 +17,9 @@ static func weathered(color: Color) -> Color:
 	var value := color.get_luminance() * 0.84
 	if color.g > color.r * 1.08 and color.g > color.b * 1.12:
 		return Color(minf(value * 1.13, 1.0), value * 0.81, value * 0.49, color.a)
-	return Color(value, value, value, color.a)
+	# Darken the facade midtones more than the highlights so window frames and roof edges stay legible.
+	var gray := value * (0.42 + 0.60 * value)
+	return Color(gray, gray, gray, color.a)
 
 
 static func _static_index(index: int) -> bool:
