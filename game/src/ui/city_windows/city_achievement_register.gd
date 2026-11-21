@@ -30,6 +30,7 @@ func _ready() -> void:
 	headings.add_theme_constant_override("separation", 1)
 	header_row.add_child(headings)
 	_header = _label("", 20)
+	_header.theme_type_variation = &"SectionHeading"
 	headings.add_child(_header)
 	_city_context = _label("", 12)
 	headings.add_child(_city_context)
@@ -141,6 +142,7 @@ func _build_row(id: String, expanded: bool, ledger: CityAchievementLedger) -> vo
 	select.add_child(row)
 	row.add_child(View.seal(id, 29, ledger.qualifies(id) and (expanded or id not in Ledger.EXPANDED_IDS)))
 	var name := _label(View.label(id), 14)
+	name.theme_type_variation = &"SectionHeading"
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -187,8 +189,10 @@ func _select(id: String) -> void:
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	heading.add_child(status)
-	_detail.add_child(_label(View.label(id), 21))
-	_detail.add_child(_label(View.rule(id), 14))
+	var name := _label(View.label(id), 21)
+	name.theme_type_variation = &"SectionHeading"
+	_detail.add_child(name)
+	_detail.add_child(_label(View.rule(id), 12))
 	if unavailable:
 		return
 	if attained and id != "growth":

@@ -32811,3 +32811,11 @@ msgstr "Incendio controlado"
 #. Stadterfolge, goal 50.
 msgid "Dispatch firefighters when at least ten tiles are burning and extinguish all burning tiles within 30 game days."
 msgstr "Envía bomberos con al menos diez casillas en llamas y apaga todas en un máximo de 30 días de juego."
+
+#: src/ui/shared/city_open_dialog.gd
+msgid "Move the local save file “%s” to the trash?"
+msgstr "¿Mover la partida local «%s» a la papelera?"
+
+#: src/ui/shared/city_open_dialog.gd
+msgid "Could not move “%s” to the trash."
+msgstr "No se pudo mover «%s» a la papelera."

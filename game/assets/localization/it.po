@@ -42486,3 +42486,11 @@ msgstr "Incendio domato"
 #. Stadterfolge, goal 50.
 msgid "Dispatch firefighters when at least ten tiles are burning and extinguish all burning tiles within 30 game days."
 msgstr "Invia i pompieri con almeno dieci caselle in fiamme e spegnile tutte entro 30 giorni di gioco."
+
+#: src/ui/shared/city_open_dialog.gd
+msgid "Move the local save file “%s” to the trash?"
+msgstr "Spostare il salvataggio locale «%s» nel cestino?"
+
+#: src/ui/shared/city_open_dialog.gd
+msgid "Could not move “%s” to the trash."
+msgstr "Impossibile spostare «%s» nel cestino."

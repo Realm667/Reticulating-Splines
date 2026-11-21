@@ -12691,3 +12691,11 @@ msgstr ""
 #. Stadterfolge, goal 50.
 msgid "Dispatch firefighters when at least ten tiles are burning and extinguish all burning tiles within 30 game days."
 msgstr ""
+
+#: src/ui/shared/city_open_dialog.gd
+msgid "Move the local save file “%s” to the trash?"
+msgstr ""
+
+#: src/ui/shared/city_open_dialog.gd
+msgid "Could not move “%s” to the trash."
+msgstr ""

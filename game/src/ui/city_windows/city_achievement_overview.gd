@@ -21,6 +21,7 @@ func _ready() -> void:
 	header.add_child(heading)
 	var scope := Label.new()
 	scope.text = "Across all your cities"
+	scope.theme_type_variation = &"SectionHeading"
 	scope.add_theme_font_size_override("font_size", 19)
 	scope.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	heading.add_child(scope)
@@ -91,19 +92,21 @@ func _add_entry(id: String, stage := -1) -> bool:
 	var contents := HBoxContainer.new()
 	contents.add_theme_constant_override("separation", 10)
 	panel.add_child(contents)
-	contents.add_child(View.seal(id, 32, earned))
+	contents.add_child(View.seal(id, 32, earned, false, false, stage))
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.add_theme_constant_override("separation", 2)
 	contents.add_child(text)
 	var heading := Label.new()
+	heading.theme_type_variation = &"SectionHeading"
+	heading.add_theme_font_size_override("font_size", 14)
 	heading.text = tr("%s · %s") % [View.label(id), View.population_goal(stage)] if stage >= 0 else View.label(id)
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_child(heading)
 	if stage < 0:
 		var condition := Label.new()
 		condition.text = View.rule(id)
-		condition.add_theme_font_size_override("font_size", 12)
+		condition.add_theme_font_size_override("font_size", 11)
 		condition.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		text.add_child(condition)
 	var status := Label.new()

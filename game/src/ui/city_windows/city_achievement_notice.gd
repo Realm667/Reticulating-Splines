@@ -34,6 +34,7 @@ func _ready() -> void:
 	_caption.add_theme_font_size_override("font_size", 12)
 	text_stack.add_child(_caption)
 	_title = Label.new()
+	_title.theme_type_variation = &"SectionHeading"
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title.add_theme_font_size_override("font_size", 16)
 	text_stack.add_child(_title)
@@ -63,7 +64,7 @@ func show_award(id: String, stage: int, vertical_inset: int, repeat := false) ->
 		var previous := _row.get_child(0)
 		_row.remove_child(previous)
 		previous.queue_free()
-	var stamp := View.seal(id, 46, not repeat, false, repeat)
+	var stamp := View.seal(id, 46, not repeat, false, repeat, stage)
 	_row.add_child(stamp)
 	_row.move_child(stamp, 0)
 	_title.text = tr("%s · %s") % [View.label(id), View.population_goal(stage)] if id == "growth" and stage >= 0 else View.label(id)

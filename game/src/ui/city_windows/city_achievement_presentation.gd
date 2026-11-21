@@ -28,16 +28,72 @@ const ICONS := {
 	"growth": preload("res://src/ui/city_windows/icons/reports/population.svg"),
 	"budget": preload("res://src/ui/city_windows/icons/budget_history.svg"),
 	"debt": preload("res://src/multiplayer/icons/funds.svg"),
-	"utilities": preload("res://src/ui/city_windows/icons/reports/power.svg"),
-	"mayor": preload("res://src/ui/shell/icons/rewards.svg"),
+	"utilities": preload("res://src/ui/city_windows/icons/achievements/utilities.svg"),
+	"mayor": preload("res://src/ui/city_windows/icons/achievements/mayor.svg"),
 	"recovery": preload("res://src/ui/city_windows/icons/reports/construction.svg"),
 	"expansion": preload("res://src/multiplayer/icons/land_buy.svg"),
 	"centres": preload("res://src/ui/city_windows/icons/reports/city.svg"),
 	"rail_hub": preload("res://src/ui/city_windows/icons/reports/transit.svg"),
 	"education": preload("res://src/ui/shell/icons/education.svg"),
-	"clean_air": preload("res://src/ui/city_windows/icons/reports/pollution.svg"),
+	"clean_air": preload("res://src/ui/city_windows/icons/achievements/clean_air.svg"),
 	"jubilee": preload("res://src/multiplayer/icons/crown.svg"),
+	"compact": preload("res://src/ui/city_windows/icons/achievements/compact.svg"),
+	"infill_growth": preload("res://src/ui/city_windows/icons/achievements/infill_growth.svg"),
+	"park_ratio": preload("res://src/ui/city_windows/icons/achievements/park_ratio.svg"),
+	"skyline": preload("res://src/ui/city_windows/icons/achievements/skyline.svg"),
+	"rezoning": preload("res://src/ui/city_windows/icons/achievements/rezoning.svg"),
+	"downtown": preload("res://src/ui/city_windows/icons/achievements/downtown.svg"),
+	"hill_city": preload("res://src/ui/city_windows/icons/achievements/hill_city.svg"),
+	"island": preload("res://src/ui/city_windows/icons/achievements/island.svg"),
+	"promenade": preload("res://src/ui/city_windows/icons/achievements/promenade.svg"),
+	"gap_fill": preload("res://src/ui/city_windows/icons/achievements/gap_fill.svg"),
+	"bus_city": preload("res://src/ui/city_windows/icons/achievements/bus_city.svg"),
+	"metro_loop": preload("res://src/ui/city_windows/icons/achievements/metro_loop.svg"),
+	"transfer": preload("res://src/ui/city_windows/icons/achievements/transfer.svg"),
+	"bridges": preload("res://src/ui/city_windows/icons/achievements/bridges.svg"),
+	"freer_roads": preload("res://src/ui/city_windows/icons/achievements/freer_roads.svg"),
+	"highway": preload("res://src/ui/city_windows/icons/achievements/highway.svg"),
+	"quay": preload("res://src/ui/city_windows/icons/achievements/quay.svg"),
+	"tunnel": preload("res://src/ui/city_windows/icons/achievements/tunnel.svg"),
+	"detour": preload("res://src/ui/city_windows/icons/achievements/detour.svg"),
+	"renewables": preload("res://src/ui/city_windows/icons/achievements/renewables.svg"),
+	"power_reserve": preload("res://src/ui/city_windows/icons/achievements/power_reserve.svg"),
+	"treatment": preload("res://src/ui/city_windows/icons/achievements/treatment.svg"),
+	"uphill_water": preload("res://src/ui/city_windows/icons/achievements/uphill_water.svg"),
+	"green_link": preload("res://src/ui/city_windows/icons/achievements/green_link.svg"),
+	"forest": preload("res://src/ui/city_windows/icons/achievements/forest.svg"),
+	"shore_air": preload("res://src/ui/city_windows/icons/achievements/shore_air.svg"),
+	"plant_switch": preload("res://src/ui/city_windows/icons/achievements/plant_switch.svg"),
+	"park_access": preload("res://src/ui/city_windows/icons/achievements/park_access.svg"),
+	"desalination": preload("res://src/ui/city_windows/icons/achievements/desalination.svg"),
+	"reserves": preload("res://src/ui/city_windows/icons/achievements/reserves.svg"),
+	"tax_base": preload("res://src/ui/city_windows/icons/achievements/tax_base.svg"),
+	"stable_taxes": preload("res://src/ui/city_windows/icons/achievements/stable_taxes.svg"),
+	"jobs": preload("res://src/ui/city_windows/icons/achievements/jobs.svg"),
+	"diverse_industry": preload("res://src/ui/city_windows/icons/achievements/diverse_industry.svg"),
+	"long_life": preload("res://src/ui/city_windows/icons/achievements/long_life.svg"),
+	"hospitals": preload("res://src/ui/city_windows/icons/achievements/hospitals.svg"),
+	"fire_cover": preload("res://src/ui/city_windows/icons/achievements/fire_cover.svg"),
+	"scenarios": preload("res://src/ui/city_windows/icons/achievements/scenarios.svg"),
+	"reconnect": preload("res://src/ui/city_windows/icons/achievements/reconnect.svg"),
+	"region_links": preload("res://src/ui/city_windows/icons/achievements/region_links.svg"),
+	"region_surplus": preload("res://src/ui/city_windows/icons/achievements/region_surplus.svg"),
+	"landmarks": preload("res://src/ui/city_windows/icons/achievements/landmarks.svg"),
+	"launch": preload("res://src/ui/city_windows/icons/achievements/launch.svg"),
+	"region_mix": preload("res://src/ui/city_windows/icons/achievements/region_mix.svg"),
+	"historic_hall": preload("res://src/ui/city_windows/icons/achievements/historic_hall.svg"),
+	"classic_revival": preload("res://src/ui/city_windows/icons/achievements/classic_revival.svg"),
+	"fire_response": preload("res://src/ui/city_windows/icons/achievements/fire_response.svg"),
+	"airport": preload("res://src/ui/city_windows/icons/reports/aerospace.svg"),
+	"electronics": preload("res://src/ui/city_windows/icons/reports/electronics.svg"),
+	"lower_crime": preload("res://src/ui/city_windows/icons/reports/police.svg"),
 }
+const GROWTH_ICONS := [
+	preload("res://src/ui/city_windows/icons/achievements/growth_1k.svg"),
+	preload("res://src/ui/city_windows/icons/achievements/growth_10k.svg"),
+	preload("res://src/ui/city_windows/icons/achievements/growth_50k.svg"),
+	preload("res://src/ui/city_windows/icons/achievements/growth_100k.svg"),
+]
 
 
 static func label(key: String) -> String:
@@ -60,7 +116,7 @@ static func population_goal(stage: int) -> String:
 	return TranslationServer.translate("%s residents") % MultiplayerScoreboard.number(CityAchievementLedger.POPULATION_GOALS[stage])
 
 
-static func seal(id: String, diameter: int, awarded: bool, paper := false, monochrome := false) -> PanelContainer:
+static func seal(id: String, diameter: int, awarded: bool, paper := false, monochrome := false, stage := -1) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(diameter, diameter)
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -75,11 +131,7 @@ static func seal(id: String, diameter: int, awarded: bool, paper := false, monoc
 	box.set_content_margin_all(diameter * 0.22)
 	panel.add_theme_stylebox_override("panel", box)
 	var icon := TextureRect.new()
-	if ICONS.has(id):
-		icon.texture = ICONS[id]
-	else:
-		var index := CityAchievementGoals.IDS.find(id) - NAMES.size()
-		icon.texture = ICONS[["growth", "rail_hub", "clean_air", "budget", "jubilee"][index / 10]]
+	icon.texture = GROWTH_ICONS[stage] if id == "growth" and stage >= 0 else ICONS[id]
 	if monochrome:
 		icon.texture = NewspaperPage.grayscale(icon.texture)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
