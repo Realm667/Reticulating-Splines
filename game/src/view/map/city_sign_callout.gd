@@ -78,5 +78,7 @@ func draw(canvas: CanvasItem, label: String, anchor: Vector2, viewport: Rect2, z
 	canvas.draw_polyline(points, Color(_accent, opacity), 1.25, true)
 	canvas.draw_style_box(panel_style, panel)
 	canvas.draw_rect(Rect2(pos + Vector2(1, 2), Vector2(2, _size.y - 4)), Color(_stripe, opacity))
-	paragraph.draw(canvas.get_canvas_item(), pos + PADDING, Color(_ink, opacity))
+	# Rasterize small lettering at its displayed resolution. Reuse a few font atlas sizes during zoom.
+	var sampling := snappedf(factor, 0.125) * canvas.get_viewport().get_oversampling() if factor < 1.0 else 0.0
+	paragraph.draw(canvas.get_canvas_item(), pos + PADDING, Color(_ink, opacity), Color.WHITE, sampling)
 	canvas.draw_set_transform_matrix(Transform2D.IDENTITY)
