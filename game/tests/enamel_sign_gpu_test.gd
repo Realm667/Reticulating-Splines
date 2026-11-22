@@ -96,20 +96,53 @@ func _check_player_callouts() -> void:
 	root.add_child(view)
 	var sample := PlayerLabel.new()
 	view.add_child(sample)
-	for zoom in [0.00625, 0.0125, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 3.0, 4.0]:
+	var reference_image := PackedByteArray()
+	var fade_image := PackedByteArray()
+	var previous_alpha := 0.0
+	for zoom in [0.00625, 0.0125, 0.025, 0.05, 0.1, 0.175, 0.25, 0.5, 1.0, 2.0, 3.0, 4.0]:
 		sample.zoom = zoom
 		for anchor in [Vector2(2, 2), Vector2(318, 178), Vector2(128, 104)]:
 			sample.anchor = anchor
 			sample.queue_redraw()
 			await process_frame
 			await RenderingServer.frame_post_draw
+			var image := view.get_texture().get_image()
+			var bounds := image.get_used_rect()
+			if zoom <= 0.1:
+				assert(not bounds.has_area(), "Hidden signs leave no panel, text or leader")
+				continue
 			var layout := sample.callout.paragraph
 			var last_line := layout.get_line_count() - 1
 			assert(last_line > 0 and layout.get_line_range(last_line).y == sample.label.length(),
 				"The complete unbroken name is shaped at every zoom")
-			var bounds := view.get_texture().get_image().get_used_rect()
-			assert(bounds.size.x > 130 and bounds.size.y > 20, "The callout must reach the GPU")
+			assert(bounds.size.x > 65 and bounds.size.y > 10, "The callout must reach the GPU")
 			assert(bounds.grow(3).has_point(Vector2i(anchor)), "The leader must reach the tile center")
+			if anchor == Vector2(128, 104):
+				if zoom in [0.175, 0.25]:
+					var alpha := sample.callout.panel_style.bg_color.a
+					assert(alpha > previous_alpha and is_equal_approx(alpha, 0.5 if zoom == 0.175 else 1.0))
+					previous_alpha = alpha
+					if zoom == 0.175:
+						fade_image = image.get_data()
+				if zoom == 1.0:
+					reference_image = image.get_data()
+				elif zoom > 1.0:
+					assert(image.get_data() == reference_image, "Zooming closer keeps the 100% artwork")
+	assert(CityMapSigns.Callout.display_factor(0.25) == 0.5)
+	assert(CityMapSigns.Callout.display_factor(0.5) == 0.75)
+	sample.zoom = 0.175
+	sample.queue_redraw()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	assert(view.get_texture().get_image().get_data() == fade_image, "The same zoom renders identically in both directions")
+	sample.zoom = 1.0
+	sample.callout = CityMapSigns.Callout.new()
+	sample.callout.is_connection = true
+	sample.queue_redraw()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var connection_image := view.get_texture().get_image()
+	assert(connection_image.get_data() != reference_image, "The connection stripe distinguishes otherwise identical signs")
 	view.queue_free()
 
 

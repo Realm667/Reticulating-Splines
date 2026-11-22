@@ -31,7 +31,7 @@ func _initialize() -> void:
 	var keys: Array[int] = []
 
 	for entry in map.sign_source_entries():
-		assert(entry.callout == null, "Automatic connections keep their original signs")
+		assert(entry.callout.is_connection, "Automatic connections use the connection accent")
 		keys.append(entry.key)
 
 	keys.sort()
@@ -47,7 +47,7 @@ func _initialize() -> void:
 	map.signs._invalidate_sign_entries()
 	var player_count := 0
 	for entry in map.sign_source_entries():
-		if entry.callout != null:
+		if not entry.callout.is_connection:
 			player_count += 1
 			assert(entry.key == city.index_of(custom_point.x, custom_point.y))
 	assert(player_count == 1, "Identical player and connection text still use their own designs")
