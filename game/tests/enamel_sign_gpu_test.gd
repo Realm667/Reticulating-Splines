@@ -71,6 +71,7 @@ func _run() -> void:
 	assert(atlas.slots.has("Edited name"), "Editing text refreshes its cached artwork")
 	atlas.prepare(map, [], 2, 1, map.signs._get_sign_font())
 	assert(atlas.pages.is_empty() and atlas.slots.is_empty(), "A city without signs releases atlas pages")
+	await _check_player_callouts()
 	map.queue_free()
 	await process_frame
 	print("PASS: enamel boards retain bounds and GPU pages; lettering uses independent screen resolution")
@@ -85,3 +86,38 @@ class Lettering extends Node2D:
 
 	func _draw() -> void:
 		signs.draw_text(self, entry, slot, Vector2(200, 350), 4.0, 2)
+
+
+func _check_player_callouts() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(320, 180)
+	view.transparent_bg = true
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var sample := PlayerLabel.new()
+	view.add_child(sample)
+	for zoom in [0.00625, 0.0125, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.0, 3.0, 4.0]:
+		sample.zoom = zoom
+		for anchor in [Vector2(2, 2), Vector2(318, 178), Vector2(128, 104)]:
+			sample.anchor = anchor
+			sample.queue_redraw()
+			await process_frame
+			await RenderingServer.frame_post_draw
+			var layout := sample.callout.paragraph
+			var last_line := layout.get_line_count() - 1
+			assert(last_line > 0 and layout.get_line_range(last_line).y == sample.label.length(),
+				"The complete unbroken name is shaped at every zoom")
+			var bounds := view.get_texture().get_image().get_used_rect()
+			assert(bounds.size.x > 130 and bounds.size.y > 20, "The callout must reach the GPU")
+			assert(bounds.grow(3).has_point(Vector2i(anchor)), "The leader must reach the tile center")
+	view.queue_free()
+
+
+class PlayerLabel extends Node2D:
+	var callout := CityMapSigns.Callout.new()
+	var label := "W".repeat(64)
+	var anchor := Vector2(128, 104)
+	var zoom := 1.0
+
+	func _draw() -> void:
+		callout.draw(self, label, anchor, Rect2(0, 0, 320, 180), zoom)

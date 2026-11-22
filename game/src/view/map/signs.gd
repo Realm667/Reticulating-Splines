@@ -4,6 +4,7 @@ extends CityMapConstants
 @warning_ignore_start("integer_division")
 
 const ENAMEL_FONT_HEIGHTS := [7, 9, 11]
+const Callout := preload("res://src/view/map/city_sign_callout.gd")
 
 var map: CityMapControl
 var _sign_font: SystemFont
@@ -63,7 +64,8 @@ func _ensure_sign_entries() -> void:
 
 		return
 
-	var sign_texts := map.city.sign_texts()
+	var player_texts := map.city.sign_texts()
+	var sign_texts := player_texts.duplicate()
 	for incoming: Dictionary in RegionCampaign.incoming_connections(map.city.document):
 		var point: Vector2i = incoming.point
 		var kinds: PackedStringArray = []
@@ -84,6 +86,7 @@ func _ensure_sign_entries() -> void:
 	for index in sign_indices:
 		sign_values.append(index)
 		sign_values.append(sign_texts[index])
+		sign_values.append(player_texts.has(index))
 
 		if index < map.city.altitude_words.size():
 			sign_values.append(map.city.altitude_words[index])
@@ -137,9 +140,22 @@ func _ensure_sign_entries() -> void:
 		if label_text.is_empty():
 			continue
 
-		var polygon := Renderer.tile_polygon(map.city, x, y)
+		var player_sign := player_texts.has(entry.y)
+		var polygon := Renderer.terrain_surface_polygon(map.city, x, y) if player_sign else Renderer.tile_polygon(map.city, x, y)
 
 		if polygon.size() != 4:
+			continue
+
+		var sign_entry := Entry.new()
+		sign_entry.key = entry.y
+		sign_entry.label = label_text
+		sign_entry.draw_order = entry.x
+		sign_entries.append(sign_entry)
+		if player_sign:
+			sign_entry.callout = Callout.new()
+			sign_entry.anchor = (polygon[0] + polygon[1] + polygon[2] + polygon[3]) * 0.25
+			# The board is laid out in screen space after projecting this point.
+			sign_entry.bounds = Rect2i(Vector2i(sign_entry.anchor.floor()), Vector2i(2, 2))
 			continue
 
 		var native_width := ceilf(font.get_string_size(
@@ -152,17 +168,12 @@ func _ensure_sign_entries() -> void:
 			view_index, source_multiplier,
 		)
 		var bounds := layout.bounds(source_multiplier)
-		var sign_entry := Entry.new()
-		sign_entry.key = map.city.index_of(x, y)
 		sign_entry.anchor = anchor
-		sign_entry.label = label_text
 		sign_entry.text_width = native_width
 		sign_entry.bounds = Rect2i(
 			Vector2i(floori(bounds.position.x), floori(bounds.position.y)),
 			Vector2i(ceili(bounds.size.x), ceili(bounds.size.y)),
 		)
-		sign_entry.draw_order = (x + y) * map_edge + y
-		sign_entries.append(sign_entry)
 
 
 func _invalidate_sign_entries() -> void:
@@ -182,18 +193,25 @@ func _draw_signs(scale: float, offset: Vector2) -> void:
 	_ensure_sign_entries()
 	var view_index := Renderer.VIEW_LARGE
 	var display_multiplier := scale
-	if AppUiTheme.selected == "classic_dos":
-		for entry in sign_entries:
-			_draw_dos_sign(entry, (offset + entry.anchor * scale).round(), display_multiplier)
-		return
-	atlas.prepare(map, sign_entries, view_index, artwork_density, _get_sign_font())
+	var classic_dos := AppUiTheme.selected == "classic_dos"
+	if not classic_dos:
+		atlas.prepare(map, sign_entries, view_index, artwork_density, _get_sign_font())
+	var viewport_rect := map.camera._camera_rect()
+	var zoom := scale / maxf(0.001, map.map_pixel_ratio)
 	for entry in sign_entries:
+		var origin := (offset + entry.anchor * scale).round()
+		if entry.callout != null:
+			if viewport_rect.has_point(origin):
+				entry.callout.draw(map, entry.label, origin, viewport_rect, zoom)
+			continue
+		if classic_dos:
+			_draw_dos_sign(entry, origin, display_multiplier)
+			continue
 		if not Rect2(entry.bounds).intersects(map.camera.visible_source_rect()):
 			continue
 		var slot: CitySignAtlas.Slot = atlas.slots.get(entry.label)
 		if slot == null:
 			continue
-		var origin := (offset + entry.anchor * scale).round()
 		map.draw_texture_rect_region(atlas.pages[slot.page].get_texture(),
 			Rect2(origin + slot.bounds.position * display_multiplier,
 				Vector2(slot.region.size) / artwork_density * display_multiplier), slot.region)
@@ -282,6 +300,7 @@ func _get_sign_font() -> Font:
 
 
 class Entry extends RefCounted:
+	var callout: Callout
 	var key: int
 	var anchor: Vector2
 	var label: String

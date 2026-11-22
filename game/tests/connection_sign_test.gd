@@ -31,6 +31,7 @@ func _initialize() -> void:
 	var keys: Array[int] = []
 
 	for entry in map.sign_source_entries():
+		assert(entry.callout == null, "Automatic connections keep their original signs")
 		keys.append(entry.key)
 
 	keys.sort()
@@ -41,6 +42,15 @@ func _initialize() -> void:
 
 	expected.sort()
 	assert(keys == expected, "The map draws a sign at each connection marker")
+	var custom_point := Vector2i(64, 65)
+	assert(SignCommand.set_sign(city, custom_point, "Oak Creek 5").ok)
+	map.signs._invalidate_sign_entries()
+	var player_count := 0
+	for entry in map.sign_source_entries():
+		if entry.callout != null:
+			player_count += 1
+			assert(entry.key == city.index_of(custom_point.x, custom_point.y))
+	assert(player_count == 1, "Identical player and connection text still use their own designs")
 	map.set_signs_visible(false)
 	assert(map.sign_source_entries().is_empty(), "Hidden signs hide connection signs")
 	map.free()

@@ -13,7 +13,7 @@ var build_count := 0
 func prepare(parent: Node, entries: Array[CityMapSigns.Entry], view: int, density: int, font: Font) -> void:
 	var labels: Array[String] = []
 	for entry in entries:
-		if not labels.has(entry.label):
+		if entry.callout == null and not labels.has(entry.label):
 			labels.append(entry.label)
 	labels.sort()
 	var next_signature := [view, density, labels]
