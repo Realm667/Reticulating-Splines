@@ -42562,3 +42562,27 @@ msgstr "Ordina per"
 #. Supplementary interface translation, QOL 2026-11-21.
 msgid "Alphabetical"
 msgstr "Ordine alfabetico"
+
+msgid "Design city area terrain"
+msgstr "Progetta il terreno del distretto"
+
+msgid "Design the terrain to see the price before buying."
+msgstr "Progetta il terreno per vedere il prezzo prima dell’acquisto."
+
+msgid "Terrain continues from neighboring areas along these edges: %s"
+msgstr "Il terreno delle aree vicine prosegue lungo questi bordi: %s"
+
+msgid "North"
+msgstr "Nord"
+
+msgid "East"
+msgstr "Est"
+
+msgid "South"
+msgstr "Sud"
+
+msgid "West"
+msgstr "Ovest"
+
+msgid "Required by the neighboring terrain. This water continues at the matching edge."
+msgstr "Richiesto dal terreno vicino. L’acqua continua lungo il bordo condiviso."

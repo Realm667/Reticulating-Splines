@@ -30,6 +30,10 @@ var open_button: Button
 var selected := Vector2i(-1, -1)
 var quote := {}
 var confirmation: ConfirmationDialog
+var purchase_boundaries := PackedInt32Array()
+var _purchase_campaign: RegionCampaign
+var _purchase_position := Vector2i(-1, -1)
+var _purchase_quote := {}
 var conversion_dialog: QolDialog
 var last_revision := -1
 const LOCAL_OWNER := "local"
@@ -64,6 +68,8 @@ func tip_context() -> Dictionary:
 
 
 func activated(document: Sc2File) -> String:
+	if designing_terrain() and not switching:
+		_finish_terrain_design()
 	if switching or app.coop.active():
 		return ""
 	if not document.sc2x_extra_entries.has(RegionCampaign.ENTRY):
@@ -118,6 +124,8 @@ func process() -> void:
 		campaign.collect_funds(LOCAL_OWNER, app.document_state.current_document)
 		if window != null and window.visible:
 			refresh()
+		if designing_terrain() and app.city_dialogs.new_city_dialog.candidate_valid:
+			_refresh_terrain_quote()
 
 
 func prepare_save() -> String:
@@ -132,7 +140,7 @@ func prepare_save() -> String:
 
 
 func open_overview() -> void:
-	if app.document_state.city == null:
+	if app.document_state.city == null or designing_terrain():
 		return
 	if window == null:
 		_build_window()
@@ -255,7 +263,9 @@ func refresh() -> void:
 	open_button.disabled = not (active() and item.get("own", false) and not visiting or RegionOverviewModel.can_visit(item))
 	return_button.visible = visiting
 	buy_button.visible = active()
-	buy_button.disabled = visiting or quote.is_empty() or not item.is_empty()
+	var can_design := campaign != null and campaign.available_to(LOCAL_OWNER, selected)
+	buy_button.disabled = visiting or not item.is_empty() or (quote.is_empty() if app.coop.active() else not can_design)
+	buy_button.text = tr("Buy city area") if app.coop.active() else tr("Design city area terrain")
 	create_button.visible = not active() and not app.coop.active() and app.simulation_state.simulation_engine.scenario == null
 	create_button.disabled = not ExpandedRules.enabled(app.document_state.current_document)
 	create_button.tooltip_text = "Regions require Expanded rules." if create_button.disabled else ""
@@ -464,22 +474,13 @@ func _select(position: Vector2i) -> void:
 	if app.coop.active():
 		app.coop.session.request({"kind": "region_offer", "cell": [position.x, position.y]})
 	else:
-		if not campaign.adjacent(LOCAL_OWNER, position):
+		if not campaign.available_to(LOCAL_OWNER, position):
 			details.text = tr("Choose an available city area next to your own territory.")
 			details.theme_type_variation = &"ErrorLabel"
 			refresh()
 			return
-		var result := campaign.offer(position)
-		if not result.ok:
-			details.text = tr(result.error)
-			details.theme_type_variation = &"ErrorLabel"
-		else:
-			quote = result
-			quote["cell"] = [position.x, position.y]
-			quote["quote_revision"] = campaign.revision
-			preview.texture = ImageTexture.create_from_image(terrain_preview(result.document))
-			_show_quote()
-			app.knowledge.region_tip("mp_landscape")
+		details.text = tr("Design the terrain to see the price before buying.")
+		app.knowledge.region_tip("mp_landscape")
 	refresh()
 
 
@@ -514,6 +515,9 @@ func _show_owned_city(item: Dictionary, annual_balance: int) -> void:
 
 
 func _confirm_purchase() -> void:
+	if not app.coop.active():
+		_open_terrain_designer()
+		return
 	if quote.is_empty():
 		return
 	_show_quote()
@@ -523,10 +527,57 @@ func _confirm_purchase() -> void:
 
 
 func _purchase() -> void:
-	if quote.get("cell") != [selected.x, selected.y]:
-		return
-	if app.coop.active():
+	if app.coop.active() and quote.get("cell") == [selected.x, selected.y]:
 		app.coop.session.request({"kind": "region_buy", "cell": [selected.x, selected.y], "quote_revision": quote.quote_revision})
+
+
+func _open_terrain_designer() -> void:
+	if designing_terrain() or campaign == null or not campaign.available_to(LOCAL_OWNER, selected):
+		return
+	var neighbors := campaign.neighbors_of(selected)
+	purchase_boundaries = RegionTerrain.neighbor_boundaries(campaign.template.map_size, neighbors)
+	_purchase_campaign = campaign
+	_purchase_position = selected
+	var sides := PackedInt32Array(neighbors.keys())
+	window.hide()
+	app.new_city.open_region_terrain(campaign.template.map_size, sides)
+
+
+func designing_terrain() -> bool:
+	return _purchase_campaign != null
+
+
+func _finish_terrain_design() -> void:
+	_purchase_campaign = null
+	purchase_boundaries.clear()
+	_purchase_quote.clear()
+	app.new_city.close_region_terrain()
+
+
+func cancel_region_terrain() -> void:
+	_finish_terrain_design()
+	open_overview()
+	_select(_purchase_position)
+
+
+func preview_purchase(candidate: Sc2File) -> void:
+	_purchase_quote = RegionCampaign.terrain_price(candidate)
+	_refresh_terrain_quote()
+
+
+func _refresh_terrain_quote() -> void:
+	var funds := campaign.own_funds(LOCAL_OWNER)
+	var administration := (campaign.own_count(LOCAL_OWNER) - 1) * RegionRules.ANNUAL_ADMINISTRATION
+	_purchase_quote["remaining"] = funds - int(_purchase_quote.price)
+	_purchase_quote["administration"] = administration + RegionRules.ANNUAL_ADMINISTRATION
+	var check := RegionRules.purchase_check(funds, campaign.own_debt(LOCAL_OWNER),
+		campaign.commitments(LOCAL_OWNER), int(_purchase_quote.price), campaign.own_count(LOCAL_OWNER))
+	app.city_dialogs.new_city_dialog.show_region_purchase_quote(_purchase_quote, check.ok)
+
+
+func purchase_designed_terrain(candidate: Sc2File) -> void:
+	if app.coop.active() or campaign != _purchase_campaign or not campaign.available_to(LOCAL_OWNER, _purchase_position):
+		app.interface.show_error(tr("This city area is not available."))
 		return
 	var error := prepare_save()
 	if not error.is_empty():
@@ -538,16 +589,21 @@ func _purchase() -> void:
 	if not error.is_empty():
 		app.interface.show_error(tr(error))
 		return
-	var result := staged.purchase(LOCAL_OWNER, selected, staged.current_day)
+	var neighbors := staged.neighbors_of(_purchase_position)
+	if RegionTerrain.neighbor_boundaries(staged.template.map_size, neighbors) != purchase_boundaries:
+		cancel_region_terrain()
+		app.interface.show_error(tr("This region changed. Review the offer before buying."))
+		return
+	var result := staged.purchase(LOCAL_OWNER, _purchase_position, staged.current_day, 0, candidate)
 	if not result.ok:
+		preview_purchase(candidate)
 		app.interface.show_error(tr(result.error))
 		app.knowledge.region_tip("mp_equity")
 		return
 	var path: String = app.document_state.current_save_path
-	if not _activate_staged(staged, RegionRules.key(selected), path, not path.is_empty(), true):
+	if not _activate_staged(staged, RegionRules.key(_purchase_position), path, not path.is_empty(), true):
 		return
-	quote.clear()
-	_select(selected)
+	_finish_terrain_design()
 	app.knowledge.region_tip("mp_administration")
 	app.city_files.open_rename_dialog()
 

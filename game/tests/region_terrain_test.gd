@@ -19,6 +19,8 @@ func run() -> void:
 	_test_coast_relief()
 	_test_spilling_lake()
 	_test_neighbors()
+	_test_designed_area()
+	_test_designed_area_between_neighbors()
 	print("region_terrain_test: %d failures" % failures)
 	quit(1 if failures else 0)
 
@@ -131,6 +133,72 @@ func _test_spilling_lake() -> void:
 	var drained := water.duplicate()
 	RegionTerrain._drain_open_basins(water, heights, fixed, salt, 32)
 	check(water == drained, "drainage is idempotent")
+
+
+func _test_designed_area() -> void:
+	const EDGE := 64
+	for side in 4:
+		var source := _fixture(EDGE, false)
+		var altitude := source.find_chunk("ALTM").decoded_payload.duplicate()
+		var flags := source.find_chunk("XBIT").decoded_payload.duplicate()
+		for along in EDGE:
+			var sea := along < 20
+			var river := along >= 37 and along <= 39
+			var ridge := maxi(0, 5 - absi(along - 52))
+			var gorge := maxi(0, 4 - absi(along - 28))
+			var height := 4 if sea or river else 6 + ridge - gorge
+			var level := 6 if sea or river else height
+			for depth in 2:
+				var point := RegionTerrain._edge_point((side + 2) % 4, along, depth, EDGE)
+				var index := point.x * EDGE + point.y
+				altitude[index * 2] = (height | (level << 5)) >> 8
+				altitude[index * 2 + 1] = (height | (level << 5)) & 255
+				flags[index] = (Sc2TileFlags.WATER if sea or river or along == 46 else 0) | (Sc2TileFlags.SALT_WATER if sea else 0)
+		source.find_chunk("ALTM").set_decoded_payload(altitude, true)
+		source.find_chunk("XBIT").set_decoded_payload(flags, true)
+		for turn in side:
+			check(CityRotationCommand.apply(CityState.from_document(source), true).ok, "rotated source")
+		var boundaries := RegionTerrain.neighbor_boundaries(EDGE, {side: source})
+		check(RegionTerrain.edge_water(boundaries) == (RegionTerrain.EdgeWater.SEA | RegionTerrain.EdgeWater.FRESH_WATER),
+			"only natural water at adjoining boundaries requires the corresponding options")
+		check(boundaries[((side + 2) % 4) * EDGE * 5 + 30 * 5] == -1, "unowned edge has no inherited profile")
+		var area := _fixture(EDGE, false)
+		var opposite := RegionTerrain._edge_point((side + 2) % 4, 32, 0, EDGE)
+		var interior := RegionTerrain._edge_point(side, 33, 30, EDGE)
+		var remote_before := RegionTerrain._sample(area, opposite)
+		var interior_before := RegionTerrain._sample(area, interior)
+		check(RegionTerrain.constrain(area, boundaries, 6, 471).is_empty(), "custom design supports all four edges")
+		for along in EDGE:
+			var point := RegionTerrain._edge_point(side, along, 0, EDGE)
+			var sample := RegionTerrain._sample(area, point)
+			var offset := (side * EDGE + along) * 5
+			check(sample[0] == boundaries[offset] and sample[2] == boundaries[offset + 2],
+				"neighbor coast, river, dry terrain, ridge and gorge have matching positions")
+		for along in [8, 38]:
+			var inner := RegionTerrain._edge_point(side, along, 3, EDGE)
+			var sample := RegionTerrain._sample(area, inner)
+			check(sample[2] == 1 and sample[0] < sample[1], "water enters from the correct side with a lowered bed")
+			check(sample[3] == int(along == 8), "sea and fresh water stay distinct")
+		check(RegionTerrain._sample(area, opposite).slice(0, 1) == remote_before.slice(0, 1), "free edge keeps its designed land height")
+		check(RegionTerrain._sample(area, interior)[0] == interior_before[0], "center keeps its designed land height")
+		var artificial := RegionTerrain._edge_point(side, 46, 0, EDGE)
+		check(RegionTerrain._sample(area, artificial)[2] == 0, "surface-only placed water does not spread")
+
+
+func _test_designed_area_between_neighbors() -> void:
+	const EDGE := 64
+	var highland := _fixture(EDGE, false)
+	var coastal := _fixture(EDGE)
+	var boundaries := RegionTerrain.neighbor_boundaries(EDGE, {0: highland, 1: coastal, 2: coastal, 3: highland})
+	var area := _fixture(EDGE, false)
+	check(RegionTerrain.constrain(area, boundaries, 6, 827).is_empty(), "independently designed neighbors may disagree at corners")
+	for side in 4:
+		for along in range(1, EDGE - 1):
+			var point := RegionTerrain._edge_point(side, along, 0, EDGE)
+			var sample := RegionTerrain._sample(area, point)
+			var offset := (side * EDGE + along) * 5
+			check(sample[0] == boundaries[offset] and sample[2] == boundaries[offset + 2],
+				"each existing neighbor keeps its terrain and water profile")
 
 
 func _test_neighbors() -> void:

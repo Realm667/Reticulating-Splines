@@ -12767,3 +12767,27 @@ msgstr ""
 #. Supplementary interface translation, QOL 2026-11-21.
 msgid "Alphabetical"
 msgstr ""
+
+msgid "Design city area terrain"
+msgstr ""
+
+msgid "Design the terrain to see the price before buying."
+msgstr ""
+
+msgid "Terrain continues from neighboring areas along these edges: %s"
+msgstr ""
+
+msgid "North"
+msgstr ""
+
+msgid "East"
+msgstr ""
+
+msgid "South"
+msgstr ""
+
+msgid "West"
+msgstr ""
+
+msgid "Required by the neighboring terrain. This water continues at the matching edge."
+msgstr ""

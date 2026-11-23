@@ -28,6 +28,7 @@ fn location(side: usize, along: usize, depth: usize, edge: usize) -> usize {
 
 /// Four edges ordered low X, low Y, high X, high Y. Each sample is
 /// land height, water height, wet, salt, and the inward first-order slope.
+/// A land height of -1 leaves the sample unconstrained.
 pub fn constrain(city: &mut City, samples: &[i32], sea_level: i64) -> Result<(), String> {
     let edge = usize::try_from(city.map_size).map_err(|_| "Invalid region map size")?;
     if !(16..=4096).contains(&edge) || samples.len() != 4 * edge * STRIDE || !(0..=31).contains(&sea_level) {
@@ -50,6 +51,10 @@ pub fn constrain(city: &mut City, samples: &[i32], sea_level: i64) -> Result<(),
     }
     let mut edges = Vec::with_capacity(4 * edge);
     for sample in samples.chunks_exact(STRIDE) {
+        if sample[0] == -1 {
+            edges.push(None);
+            continue;
+        }
         if !(0..=31).contains(&sample[0])
             || !(0..=31).contains(&sample[1])
             || !(0..=1).contains(&sample[2])
@@ -58,19 +63,22 @@ pub fn constrain(city: &mut City, samples: &[i32], sea_level: i64) -> Result<(),
         {
             return Err("Invalid region boundary sample".into());
         }
-        edges.push(EdgeCell {
+        edges.push(Some(EdgeCell {
             land: sample[0],
             water: sample[1],
             wet: sample[2] == 1,
             salt: sample[3] == 1,
             slope: sample[4],
-        });
+        }));
     }
+    let partial = edges.iter().any(Option::is_none);
     let mut fixed: Vec<Option<EdgeCell>> = vec![None; cells];
     for side in 0..4 {
         for along in 0..edge {
             let index = location(side, along, 0, edge);
-            let value = edges[side * edge + along];
+            let Some(value) = edges[side * edge + along] else {
+                continue;
+            };
             if let Some(previous) = fixed[index]
                 && (previous.land != value.land
                     || previous.wet != value.wet
@@ -114,7 +122,7 @@ pub fn constrain(city: &mut City, samples: &[i32], sea_level: i64) -> Result<(),
             }
         }
     }
-    if lower.iter().zip(&upper).any(|(low, high)| low > high) {
+    if !partial && lower.iter().zip(&upper).any(|(low, high)| low > high) {
         return Err("Neighboring landscapes have incompatible slopes".into());
     }
     let width = (edge / 6).clamp(4, 24);
@@ -130,7 +138,9 @@ pub fn constrain(city: &mut City, samples: &[i32], sea_level: i64) -> Result<(),
                 if *distance >= width {
                     continue;
                 }
-                let sample = edges[side * edge + if side % 2 == 0 { y } else { x }];
+                let Some(sample) = edges[side * edge + if side % 2 == 0 { y } else { x }] else {
+                    continue;
+                };
                 let taper = (1.0 - *distance as f64 / width as f64).powi(2);
                 let target = (sample.land + sample.slope.clamp(-1, 1) * (*distance).min(3) as i32).clamp(0, 31);
                 sum += f64::from(target) * taper;
@@ -142,7 +152,15 @@ pub fn constrain(city: &mut City, samples: &[i32], sea_level: i64) -> Result<(),
             } else {
                 original
             };
-            heights[index] = blended.clamp(lower[index], upper[index]);
+            heights[index] = if let Some(sample) = fixed[index] {
+                sample.land
+            } else if lower[index] <= upper[index] {
+                blended.clamp(lower[index], upper[index])
+            } else {
+                // Two existing profiles can disagree at a corner. Keep both
+                // and use their blended transition inside the new map.
+                blended.clamp(upper[index], lower[index])
+            };
         }
     }
     // Enforce slopes inside the new map without changing any fixed boundary.
@@ -156,10 +174,10 @@ pub fn constrain(city: &mut City, samples: &[i32], sea_level: i64) -> Result<(),
             .into_iter()
             .flatten()
             {
-                if heights[index] > heights[next] + 1 {
+                if fixed[index].is_none() && heights[index] > heights[next] + 1 {
                     heights[index] = (heights[next] + 1).max(lower[index]);
                     changed = true;
-                } else if heights[next] > heights[index] + 1 {
+                } else if fixed[next].is_none() && heights[next] > heights[index] + 1 {
                     heights[next] = (heights[index] + 1).max(lower[next]);
                     changed = true;
                 }
@@ -195,7 +213,9 @@ pub fn constrain(city: &mut City, samples: &[i32], sea_level: i64) -> Result<(),
     // across the transition strip, ending in a basin when it meets no ocean.
     for side in 0..4 {
         for along in 0..edge {
-            let sample = edges[side * edge + along];
+            let Some(sample) = edges[side * edge + along] else {
+                continue;
+            };
             for depth in (0..width.min(12)).rev() {
                 let index = location(side, along, depth, edge);
                 if depth > 0 && fixed[index].is_some() {
@@ -249,7 +269,7 @@ pub fn constrain(city: &mut City, samples: &[i32], sea_level: i64) -> Result<(),
     Ok(())
 }
 
-fn retile_with_ghosts(altitude: &[u8], water_flags: &[u8], edges: &[EdgeCell], output: &mut [u8], edge: usize) {
+fn retile_with_ghosts(altitude: &[u8], water_flags: &[u8], edges: &[Option<EdgeCell>], output: &mut [u8], edge: usize) {
     let padded = edge + 2;
     let mut heights = vec![0_i64; padded * padded];
     let mut wet = vec![0_u8; padded * padded];
@@ -263,10 +283,15 @@ fn retile_with_ghosts(altitude: &[u8], water_flags: &[u8], edges: &[EdgeCell], o
     }
     for side in 0..4 {
         for along in 0..edge {
-            let sample = edges[side * edge + along];
             let target = location(side, along + 1, 0, padded);
-            heights[target] = i64::from((sample.land - sample.slope.clamp(-1, 1)).clamp(0, 31));
-            wet[target] = if sample.wet { flags::WATER as u8 } else { 0 };
+            if let Some(sample) = edges[side * edge + along] {
+                heights[target] = i64::from((sample.land - sample.slope.clamp(-1, 1)).clamp(0, 31));
+                wet[target] = if sample.wet { flags::WATER as u8 } else { 0 };
+            } else {
+                let nearest = location(side, along + 1, 1, padded);
+                heights[target] = heights[nearest];
+                wet[target] = wet[nearest];
+            }
         }
     }
     for (corner, nearest) in [

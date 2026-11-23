@@ -31297,3 +31297,27 @@ msgstr "Sortieren nach"
 #. Supplementary interface translation, QOL 2026-11-21.
 msgid "Alphabetical"
 msgstr "Alphabetisch"
+
+msgid "Design city area terrain"
+msgstr "Stadtgebiet gestalten"
+
+msgid "Design the terrain to see the price before buying."
+msgstr "Gestalte das Gelände, um den Kaufpreis zu sehen."
+
+msgid "Terrain continues from neighboring areas along these edges: %s"
+msgstr "Das Gelände der Nachbargebiete setzt sich an diesen Kartenrändern fort: %s"
+
+msgid "North"
+msgstr "Norden"
+
+msgid "East"
+msgstr "Osten"
+
+msgid "South"
+msgstr "Süden"
+
+msgid "West"
+msgstr "Westen"
+
+msgid "Required by the neighboring terrain. This water continues at the matching edge."
+msgstr "Vom Nachbargebiet vorgegeben. Das Wasser setzt sich am gemeinsamen Kartenrand fort."

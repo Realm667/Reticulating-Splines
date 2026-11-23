@@ -284,6 +284,30 @@ func _new_city_fields() -> void:
 		assert(dialog.region_edge() == index + 2)
 	dialog.reset_fields("Region test")
 	assert(dialog.region_edge() == 0 and dialog.classic_size.visible)
+	dialog.set_region_purchase(64, PackedInt32Array([0]), RegionTerrain.EdgeWater.SEA | RegionTerrain.EdgeWater.FRESH_WATER)
+	assert(dialog.ocean_input.button_pressed and dialog.ocean_input.disabled)
+	assert(dialog.river_input.button_pressed and dialog.river_input.disabled)
+	assert(not dialog.terrain_options().ocean and not dialog.terrain_options().river)
+	dialog.feature_inputs.canyon.button_pressed = true
+	assert(dialog.feature_inputs.canyon.button_pressed and dialog.river_input.button_pressed,
+		"The inherited river does not prevent a different interior landform")
+	assert(dialog.terrain_options().size == 64 and dialog.terrain_options().smooth_slopes)
+	assert(not dialog.rules_tabs.visible and not dialog.city_name_input.get_parent().get_parent().visible)
+	assert(dialog.feature_inputs.canyon.visible and dialog.feature_inputs.ridge.visible)
+	assert(dialog.done_button.disabled)
+	dialog.candidate_valid = true
+	dialog.show_region_purchase_quote({"price": 3900, "remaining": 6050, "administration": 1200,
+		"flat": 20, "slope": 30, "water": 45}, false)
+	assert(dialog.done_button.disabled and dialog._purchase_info.theme_type_variation == &"ErrorLabel")
+	dialog.show_region_purchase_quote({"price": 3900, "remaining": 6050, "administration": 1200,
+		"flat": 20, "slope": 30, "water": 45}, true)
+	assert(not dialog.done_button.disabled and dialog._purchase_info.visible)
+	dialog.invalidate()
+	assert(dialog.done_button.disabled and not dialog._purchase_info.visible)
+	dialog.reset_fields("Region test")
+	assert(dialog.rules_tabs.visible and dialog.city_name_input.get_parent().get_parent().visible)
+	assert(dialog.terrain_options().size == 128)
+	assert(not dialog.ocean_input.disabled and not dialog.river_input.disabled)
 	dialog.queue_free()
 	await process_frame
 

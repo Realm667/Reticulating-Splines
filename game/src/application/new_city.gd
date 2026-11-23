@@ -6,6 +6,7 @@ const TerrainTools = preload("res://src/tools/landscape/terrain_command.gd")
 const GameSpeed = preload("res://src/simulation/core/game_speed_controller.gd")
 
 var app: CityApplication
+var _start_region_preview_when_idle := false
 
 
 func _init(application: CityApplication) -> void:
@@ -39,6 +40,29 @@ func open_new_city_dialog() -> void:
 	app.city_dialogs.new_city_dialog.show()
 	app.city_dialogs.new_city_dialog.invalidate()
 	app.city_dialogs.new_city_dialog.focus_city_name()
+
+
+func open_region_terrain(map_size: int, sides: PackedInt32Array) -> void:
+	var dialog := app.city_dialogs.new_city_dialog
+	dialog.set_region_purchase(map_size, sides, RegionTerrain.edge_water(app.regions.purchase_boundaries))
+	app.new_city_state.return_to_main_menu = false
+	var seed_random := RandomNumberGenerator.new()
+	seed_random.randomize()
+	app.new_city_state.session.begin(seed_random.randi_range(1, 2147483646),
+		seed_random.randi_range(1, 2147483646))
+	dialog.show()
+	_start_region_preview_when_idle = app.new_city_state.preview_job != null
+	if not _start_region_preview_when_idle:
+		make_new_city_preview()
+
+
+func close_region_terrain() -> void:
+	var dialog := app.city_dialogs.new_city_dialog
+	_start_region_preview_when_idle = false
+	dialog.invalidate()
+	dialog.hide()
+	dialog.clear_preview()
+	app.new_city_state.session.clear()
 
 
 func reopen_terrain_dialog() -> void:
@@ -76,15 +100,17 @@ func _generate_new_city_preview(advance_seed: bool) -> bool:
 	app.new_city_state.preview_job = NewCityPreviewJob.new()
 	app.new_city_state.preview_job.visual_options = NewCityPreviewPresentation.options(app.preferences.visual_enhancements)
 	app.new_city_state.preview_job.revision = app.city_dialogs.new_city_dialog.generation_revision
+	var terrain := app.city_dialogs.new_city_dialog.terrain_options()
+	app.new_city_state.preview_job.region_boundaries = app.regions.purchase_boundaries
 	app.new_city_state.preview_job.view_size = NewCityPreviewJob.preview_view_size(
-		app.city_dialogs.new_city_dialog.size_input.get_selected_id(), app.city_dialogs.new_city_dialog.size)
+		terrain.size, app.city_dialogs.new_city_dialog.size)
 	app.new_city_state.preview_job.maximum_size = NewCityPreviewJob.preview_maximum_size(app.city_dialogs.new_city_dialog.size)
 
 	var preview_sprites := (app.asset_state.large_sprites if app.new_city_state.preview_job.view_size == IsometricRenderer.VIEW_LARGE
 			else app.asset_state.small_medium_sprites)
 
 	var error := app.new_city_state.preview_job.start(app.new_city_state.session,
-		app.city_dialogs.new_city_dialog.terrain_options(), app.asset_state.palette, preview_sprites, advance_seed)
+		terrain, app.asset_state.palette, preview_sprites, advance_seed)
 
 	if error != OK:
 		app.new_city_state.preview_job = null
@@ -108,6 +134,11 @@ func poll_new_city_preview() -> void:
 	app.new_city_state.preview_job = null
 	app.city_dialogs.new_city_dialog.set_generating(false)
 
+	if _start_region_preview_when_idle:
+		_start_region_preview_when_idle = false
+		make_new_city_preview()
+		return
+
 	if not app.city_dialogs.new_city_dialog.visible or job.revision != app.city_dialogs.new_city_dialog.generation_revision:
 		return
 
@@ -127,9 +158,14 @@ func poll_new_city_preview() -> void:
 		],
 		generated.landscape_artwork,
 	)
+	if app.regions.designing_terrain():
+		app.regions.preview_purchase(generated.document)
 
 
 func cancel_new_city() -> void:
+	if app.regions.designing_terrain():
+		app.regions.cancel_region_terrain()
+		return
 	app.coop.pending_new_city = false
 	app.city_dialogs.new_city_dialog.invalidate()
 	app.city_dialogs.new_city_dialog.preview_timer.stop()
@@ -146,6 +182,11 @@ func cancel_new_city() -> void:
 
 func create_new_city() -> void:
 	if not app.city_dialogs.new_city_dialog.candidate_valid:
+		return
+
+	if app.regions.designing_terrain():
+		if app.new_city_state.session.matches(app.city_dialogs.new_city_dialog.terrain_options()):
+			app.regions.purchase_designed_terrain(app.new_city_state.session.preview_document)
 		return
 
 	if app.tool_state.landscape_editor:

@@ -8,6 +8,7 @@ var revision := 0
 var view_size := CityIsometricRenderer.VIEW_SMALL
 # the preview shrinks to fit this size. a large map is too big for one image
 var maximum_size := Vector2i.ZERO
+var region_boundaries := PackedInt32Array()
 var visual_options: Dictionary = {}
 var visual_sprites: Sc2SpriteArchive
 var visual_image: Image
@@ -44,7 +45,7 @@ func _generate(
 		visual_sprites.visual_terrain_enabled = true
 		visual_sprites.water_reflections = true
 		visual_sprites.water_indices = CityWaterLayer.blue_indices(palette)
-	var result := session.generate_preview(options, true)
+	var result := session.generate_preview(options, true, region_boundaries)
 
 	if not result.ok:
 		return result

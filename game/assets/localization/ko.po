@@ -12437,3 +12437,27 @@ msgstr "정렬 기준"
 #. Supplementary interface translation, QOL 2026-11-21.
 msgid "Alphabetical"
 msgstr "이름순"
+
+msgid "Design city area terrain"
+msgstr "도시 구역 지형 설계"
+
+msgid "Design the terrain to see the price before buying."
+msgstr "구매하기 전에 지형을 설계하여 가격을 확인하세요."
+
+msgid "Terrain continues from neighboring areas along these edges: %s"
+msgstr "이 경계를 따라 이웃 구역의 지형이 이어집니다: %s"
+
+msgid "North"
+msgstr "북쪽"
+
+msgid "East"
+msgstr "동쪽"
+
+msgid "South"
+msgstr "남쪽"
+
+msgid "West"
+msgstr "서쪽"
+
+msgid "Required by the neighboring terrain. This water continues at the matching edge."
+msgstr "이웃 지형에 따라 결정됩니다. 물이 맞닿은 경계를 따라 이어집니다."

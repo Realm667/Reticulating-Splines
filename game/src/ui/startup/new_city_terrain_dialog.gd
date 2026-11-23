@@ -78,6 +78,10 @@ var preview_status: Label
 var preview_timer: Timer
 var terrain_icons: Dictionary = {}
 var control_graphics: CityUiGraphics
+var _purchase_map_size := 0
+var _purchase_sides := PackedInt32Array()
+var _required_water := 0
+var _purchase_info: Label
 
 @onready var panel: PanelContainer = $Center/NewCityDialog
 
@@ -106,8 +110,15 @@ func _ready() -> void:
 	var water_value: Label = get_node("Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields/WaterInputGroup/WaterValue")
 	var trees_value: Label = get_node("Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields/TreesInputGroup/TreesValue")
 	preview_view = get_node("Center/NewCityDialog/Content/Body/Columns/Preview/PreviewFrame/TerrainPreview")
+	preview_view.draw.connect(_draw_purchase_edges)
 	preview_status = get_node("Center/NewCityDialog/Content/Body/Columns/Preview/PreviewStatus")
 	preview_timer = get_node("PreviewTimer")
+	_purchase_info = Label.new()
+	_purchase_info.theme_type_variation = &"HelpLabel"
+	_purchase_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_purchase_info.hide()
+	preview_status.get_parent().add_child(_purchase_info)
+	preview_status.get_parent().move_child(_purchase_info, preview_status.get_index() + 1)
 	done_button = $Center/NewCityDialog/Content/Buttons/Start
 	_build_region_fields()
 	var feature_titles := {"meander": "Meandering River", "delta": "River Delta", "peninsula": "Peninsula",
@@ -131,7 +142,6 @@ func _ready() -> void:
 		feature_inputs.island, feature_inputs.islands, feature_inputs.peninsula]
 	for index in ordered_checks.size():
 		feature_grid.move_child(ordered_checks[index], index)
-	ocean_input.tooltip_text = FEATURE_TOOLTIPS.ocean
 	_compact_feature_rows()
 	theme_changed.connect(_compact_feature_rows)
 	_refresh_feature_constraints()
@@ -208,14 +218,11 @@ func _input(event: InputEvent) -> void:
 
 
 func reset_fields(default_mayor: String) -> void:
+	_set_purchase_layout(false)
 	game_type_input.select(0)
 	region_size_input.select(1)
 	_region_type_changed(0)
-	preview_view.texture = null
-	landscape_background.texture = null
-	if is_instance_valid(visual_preview):
-		visual_preview.queue_free()
-		visual_preview = null
+	clear_preview()
 	_terrain_settings = [NewTerrain.Options.new(), NewTerrain.Options.new()]
 	_active_rules = -1
 	_multiplayer_setup = false
@@ -234,6 +241,83 @@ func reset_fields(default_mayor: String) -> void:
 	hills_input.value = NewTerrain.DEFAULT_HILLS
 	water_input.value = NewTerrain.DEFAULT_WATER
 	trees_input.value = NewTerrain.DEFAULT_TREES
+
+
+func clear_preview() -> void:
+	preview_view.texture = null
+	landscape_background.texture = null
+	if is_instance_valid(visual_preview):
+		remove_child(visual_preview)
+		visual_preview.queue_free()
+		visual_preview = null
+
+
+func set_region_purchase(map_size: int, sides: PackedInt32Array, required_water: int) -> void:
+	reset_fields("")
+	_rules_changed(1)
+	_purchase_map_size = map_size
+	_purchase_sides = sides
+	_required_water = required_water
+	_set_purchase_layout(true)
+	_refresh_feature_constraints()
+	# Compass zero points along +X. The top-down preview uses unrotated world axes.
+	var compass_names := [tr("South"), tr("West"), tr("North"), tr("East")]
+	var labels := PackedStringArray()
+	for side in _purchase_sides:
+		labels.append(compass_names[side])
+	rules_description.text = tr("Terrain continues from neighboring areas along these edges: %s") % " · ".join(labels)
+	invalidate()
+
+
+func _draw_purchase_edges() -> void:
+	var texture := preview_view.texture as PixelArtTexture
+	if _purchase_sides.is_empty() or texture == null:
+		return
+	var side_length := minf(preview_view.size.x, preview_view.size.y)
+	var extent := Vector2.ONE * side_length
+	var map_rect := texture.whole_rect(Rect2((preview_view.size - extent) * 0.5, extent),
+		Vector2(texture.source.get_size()))
+	var top_right := Vector2(map_rect.end.x, map_rect.position.y)
+	var bottom_left := Vector2(map_rect.position.x, map_rect.end.y)
+	var starts := [map_rect.position, map_rect.position, top_right, bottom_left]
+	var ends := [bottom_left, top_right, map_rect.end, map_rect.end]
+	for side in _purchase_sides:
+		preview_view.draw_line(starts[side], ends[side], Color("91d775"), 3.0, true)
+
+
+func _set_purchase_layout(enabled: bool) -> void:
+	if not enabled:
+		_purchase_map_size = 0
+		_purchase_sides.clear()
+		_required_water = 0
+		_purchase_info.hide()
+	var fields := $Center/NewCityDialog/Content/Body/Columns/Fields
+	fields.get_node("CityDetailsLabel").visible = not enabled
+	fields.get_node("CityFields").visible = not enabled
+	fields.get_node("TerrainDivider").visible = not enabled
+	rules_tabs.visible = not enabled
+	$Center/NewCityDialog/Content/TitleBar.title_label.text = "Design city area terrain" if enabled else "New City"
+	$Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures.hide()
+	if enabled:
+		preview_view.get_parent().custom_minimum_size.y = 256
+	done_button.text = "Buy city area" if enabled else "Done"
+
+
+func show_region_purchase_quote(quote: Dictionary, affordable: bool) -> void:
+	preview_status.text = "%s  ·  %s  ·  %s" % [
+		tr("Flat land") + " " + DisplayNumberFormat.format(int(quote.flat)),
+		tr("Slopes") + " " + DisplayNumberFormat.format(int(quote.slope)),
+		tr("Water") + " " + DisplayNumberFormat.format(int(quote.water))]
+	_purchase_info.text = "%s  %s\n%s  %s\n%s  %s  ·  %s" % [
+		tr("Purchase price"), BudgetReport.currency(int(quote.price)),
+		tr("Funds after purchase"), BudgetReport.currency(int(quote.remaining)),
+		tr("Annual administration after purchase"), BudgetReport.currency(int(quote.administration)), tr("Per year")]
+	_purchase_info.tooltip_text = tr("Keep one year of administration costs in reserve. Borrowed funds do not increase your purchasing power.")
+	if not affordable:
+		_purchase_info.text += "\n" + tr("Insufficient own funds for the purchase and administration reserve.")
+	_purchase_info.theme_type_variation = &"HelpLabel" if affordable else &"ErrorLabel"
+	_purchase_info.show()
+	done_button.disabled = not candidate_valid or not affordable
 
 
 func focus_city_name() -> void:
@@ -354,9 +438,11 @@ func terrain_options() -> NewCityTerrain.Options:
 	var options := NewCityTerrain.Options.new()
 	options.features.assign(selected_features())
 	options.smooth_slopes = _active_rules == 1
-	options.size = size_input.get_selected_id()
-	options.ocean = ocean_input.button_pressed
-	options.river = river_input.button_pressed
+	options.size = _purchase_map_size if _purchase_map_size > 0 else size_input.get_selected_id()
+	# The shared edge adds inherited water at the matching location. The base
+	# toggles only request features that the ordinary generator should add.
+	options.ocean = ocean_input.button_pressed and not (_required_water & RegionTerrain.EdgeWater.SEA)
+	options.river = river_input.button_pressed and not (_required_water & RegionTerrain.EdgeWater.FRESH_WATER)
 	options.hills = roundi(hills_input.value)
 	options.water = roundi(water_input.value)
 	options.trees = roundi(trees_input.value)
@@ -401,6 +487,7 @@ func set_control_graphics(graphics: CityUiGraphics) -> void:
 
 
 func invalidate() -> void:
+	_purchase_info.hide()
 	candidate_valid = false
 	generation_revision += 1
 	done_button.disabled = true
@@ -461,8 +548,17 @@ func _refresh_feature_constraints() -> void:
 	var island: bool = feature_inputs[island_key].button_pressed
 	var canyon: bool = feature_inputs.canyon.button_pressed
 	var river_blocker: String = "Canyon" if canyon else (feature_inputs[island_key].text if island else "")
-	river_input.disabled = not river_blocker.is_empty()
-	river_input.tooltip_text = _feature_tooltip("river", river_blocker)
+	var inherited_ocean := bool(_required_water & RegionTerrain.EdgeWater.SEA)
+	var inherited_river := bool(_required_water & RegionTerrain.EdgeWater.FRESH_WATER)
+	var inherited_hint := tr("Required by the neighboring terrain. This water continues at the matching edge.")
+	ocean_input.disabled = inherited_ocean
+	ocean_input.tooltip_text = inherited_hint if inherited_ocean else FEATURE_TOOLTIPS.ocean
+	river_input.disabled = inherited_river or not river_blocker.is_empty()
+	river_input.tooltip_text = inherited_hint if inherited_river else _feature_tooltip("river", river_blocker)
+	if inherited_ocean:
+		ocean_input.set_pressed_no_signal(true)
+	if inherited_river:
+		river_input.set_pressed_no_signal(true)
 	for key in feature_inputs:
 		var reason := ""
 		if (island or canyon) and key in RIVER_FEATURES:
@@ -529,7 +625,8 @@ func _center_panel() -> void:
 	# the visible viewport, including Expanded's extra rows and scaled UIs.
 	var available := (size - Vector2(24, 24)).max(Vector2.ONE)
 	panel.custom_minimum_size.x = minf(960.0, available.x)
-	panel.size = Vector2(minf(1100.0, available.x), minf(760.0, available.y))
+	var height := 552.0 if _purchase_map_size > 0 else 760.0
+	panel.size = Vector2(minf(1100.0, available.x), minf(height, available.y))
 	panel.position = ((size - panel.size) * 0.5).round()
 	_clamp_panel()
 
