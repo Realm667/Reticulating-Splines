@@ -136,10 +136,23 @@ func _purchased_city_rename(app: CityApplication) -> void:
 	assert(target.x >= 0)
 	regions.open_overview()
 	regions._select(target)
-	assert(not regions.quote.is_empty(), "Generated neighbor is offered for purchase")
-	regions._purchase()
+	assert(not regions.buy_button.disabled)
+	app.set_process(true)
+	regions.buy_button.pressed.emit()
+	var designer := app.city_dialogs.new_city_dialog
+	assert(designer.visible)
+	var deadline := Time.get_ticks_msec() + 40000
+	while not designer.candidate_valid and Time.get_ticks_msec() < deadline:
+		await process_frame
+	assert(designer.candidate_valid and not designer.done_button.disabled, designer.preview_status.text)
+	designer.build_requested.emit()
+	assert(app.city_dialogs.city_rename_dialog.visible)
+	app.city_dialogs.city_rename_dialog.hide()
 	assert(regions.campaign.own_count(ApplicationRegions.LOCAL_OWNER) == 2)
 	assert(regions.campaign.active_cells[ApplicationRegions.LOCAL_OWNER] == RegionRules.key(target))
+	regions.open_overview()
+	regions.grid.cell_selected.emit(target)
+	app.city_files.open_rename_dialog()
 	regions._sync_navigation()
 	var preview := regions.preview.texture
 	var revision := regions.campaign.revision

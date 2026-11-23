@@ -11,6 +11,7 @@ use crate::sim::random::{SimLfsrRandom, SimRandom};
 use crate::sim::things::{self, RECORD_SIZE, TYPE_EXPLOSION};
 
 const SOUND_SHIP: i64 = 0x205;
+const TILE_UNITS: i64 = 12;
 const ROUTE_DELTAS: [Vec2i; 8] = [
     Vec2i::new(0, -4),
     Vec2i::new(3, -3),
@@ -71,6 +72,7 @@ pub fn update(
         return;
     }
 
+    let subtile = Vec2i::new(things::read(data, offset + 6), things::read(data, offset + 7));
     let target = Vec2i::new(things::read(data, offset + 8), things::read(data, offset + 9));
 
     match things::read(data, offset + 2) {
@@ -78,13 +80,13 @@ pub fn update(
             if lfsr.next_mod(10) == 0 {
                 let turned = steer_direction(direction, current, target);
 
-                if route_is_valid(maps, text, current, turned) {
+                if route_is_valid(maps, text, current, subtile, turned) {
                     direction = turned;
                     things::write(data, offset + 1, direction);
                 }
             }
 
-            if route_is_valid(maps, text, current, direction) {
+            if route_is_valid(maps, text, current, subtile, direction) {
                 if !advance(text, data, record, direction, edge) {
                     counters.removed_ships += 1;
 
@@ -111,7 +113,11 @@ pub fn update(
             things::write(data, offset + 1, direction);
 
             if direction == desired {
-                let state = if route_is_valid(maps, text, current, desired) { 0 } else { 2 };
+                let state = if route_is_valid(maps, text, current, subtile, desired) {
+                    0
+                } else {
+                    2
+                };
                 things::write(data, offset + 2, state);
             }
         }
@@ -123,7 +129,7 @@ pub fn update(
             for direction_offset in offsets {
                 direction = (things::read(data, offset + 1) + direction_offset) & 7;
 
-                if route_is_valid(maps, text, current, direction) {
+                if route_is_valid(maps, text, current, subtile, direction) {
                     found = true;
                     break;
                 }
@@ -150,7 +156,7 @@ pub fn update(
             }
         }
         4 => {
-            if route_is_valid(maps, text, current, direction) {
+            if route_is_valid(maps, text, current, subtile, direction) {
                 if !advance(text, data, record, direction, edge) {
                     counters.removed_ships += 1;
 
@@ -167,7 +173,7 @@ pub fn update(
             for order_index in start_offset..DIRECTION_OFFSETS.len() as i64 {
                 direction = (things::read(data, offset + 1) + DIRECTION_OFFSETS[order_index as usize]) & 7;
 
-                if route_is_valid(maps, text, current, direction) {
+                if route_is_valid(maps, text, current, subtile, direction) {
                     break;
                 }
             }
@@ -178,7 +184,21 @@ pub fn update(
     }
 }
 
-fn route_is_valid(maps: &ShipMaps, text: &[u8], current: Vec2i, direction: i64) -> bool {
+fn route_is_valid(maps: &ShipMaps, text: &[u8], current: Vec2i, subtile: Vec2i, direction: i64) -> bool {
+    // The far probe can skip a causeway or tower on the tile this step enters.
+    let (_, tile_delta) = step(subtile, direction);
+    if tile_delta != Vec2i::ZERO {
+        let next_index = index(current + tile_delta, maps.map_edge);
+        if next_index >= 0
+            && matches!(
+                maps.buildings[next_index as usize] as i64,
+                tiles::ROAD_BRIDGE | tiles::RAISING_BRIDGE_TOWER | tiles::SUSPENSION_BRIDGE_3
+            )
+        {
+            return false;
+        }
+    }
+
     let route_index = index(current + ROUTE_DELTAS[direction as usize], maps.map_edge);
 
     if route_index < 0 {
@@ -222,31 +242,28 @@ fn is_water_route(maps: &ShipMaps, tile_index: i64) -> bool {
         )
 }
 
+fn step(subtile: Vec2i, direction: i64) -> (Vec2i, Vec2i) {
+    let position = subtile + ROUTE_DELTAS[direction as usize];
+    let wrap = |coordinate| {
+        if coordinate > TILE_UNITS {
+            (coordinate - TILE_UNITS, 1)
+        } else if coordinate < 0 {
+            (coordinate + TILE_UNITS, -1)
+        } else {
+            (coordinate, 0)
+        }
+    };
+    let (x, dx) = wrap(position.x);
+    let (y, dy) = wrap(position.y);
+    (Vec2i::new(x, y), Vec2i::new(dx, dy))
+}
+
 fn advance(text: &mut [u8], data: &mut [u8], record: i64, direction: i64, map_edge: i64) -> bool {
     let offset = record * RECORD_SIZE;
-    let delta = ROUTE_DELTAS[direction as usize];
-    let mut subtile_x = things::read(data, offset + 6) + delta.x;
-    let mut subtile_y = things::read(data, offset + 7) + delta.y;
-    let mut tile_delta = Vec2i::ZERO;
-
-    if subtile_x > 12 {
-        subtile_x -= 12;
-        tile_delta.x = 1;
-    } else if subtile_x < 0 {
-        subtile_x += 12;
-        tile_delta.x = -1;
-    }
-
-    if subtile_y > 12 {
-        subtile_y -= 12;
-        tile_delta.y = 1;
-    } else if subtile_y < 0 {
-        subtile_y += 12;
-        tile_delta.y = -1;
-    }
-
-    things::write(data, offset + 6, subtile_x);
-    things::write(data, offset + 7, subtile_y);
+    let subtile = Vec2i::new(things::read(data, offset + 6), things::read(data, offset + 7));
+    let (next_subtile, tile_delta) = step(subtile, direction);
+    things::write(data, offset + 6, next_subtile.x);
+    things::write(data, offset + 7, next_subtile.y);
 
     if tile_delta == Vec2i::ZERO {
         return true;
@@ -315,6 +332,57 @@ mod tests {
     use super::*;
     use crate::sim::moving::motion::DIRECTIONS;
     use crate::sim::testing::{sequence_lfsr, sequence_random};
+
+    #[test]
+    fn cargo_ships_respect_the_road_bridge_tile_they_enter() {
+        const EDGE: i64 = 16;
+        let origin = Vec2i::new(6, 6);
+        let next = origin + DIRECTIONS[2];
+        let water = [flag_bits::WATER as u8; (EDGE * EDGE) as usize];
+        let underground = [0; (EDGE * EDGE) as usize];
+        // Heading southeast can cross the x boundary before the y boundary.
+        for direction in [2, 3] {
+            for status in [0, 4] {
+                for (bridge, passable) in [
+                    (tiles::ROAD_BRIDGE, false),
+                    (tiles::RAISING_BRIDGE_TOWER, false),
+                    (tiles::RAISING_BRIDGE_CLOSED, true),
+                    (tiles::RAISING_BRIDGE_OPEN, true),
+                    (tiles::SUSPENSION_BRIDGE_1, true),
+                    (tiles::SUSPENSION_BRIDGE_2, true),
+                    (tiles::SUSPENSION_BRIDGE_3, false),
+                    (tiles::SUSPENSION_BRIDGE_4, true),
+                    (tiles::SUSPENSION_BRIDGE_5, true),
+                ] {
+                    let mut buildings = [0; (EDGE * EDGE) as usize];
+                    let mut text = [0; (EDGE * EDGE) as usize];
+                    // Leave the far look-ahead clear so it cannot detect this bridge.
+                    buildings[index(next, EDGE) as usize] = bridge as u8;
+                    let maps = ShipMaps {
+                        buildings: &buildings,
+                        underground: &underground,
+                        flags: &water,
+                        map_edge: EDGE,
+                    };
+                    let mut ship = [0; things::BASE_SIZE as usize];
+                    ship[..8].copy_from_slice(&[3, direction, status, origin.x as u8, origin.y as u8, 0, 12, 6]);
+                    let mut result = MovingThingResult::default();
+                    let mut random = sequence_random(&[1]);
+                    let mut lfsr = sequence_lfsr(&[1]);
+
+                    update(&maps, &mut text, &mut ship, 0, origin, &mut random, &mut lfsr, &mut result);
+
+                    let expected = if passable { next } else { origin };
+                    assert_eq!(
+                        (ship[3] as i64, ship[4] as i64),
+                        (expected.x, expected.y),
+                        "bridge {bridge:#04x}, heading {direction}, state {status}"
+                    );
+                    assert_eq!(result.moved_ships, i64::from(passable));
+                }
+            }
+        }
+    }
 
     #[test]
     fn ships_leave_at_each_edge_and_corner() {
