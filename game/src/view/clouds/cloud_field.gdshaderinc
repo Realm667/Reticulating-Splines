@@ -41,12 +41,9 @@ float cloud_size(vec2 id) {
 }
 
 #ifndef CITY_CACHED_CLOUD_SHADOWS
-vec4 cloud_sample(vec2 grid_position, float softness, float map_edge) {
-	// Compute the footprint before cell selection diverges between neighboring
-	// fragments. Implicit texture derivatives inside that search can select
-	// unrelated atlas mip levels as a cloud crosses a cell boundary.
-	vec2 dx = dFdx(grid_position);
-	vec2 dy = dFdy(grid_position);
+vec4 cloud_sample_projected(vec2 grid_position, float softness, float map_edge, vec2 dx, vec2 dy) {
+	// Use the projected footprint before cell selection diverges. Implicit
+	// derivatives inside the search can pick unrelated atlas mip levels.
 	vec2 sky_dx = dx.x * cloud_projection.xy + dx.y * cloud_projection.zw;
 	vec2 sky_dy = dy.x * cloud_projection.xy + dy.y * cloud_projection.zw;
 	float footprint = max(length(sky_dx), length(sky_dy));
@@ -121,6 +118,10 @@ vec4 cloud_sample(vec2 grid_position, float softness, float map_edge) {
 	return vec4(combined.rgb / max(combined.a, 0.001), combined.a);
 }
 
+vec4 cloud_sample(vec2 grid_position, float softness, float map_edge) {
+	return cloud_sample_projected(grid_position, softness, map_edge, dFdx(grid_position), dFdy(grid_position));
+}
+
 float cloud_shadow_lod() {
 	// Keep shadow softness in world units when a pack increases pixel density.
 	// The built-in atlases have 1254px sides; 4x art needs two more mip levels.
@@ -142,9 +143,9 @@ float cloud_cover(vec2 grid_position) {
 
 // Air and water reflections use exactly the same authored volume and alpha.
 #ifndef CITY_CACHED_CLOUD_SHADOWS
-vec4 cloud_body(vec2 grid_position, float map_edge, float opacity, vec3 light) {
+vec4 cloud_body(vec2 grid_position, float map_edge, float opacity, vec3 light, vec2 dx, vec2 dy) {
 	if (opacity <= 0.0) { return vec4(0.0); }
-	vec4 cloud = cloud_sample(grid_position, -1.0, map_edge);
+	vec4 cloud = cloud_sample_projected(grid_position, -1.0, map_edge, dx, dy);
 	return vec4(cloud.rgb * light, cloud.a * opacity);
 }
 

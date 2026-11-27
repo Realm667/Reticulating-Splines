@@ -98,7 +98,8 @@ func _run() -> void:
 	(material.get_shader_parameter("water_seabed") as ImageTexture).update(bottom)
 	await RenderingServer.frame_post_draw
 	var deep := viewport.get_texture().get_image().get_pixel(8, 8)
-	assert(shallow.r > deep.r, "Shallow water did not reveal more real seabed than deep water")
+	assert(shallow.r > 0.225 and shallow.r > deep.r,
+		"Flat shallows did not reveal enough seabed without losing depth contrast")
 	material.set_shader_parameter("water_topography", false)
 	await RenderingServer.frame_post_draw
 	var unshadowed := viewport.get_texture().get_image().get_pixel(8, 8)
@@ -122,6 +123,7 @@ func _run() -> void:
 	assert(absf(shaded_mirror.r / clear_mirror.r - shadowed.b / unshadowed.b) < 0.02,
 		"Water and reflected artwork must receive the same cloud shadow")
 	material.set_shader_parameter("water_geometry_preview", false)
+	await _check_cloud_reflections(viewport, sprite, material, mirror, surface)
 	material.set_shader_parameter("water_enabled", false)
 	material.set_shader_parameter("water_has_lights", true)
 	material.set_shader_parameter("environment_enabled", true)
@@ -178,8 +180,65 @@ func _run() -> void:
 	assert(not layer.visible)
 	layer.queue_free()
 	await process_frame
-	print("PASS: GPU reflection source colors, static occlusion, region clipping, subtle attenuation, brightmaps, depth-dependent transmission and exact Off output")
+	print("PASS: GPU reflections, cloud bodies, depth-dependent transmission, brightmaps, occlusion, clipping and exact Off output")
 	quit()
+
+
+func _check_cloud_reflections(viewport: SubViewport, sprite: Sprite2D, material: ShaderMaterial,
+		mirror: Image, surface: Image) -> void:
+	mirror.fill(Color.TRANSPARENT)
+	(sprite.texture as ImageTexture).update(mirror)
+	for pair in [["water_has_seabed", false], ["water_topography", true], ["cloud_enabled", true],
+			["cloud_field", CityVisualClouds.make_field()], ["cloud_shadow_strength", 0.0],
+			["cloud_density", 1.0], ["cloud_span", 64.0], ["cloud_opacity", 0.0],
+			["cloud_canvas_to_grid", Basis(Vector3.RIGHT, Vector3.UP, Vector3(40, 40, 1))],
+			["cloud_height_grid", Vector2(12, 12)], ["cloud_level_grid", Vector2(0.75, 0.75)]]:
+		material.set_shader_parameter(pair[0], pair[1])
+	await RenderingServer.frame_post_draw
+	var clear := viewport.get_texture().get_image()
+	material.set_shader_parameter("cloud_opacity", 1.0)
+	await RenderingServer.frame_post_draw
+	var reflected := viewport.get_texture().get_image()
+	var land := Rect2i(16, 0, 16, 32)
+	assert(_cloud_water_red(reflected) > _cloud_water_red(clear) + 0.005, "Cloud bodies were not reflected")
+	assert(reflected.get_region(land).get_data() == clear.get_region(land).get_data(), "Cloud reflections touched land")
+
+	material.set_shader_parameter("cloud_drift", Vector2(11, 7))
+	await RenderingServer.frame_post_draw
+	assert(viewport.get_texture().get_image().get_data() != reflected.get_data(), "Reflection ignored cloud drift")
+	material.set_shader_parameter("cloud_drift", Vector2.ZERO)
+	material.set_shader_parameter("cloud_light", Vector3(0.1, 0.15, 0.3))
+	await RenderingServer.frame_post_draw
+	assert(_cloud_water_red(viewport.get_texture().get_image()) < _cloud_water_red(reflected), "Reflection ignored night lighting")
+	material.set_shader_parameter("cloud_light", Vector3.ONE)
+
+	var receiving_water := Rect2i(0, 0, 16, 32)
+	surface.fill_rect(receiving_water, Color(1.0 / 255.0, 96.0 / 255.0, 0, 1))
+	var surface_texture := material.get_shader_parameter("water_surface") as ImageTexture
+	surface_texture.update(surface)
+	await RenderingServer.frame_post_draw
+	assert(viewport.get_texture().get_image().get_data() != reflected.get_data(), "Reflection ignored water altitude")
+	surface.fill_rect(receiving_water, Color(6.0 / 255.0, 96.0 / 255.0, 0, 1))
+	surface_texture.update(surface)
+
+	material.set_shader_parameter("water_reflections_enabled", false)
+	await RenderingServer.frame_post_draw
+	assert(viewport.get_texture().get_image().get_data() == clear.get_data(), "Reflection Off left clouds in the water")
+	material.set_shader_parameter("water_reflections_enabled", true)
+	material.set_shader_parameter("cloud_enabled", false)
+	await RenderingServer.frame_post_draw
+	assert(viewport.get_texture().get_image().get_data() == clear.get_data(), "Clouds Off left a reflection")
+	material.set_shader_parameter("cloud_opacity", 0.0)
+	material.set_shader_parameter("water_has_seabed", true)
+	material.set_shader_parameter("water_topography", false)
+
+
+static func _cloud_water_red(image: Image) -> float:
+	var total := 0.0
+	for y in range(3, 29):
+		for x in range(3, 13):
+			total += image.get_pixel(x, y).r
+	return total / 260.0
 
 
 func _check_shore_lights(viewport: SubViewport, material: ShaderMaterial) -> void:

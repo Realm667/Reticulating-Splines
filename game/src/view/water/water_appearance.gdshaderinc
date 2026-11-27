@@ -53,10 +53,11 @@ float water_surf(vec2 world, float coast, float clock, float rain) {
 	return (crest * broken * band * 0.24 + wash * 0.055) * (1.0 + rain * 0.25);
 }
 
-// The same optical transmission is used on top and falling water. Falling
-// faces blend this substrate over their existing palette/frame animation.
-vec4 water_substrate(vec4 bottom, float depth, vec2 world) {
-	float transmission = 0.42 * exp(-depth * 0.48) * bottom.a;
+// Depth-colored surfaces and falling faces share the stronger transmission.
+// The standalone waterfall overlay still blends with the animated artwork.
+vec4 water_substrate(vec4 bottom, float depth, vec2 world, bool curtain_overlay) {
+	vec2 optics = curtain_overlay ? vec2(0.42, 0.48) : vec2(0.52, 0.38);
+	float transmission = optics.x * exp(-depth * optics.y) * bottom.a;
 	float grain = water_field(world * 3.0) * 0.04;
 	float face = 0.48 + 0.64 * bottom.g;
 	vec3 substrate = mix(vec3(0.40, 0.36, 0.25), vec3(0.28, 0.37, 0.39), clamp(depth / 6.0, 0.0, 1.0));
@@ -67,7 +68,7 @@ vec3 water_body(vec3 original, vec4 bottom, float depth, vec2 world, bool show_b
 	float shallows = exp(-depth * 0.55) * bottom.a;
 	vec3 color = water_body_tone(original, shallows, water_field(world));
 	if (show_bottom) {
-		vec4 substrate = water_substrate(bottom, depth, world);
+		vec4 substrate = water_substrate(bottom, depth, world, false);
 		color = mix(color, substrate.rgb, substrate.a);
 	}
 	return color;

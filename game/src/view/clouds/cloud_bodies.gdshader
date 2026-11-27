@@ -15,6 +15,6 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 cloud = cloud_body(body_grid, cloud_map_edge, cloud_opacity, cloud_light);
+	vec4 cloud = cloud_body(body_grid, cloud_map_edge, cloud_opacity, cloud_light, dFdx(body_grid), dFdy(body_grid));
 	COLOR = vec4(environment_cloud_color(cloud.rgb), cloud.a);
 }

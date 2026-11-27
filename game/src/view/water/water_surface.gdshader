@@ -16,12 +16,20 @@ uniform float water_rain = 0.0;
 uniform vec2 water_origin = vec2(0.0);
 uniform float water_divisor = 1.0;
 uniform float water_padding = 3.0;
+uniform vec2 cloud_height_grid = vec2(0.0);
+uniform vec2 cloud_level_grid = vec2(0.0);
+uniform float cloud_map_edge = 128.0;
+uniform float cloud_opacity = 0.0;
+uniform vec3 cloud_light = vec3(1.0);
 // Tests inspect the geometric reflection without waves or artistic attenuation.
 uniform bool water_geometry_preview = false;
 
 varying vec2 cloud_ground_grid;
+varying vec2 cloud_reflection_step;
 void vertex() {
 	cloud_ground_grid = cloud_grid_at((MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy);
+	vec2 canvas_step = (MODEL_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xy;
+	cloud_reflection_step = (cloud_canvas_to_grid * vec3(canvas_step, 0.0)).xy;
 }
 
 vec3 palette_color(float encoded) {
@@ -79,6 +87,10 @@ vec4 shore_light(vec2 uv, float level) {
 
 // Reflected trees and lights keep their own masks and authored emission colors.
 void fragment() {
+	// The underlying plane is continuous across banks and water levels. Use
+	// its footprint for atlas mip selection before clipping the water pixels.
+	vec2 cloud_grid_dx = dFdx(cloud_ground_grid);
+	vec2 cloud_grid_dy = dFdy(cloud_ground_grid);
 	vec2 dimensions = vec2(textureSize(TEXTURE, 0));
 	vec2 pixel = floor(UV * dimensions);
 	vec4 surface = texture(water_surface, UV);
@@ -105,7 +117,7 @@ void fragment() {
 			// Native bit 7 marks a falling face. Its existing artwork continues
 			// animating below this translucent bank; never add flat reflections.
 			if (!water_topography || !water_has_seabed || water_geometry_preview) { discard; }
-			vec4 substrate = water_substrate(bottom, depth, world);
+			vec4 substrate = water_substrate(bottom, depth, world, true);
 			COLOR = vec4(environment_ambient(cloud_shadow(substrate.rgb, cloud_ground_grid)), substrate.a);
 		}
 	} else {
@@ -141,6 +153,15 @@ void fragment() {
 			// union fits the existing three-texel region gutter, including at zoom-out.
 			float offset = water_geometry_preview || !water_waves_enabled ? 0.0
 				: clamp(swell.y * detached, -0.99, 0.99) / water_divisor;
+			if (!water_geometry_preview && cloud_enabled && cloud_opacity > 0.0) {
+				// A cloud at height H is seen at 2 * water_level - H.
+				vec2 sky_grid = cloud_ground_grid + 2.0 * level * cloud_level_grid - cloud_height_grid;
+				sky_grid += offset * cloud_reflection_step;
+				vec4 sky = cloud_body(sky_grid, cloud_map_edge, cloud_opacity, cloud_light, cloud_grid_dx, cloud_grid_dy);
+				vec3 tint = vec3(0.78, 0.87, 1.0);
+				if (environment_lut_linear_canvas) { tint = lut_linear(tint); }
+				combined = mix(combined, environment_cloud_color(sky.rgb) * tint, sky.a * 0.16);
+			}
 			vec2 first_uv = UV + vec2(floor(offset), 0.0) / dimensions;
 			vec4 reflected = vec4(0.0);
 			if (water_geometry_preview) {
@@ -164,7 +185,7 @@ void fragment() {
 				float strength = water_geometry_preview ? 1.0 : mix(0.15, 0.23, 1.0 - exp(-depth * 0.4) * bottom.a);
 				if (!water_geometry_preview && water_waves_enabled) { strength *= 1.0 - swell.z * 0.25; }
 				if (!water_geometry_preview) { mirror_color *= vec3(0.78, 0.87, 1.0); }
-				combined = mix(base, mirror_color, reflected.a * strength);
+				combined = mix(combined, mirror_color, reflected.a * strength);
 			}
 			if (water_has_lights && environment_enabled && environment_night > 0.0 && !water_geometry_preview) {
 				// Narrow horizontal glints break a vertical envelope derived from the
