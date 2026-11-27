@@ -95,12 +95,17 @@ var _current_sequence: StandardMidiFile
 var _sequence_start_seconds := 0.0
 
 
+func _init() -> void:
+	# Routing may be configured before this node enters the scene tree.
+	# Own the player from construction so early configuration needs no cache.
+	_audio_player = AudioStreamPlayer.new()
+	add_child(_audio_player)
+
+
 func _ready() -> void:
 	_generator = AudioStreamGenerator.new()
 	_generator.buffer_length = BUFFER_LENGTH_SECONDS
-	_audio_player = AudioStreamPlayer.new()
 	_audio_player.stream = _generator
-	add_child(_audio_player)
 
 
 func _exit_tree() -> void:

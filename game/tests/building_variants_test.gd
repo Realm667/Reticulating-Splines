@@ -61,6 +61,8 @@ func _run() -> void:
 				if own.high_resolution[original_id].animation != null:
 					assert(request.hd_animations[variant_id] == own.high_resolution[original_id].animation)
 					assert(request.hd_frames[variant_id] == own.high_resolution[original_id].frames)
+	_check_abandoned_artwork(rs)
+	_check_remembered_buildings(large)
 	_check_painters(large,small)
 	_check_rotations(large)
 	var save := AppSettingsStore.SaveOptions.new()
@@ -192,3 +194,140 @@ func _check_rotations(sprites: Sc2SpriteArchive) -> void:
 		assert(CityRotationCommand.apply(city,false).ok)
 		for i in positions.size():
 			positions[i] = CityRotationCommand.rotate_point(positions[i],128,false)
+
+
+func _check_abandoned_artwork(pack: GraphicsPack) -> void:
+	assert(not VisualEnhancementOptions.preset(0, {}).abandoned_enabled)
+	assert(VisualEnhancementOptions.preset(4, {}).abandoned_enabled)
+	assert(VisualEnhancementOptions.preset(4, {}).abandoned_share == 0.5)
+	var tab := VisualEnhancementsTab.new()
+	root.add_child(tab)
+	tab.show_values(VisualEnhancementOptions.preset(0, {}))
+	assert(not tab.abandoned_share_slider.editable)
+	tab.show_values(VisualEnhancementOptions.preset(4, {}))
+	assert(tab.abandoned_share_slider.editable and tab.abandoned_share_slider.value == 50)
+	tab.abandoned_share_slider.value = 75
+	assert(tab.selected_values().abandoned_share == 0.75)
+	tab.queue_free()
+	var palette := Sc2Palette.index_encoding()
+	palette.colors[20] = Color8(101, 73, 44)
+	palette.colors[25] = Color8(10, 142, 25)
+	var lookup := AbandonedArtwork.palette_map(palette)
+	assert(lookup[25] == 20)
+	for i in lookup:
+		assert(not (i >= 171 and i <= 219) and not (i >= 224 and i <= 239))
+	var desaturated := AbandonedArtwork.weathered(Color8(208, 73, 32, 97))
+	assert(desaturated.r == desaturated.b and desaturated.b == desaturated.g and desaturated.a8 == 97)
+	var brown := AbandonedArtwork.weathered(Color.FOREST_GREEN)
+	assert(brown.r > brown.g and brown.g > brown.b)
+	var images := {}
+	var city := CityState.from_document(EmptyCityTemplate.create(128))
+	city.set_building_id(64, 64, 138)
+	city.set_zone_id(64, 64, 3)
+	city.set_building_corners(64, 64, 0x80)
+	for original: Sc2SpriteArchive in [pack.large_sprites, pack.small_medium_sprites]:
+		var converted := AbandonedArtwork.apply(original, lookup, 50, images)
+		for view in ([2] if original == pack.large_sprites else [0, 1]):
+			var context := CityGpuBuildContext.new()
+			for share in [0, 100]:
+				converted.abandoned_percent = share
+				assert(context.prepare(city, palette, converted, view).is_empty())
+				var records: PackedInt64Array = context.builder.tile_draws(PackedInt32Array([64, 64])).records
+				var expected: int = view * 500 + 138
+				if share == 100:
+					expected += AbandonedArtwork.FIRST + BuildingVariants.SPAN
+				var found := false
+				for offset in range(5, records.size(), CityGpuBuildContext.RECORD_SIZE):
+					found = found or records[offset] == expected
+				assert(found)
+			for tile: int in AbandonedArtwork.SOURCES:
+				var id: int = view * 500 + tile
+				assert(converted.find_sprite(id) == original.find_sprite(id))
+				assert(converted.building_variants[id].size() == 6)
+				for sector in 3:
+					var alias := AbandonedArtwork.FIRST + sector * BuildingVariants.SPAN + id
+					assert(original.find_sprite(alias) == null)
+					var source_id: int = view * 500 + AbandonedArtwork.SOURCES[tile][sector]
+					var source := original.find_sprite(source_id)
+					var entry := converted.find_sprite(alias)
+					assert(entry.height == source.height and entry.width == source.width)
+					assert(converted.high_resolution[alias].emission == null)
+					assert(converted.high_resolution[alias].emission_animation == null)
+					var before := source.decode_indices().pixels
+					var after := entry.decode_indices().pixels
+					for i in before.size():
+						assert(after[i] == (-1 if before[i] < 0 else lookup[before[i]]))
+
+
+func _check_remembered_buildings(mixed: Sc2SpriteArchive) -> void:
+	var city := CityState.from_document(EmptyCityTemplate.create(128))
+	var start := Vector2i(15, 19)
+	var after := city.buildings.duplicate()
+	var zones := city.zones.duplicate()
+	for x in range(start.x, start.x + 3):
+		for y in range(start.y, start.y + 3):
+			city.set_building_id(x, y, 183)
+			after[city.index_of(x,y)] = 138
+			zones[city.index_of(x,y)] = 0xf4
+	city.set_building_corners(start.x, start.y + 2, 0x80)
+	assert(city.set_tile_flag(start.x, start.y + 2, 2, true))
+	var history := PackedInt32Array([city.index_of(start.x, start.y), 183 | 256])
+	assert(NativeSimulationBridge.apply_written(city, {"XBLD": after,"XZON": zones}).is_empty())
+	assert(AbandonedHistory.records(city.document) == history)
+	var legacy := Sc2File.new()
+	assert(legacy.parse(city.document.serialize().data))
+	assert(AbandonedHistory.records(legacy) == history)
+	var modern := Sc2xDocument.from_legacy(legacy, "History")
+	assert(modern.ok, modern.error)
+	var loaded := Sc2File.new()
+	assert(loaded.parse(modern.document.serialize().data))
+	city = CityState.from_document(loaded)
+	assert(AbandonedHistory.records(city.document) == history)
+	var lookup := AbandonedArtwork.palette_map(Sc2Palette.index_encoding())
+	var art := AbandonedArtwork.apply(mixed, lookup, 100, {})
+	art.building_original_weight = 0
+	var alias := AbandonedArtwork.EXACT + BuildingVariants.SPAN + 1183
+	var exact := art.find_sprite(alias)
+	var source := mixed.find_sprite(BuildingVariants.FIRST + 1183)
+	assert(exact != null and source != null)
+	var original_pixels := source.decode_indices().pixels
+	var converted_pixels := exact.decode_indices().pixels
+	assert(original_pixels.size() == converted_pixels.size())
+	for i in original_pixels.size():
+		assert(converted_pixels[i] == (-1 if original_pixels[i] < 0 else lookup[original_pixels[i]]))
+	for turn in 4:
+		var cells := PackedInt32Array()
+		for x in range(start.x, start.x + 3):
+			for y in range(start.y, start.y + 3):
+				cells.append(x)
+				cells.append(y)
+		var context := CityGpuBuildContext.new()
+		assert(context.prepare(city, Sc2Palette.index_encoding(), art, 2).is_empty())
+		var records: PackedInt64Array = context.builder.tile_draws(cells).records
+		var visible := 0
+		for i in range(5, records.size(), CityGpuBuildContext.RECORD_SIZE):
+			assert(records[i] % 500 != 138, "Sub-lots must not cover the former building")
+			if records[i] == alias:
+				assert((records[i + 1] != 0) == (turn % 2 == 0), "Keep the occupied building mirror")
+				visible += 1
+		assert(visible == 1, "Draw the same RS-mixed building exactly once")
+		if turn == 0:
+			art.abandoned_percent = 0
+			assert(context.prepare(city, Sc2Palette.index_encoding(), art, 2).is_empty())
+			var standard: PackedInt64Array = context.builder.tile_draws(cells).records
+			var lots := 0
+			for i in range(5, standard.size(), CityGpuBuildContext.RECORD_SIZE):
+				assert(standard[i] != alias)
+				if standard[i] == 1138:
+					lots += 1
+			assert(lots == 9, "Zero percent shows the nine standard abandoned lots")
+			art.abandoned_percent = 100
+		assert(CityRotationCommand.apply(city,false).ok)
+		start = Vector2i(128 - start.y - 3, start.x)
+	assert(AbandonedHistory.records(city.document) == history)
+	assert(city.set_building_id(start.x + 1,start.y + 1,29))
+	assert(AbandonedHistory.records(city.document).is_empty(), "Redevelopment releases the old footprint")
+	assert(city.set_building_id(start.x + 1,start.y + 1,128))
+	assert(city.set_building_id(start.x + 1,start.y + 1,139))
+	var rebuilt := AbandonedHistory.records(city.document)
+	assert(rebuilt.size() == 2 and (rebuilt[1] & 255) == 128, "Remember the most recent occupant")

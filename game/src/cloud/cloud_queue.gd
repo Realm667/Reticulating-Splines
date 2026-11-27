@@ -46,7 +46,36 @@ func persist() -> bool:
 	return true
 
 
-func enqueue(path: String, bytes: PackedByteArray, metadata: Dictionary) -> Dictionary:
+func relocate_local_paths(previous: String, next: String) -> bool:
+	var locations := {}
+	for path: String in state.bindings:
+		var target := CityFileStore.relocated_path(path, previous, next)
+		if target == path:
+			continue
+		if state.bindings.has(target):
+			return false
+		locations[path] = target
+	if locations.is_empty():
+		return true
+	for path: String in locations:
+		state.bindings[locations[path]] = state.bindings[path]
+		state.bindings.erase(path)
+	var moved_jobs: Array[Dictionary] = []
+	for job: Dictionary in state.jobs:
+		if locations.has(job.path):
+			moved_jobs.append({"job": job, "old_path": job.path})
+			job.path = locations[job.path]
+	if persist():
+		return true
+	for path: String in locations:
+		state.bindings[path] = state.bindings[locations[path]]
+		state.bindings.erase(locations[path])
+	for entry in moved_jobs:
+		entry.job.path = entry.old_path
+	return false
+
+
+func enqueue(path: String, bytes: PackedByteArray, metadata: Dictionary, expanded: Variant = null) -> Dictionary:
 	var binding: Dictionary = state.bindings.get(path, {})
 	if not binding.get("enabled", false):
 		return {"ok": true, "skipped": true}
@@ -65,6 +94,8 @@ func enqueue(path: String, bytes: PackedByteArray, metadata: Dictionary) -> Dict
 		"sha256": sha, "size": bytes.size(), "metadata": metadata.duplicate(true),
 		"save_id": binding.get("save_id", ""), "base_revision": binding.get("revision"),
 		"upload_id": "", "status": "queued", "error": ""}
+	if expanded is bool:
+		job["expanded"] = expanded
 	state.jobs.append(job)
 	if not persist():
 		state.jobs.pop_back()

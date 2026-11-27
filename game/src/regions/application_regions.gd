@@ -23,12 +23,18 @@ var neighbor_details: RegionOverviewDetails
 var create_button: Button
 var return_button: Button
 var details: Label
+var purchase_details: RegionPurchaseDetails
 var preview: TextureRect
 var buy_button: Button
 var open_button: Button
 var selected := Vector2i(-1, -1)
 var quote := {}
 var confirmation: ConfirmationDialog
+var purchase_boundaries := PackedInt32Array()
+var _purchase_campaign: RegionCampaign
+var _purchase_position := Vector2i(-1, -1)
+var _purchase_quote := {}
+var conversion_dialog: QolDialog
 var last_revision := -1
 const LOCAL_OWNER := "local"
 const SNAPSHOT_TIMEOUT_MSEC := 15000
@@ -62,6 +68,8 @@ func tip_context() -> Dictionary:
 
 
 func activated(document: Sc2File) -> String:
+	if designing_terrain() and not switching:
+		_finish_terrain_design()
 	if switching or app.coop.active():
 		return ""
 	if not document.sc2x_extra_entries.has(RegionCampaign.ENTRY):
@@ -116,9 +124,12 @@ func process() -> void:
 		campaign.collect_funds(LOCAL_OWNER, app.document_state.current_document)
 		if window != null and window.visible:
 			refresh()
+		if designing_terrain() and app.city_dialogs.new_city_dialog.candidate_valid:
+			_refresh_terrain_quote()
 
 
 func prepare_save() -> String:
+	app.reports.achievements.flush()
 	if campaign == null or app.coop.active():
 		return ""
 	var error := Sc2xCheckpoint.save_error(app.simulation_state.speed_controller)
@@ -129,7 +140,7 @@ func prepare_save() -> String:
 
 
 func open_overview() -> void:
-	if app.document_state.city == null:
+	if app.document_state.city == null or designing_terrain():
 		return
 	if window == null:
 		_build_window()
@@ -152,6 +163,7 @@ func _build_window() -> void:
 	window.wrap_controls = false
 	window.min_size = Vector2i(300, 300)
 	app.add_child(window)
+	window.gui_embed_subwindows = app.get_viewport().gui_embed_subwindows
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -183,6 +195,9 @@ func _build_window() -> void:
 	window.column.remove_child(details)
 	window.column.add_child(selection_panel)
 	selection_panel.add_child(details)
+	purchase_details = RegionPurchaseDetails.new()
+	purchase_details.hide()
+	window.column.add_child(purchase_details)
 	window.column.add_child(HSeparator.new())
 	neighbor_details = RegionOverviewDetails.new()
 	window.column.add_child(neighbor_details)
@@ -200,7 +215,9 @@ func _build_window() -> void:
 	confirmation.title = "Buy city area"
 	confirmation.get_label().autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	confirmation.get_label().custom_minimum_size = Vector2(240, 0)
-	app.add_child(confirmation)
+	window.add_child(confirmation)
+	confirmation.transient = true
+	confirmation.exclusive = true
 	confirmation.confirmed.connect(_purchase)
 	if not app.coop.session.command_resolved.is_connected(_command_resolved):
 		app.coop.session.command_resolved.connect(_command_resolved)
@@ -246,13 +263,31 @@ func refresh() -> void:
 	open_button.disabled = not (active() and item.get("own", false) and not visiting or RegionOverviewModel.can_visit(item))
 	return_button.visible = visiting
 	buy_button.visible = active()
-	buy_button.disabled = visiting or quote.is_empty() or not item.is_empty()
+	var can_design := campaign != null and campaign.available_to(LOCAL_OWNER, selected)
+	buy_button.disabled = visiting or not item.is_empty() or (quote.is_empty() if app.coop.active() else not can_design)
+	buy_button.text = tr("Buy city area") if app.coop.active() else tr("Design city area terrain")
 	create_button.visible = not active() and not app.coop.active() and app.simulation_state.simulation_engine.scenario == null
 	create_button.disabled = not ExpandedRules.enabled(app.document_state.current_document)
 	create_button.tooltip_text = "Regions require Expanded rules." if create_button.disabled else ""
 	preview.visible = preview.texture != null and (not quote.is_empty() or bool(item.get("own", false)))
 	if not item.is_empty() and (not active() or not item.get("own", false)):
 		_show_city(item)
+
+
+func city_renamed() -> void:
+	# Renaming does not advance the day or campaign revision. Invalidate only
+	# presentation; keep the inspected cell, preview, quote and ownership.
+	_navigation_signature.clear()
+	_sync_navigation()
+	if window == null or not window.visible or campaign == null or app.coop.active():
+		return
+	var item := _cell_summary(selected, summary())
+	if item.get("own", false):
+		var document: Sc2File = campaign.documents[RegionRules.key(selected)]
+		var city := CityState.from_document(document)
+		var budget := BudgetReport.capture(city, BudgetPhase.funding_values(city))
+		var administration := RegionCampaign.administration_report(document)
+		_show_owned_city(item, budget.estimated_cash - int(administration.estimated))
 
 
 func _show_city(item: Dictionary) -> void:
@@ -360,6 +395,7 @@ func _sync_backdrop() -> void:
 	var signature := [identity, city.compass_rotation(),
 		app.asset_state.large_sprites.get_instance_id() if app.asset_state.large_sprites != null else 0,
 		app.asset_state.large_sprites.visual_revision if app.asset_state.large_sprites != null else 0,
+		app.asset_state.large_sprites.abandoned_percent if app.asset_state.large_sprites != null else 0,
 		app.preferences.visual_enhancements.hash()]
 	if signature != _backdrop_signature:
 		_backdrop_signature = signature
@@ -409,6 +445,9 @@ static func _cell_summary(position: Vector2i, state: Dictionary) -> Dictionary:
 
 
 func _select(position: Vector2i) -> void:
+	details.get_parent().show()
+	details.theme_type_variation = &""
+	purchase_details.hide()
 	selected = position
 	quote.clear()
 	preview.texture = null
@@ -435,20 +474,13 @@ func _select(position: Vector2i) -> void:
 	if app.coop.active():
 		app.coop.session.request({"kind": "region_offer", "cell": [position.x, position.y]})
 	else:
-		if not campaign.adjacent(LOCAL_OWNER, position):
+		if not campaign.available_to(LOCAL_OWNER, position):
 			details.text = tr("Choose an available city area next to your own territory.")
+			details.theme_type_variation = &"ErrorLabel"
 			refresh()
 			return
-		var result := campaign.offer(position)
-		if not result.ok:
-			details.text = tr(result.error)
-		else:
-			quote = result
-			quote["cell"] = [position.x, position.y]
-			quote["quote_revision"] = campaign.revision
-			preview.texture = ImageTexture.create_from_image(terrain_preview(result.document))
-			_show_quote()
-			app.knowledge.region_tip("mp_landscape")
+		details.text = tr("Design the terrain to see the price before buying.")
+		app.knowledge.region_tip("mp_landscape")
 	refresh()
 
 
@@ -473,6 +505,8 @@ func _show_quote() -> void:
 	details.text += "\n" + tr("Annual administration after purchase: %s\nFunds after purchase: %s") % [
 		BudgetReport.currency(int(state.get("administration", 0)) + RegionRules.ANNUAL_ADMINISTRATION),
 		BudgetReport.currency(int(state.get("funds", 0)) - int(quote.price))]
+	details.get_parent().hide()
+	purchase_details.show_offer(quote, int(state.get("funds", 0)), int(state.get("administration", 0)))
 
 
 func _show_owned_city(item: Dictionary, annual_balance: int) -> void:
@@ -481,6 +515,9 @@ func _show_owned_city(item: Dictionary, annual_balance: int) -> void:
 
 
 func _confirm_purchase() -> void:
+	if not app.coop.active():
+		_open_terrain_designer()
+		return
 	if quote.is_empty():
 		return
 	_show_quote()
@@ -490,10 +527,57 @@ func _confirm_purchase() -> void:
 
 
 func _purchase() -> void:
-	if quote.get("cell") != [selected.x, selected.y]:
-		return
-	if app.coop.active():
+	if app.coop.active() and quote.get("cell") == [selected.x, selected.y]:
 		app.coop.session.request({"kind": "region_buy", "cell": [selected.x, selected.y], "quote_revision": quote.quote_revision})
+
+
+func _open_terrain_designer() -> void:
+	if designing_terrain() or campaign == null or not campaign.available_to(LOCAL_OWNER, selected):
+		return
+	var neighbors := campaign.neighbors_of(selected)
+	purchase_boundaries = RegionTerrain.neighbor_boundaries(campaign.template.map_size, neighbors)
+	_purchase_campaign = campaign
+	_purchase_position = selected
+	var sides := PackedInt32Array(neighbors.keys())
+	window.hide()
+	app.new_city.open_region_terrain(campaign.template.map_size, sides)
+
+
+func designing_terrain() -> bool:
+	return _purchase_campaign != null
+
+
+func _finish_terrain_design() -> void:
+	_purchase_campaign = null
+	purchase_boundaries.clear()
+	_purchase_quote.clear()
+	app.new_city.close_region_terrain()
+
+
+func cancel_region_terrain() -> void:
+	_finish_terrain_design()
+	open_overview()
+	_select(_purchase_position)
+
+
+func preview_purchase(candidate: Sc2File) -> void:
+	_purchase_quote = RegionCampaign.terrain_price(candidate)
+	_refresh_terrain_quote()
+
+
+func _refresh_terrain_quote() -> void:
+	var funds := campaign.own_funds(LOCAL_OWNER)
+	var administration := (campaign.own_count(LOCAL_OWNER) - 1) * RegionRules.ANNUAL_ADMINISTRATION
+	_purchase_quote["remaining"] = funds - int(_purchase_quote.price)
+	_purchase_quote["administration"] = administration + RegionRules.ANNUAL_ADMINISTRATION
+	var check := RegionRules.purchase_check(funds, campaign.own_debt(LOCAL_OWNER),
+		campaign.commitments(LOCAL_OWNER), int(_purchase_quote.price), campaign.own_count(LOCAL_OWNER))
+	app.city_dialogs.new_city_dialog.show_region_purchase_quote(_purchase_quote, check.ok)
+
+
+func purchase_designed_terrain(candidate: Sc2File) -> void:
+	if app.coop.active() or campaign != _purchase_campaign or not campaign.available_to(LOCAL_OWNER, _purchase_position):
+		app.interface.show_error(tr("This city area is not available."))
 		return
 	var error := prepare_save()
 	if not error.is_empty():
@@ -505,16 +589,21 @@ func _purchase() -> void:
 	if not error.is_empty():
 		app.interface.show_error(tr(error))
 		return
-	var result := staged.purchase(LOCAL_OWNER, selected, staged.current_day)
+	var neighbors := staged.neighbors_of(_purchase_position)
+	if RegionTerrain.neighbor_boundaries(staged.template.map_size, neighbors) != purchase_boundaries:
+		cancel_region_terrain()
+		app.interface.show_error(tr("This region changed. Review the offer before buying."))
+		return
+	var result := staged.purchase(LOCAL_OWNER, _purchase_position, staged.current_day, 0, candidate)
 	if not result.ok:
+		preview_purchase(candidate)
 		app.interface.show_error(tr(result.error))
 		app.knowledge.region_tip("mp_equity")
 		return
 	var path: String = app.document_state.current_save_path
-	if not _activate_staged(staged, RegionRules.key(selected), path, not path.is_empty()):
+	if not _activate_staged(staged, RegionRules.key(_purchase_position), path, not path.is_empty(), true):
 		return
-	quote.clear()
-	_select(selected)
+	_finish_terrain_design()
 	app.knowledge.region_tip("mp_administration")
 	app.city_files.open_rename_dialog()
 
@@ -561,8 +650,23 @@ static func prepare_activation(staged: RegionCampaign, id: String, path: String)
 	return {"ok": true, "error": "", "document": document}
 
 
-func _activate_staged(staged: RegionCampaign, id: String, path: String, write: bool) -> bool:
+func _activate_staged(staged: RegionCampaign, id: String, path: String, write: bool, purchased := false) -> bool:
 	# Callers own an isolated campaign. A rejected pack/write never touches live money.
+	var award_expansion := false
+	if staged.documents.has(id) and app.reports.achievements.available():
+		var source := app.document_state.current_document
+		var target := staged.documents[id]
+		var achievement_state := app.reports.achievements.ledger
+		var raw := source.sc2x_extra_entries.get(CityAchievementLedger.ENTRY, PackedByteArray()) as PackedByteArray
+		if achievement_state.writable and not achievement_state.city_key.is_empty():
+			achievement_state.store(target)
+		elif not raw.is_empty():
+			target.sc2x_extra_entries[CityAchievementLedger.ENTRY] = raw
+		if purchased:
+			var staged_achievements := CityAchievementLedger.read(target)
+			award_expansion = staged_achievements.award("expansion", staged.current_day)
+			if award_expansion:
+				staged_achievements.store(target)
 	var result := prepare_activation(staged, id, path)
 	if not result.ok:
 		app.interface.show_error(tr(result.error))
@@ -593,6 +697,8 @@ func _activate_staged(staged: RegionCampaign, id: String, path: String, write: b
 	app.simulation_state.simulation_engine.clock.city_days = campaign.current_day
 	app.frame.select_speed(GameSpeedController.Speed.PAUSED)
 	app.interface.refresh_details()
+	if award_expansion:
+		app.reports.achievements.queue_notice("expansion")
 	return true
 
 
@@ -644,12 +750,15 @@ func _command_resolved(command_id: int, result: Dictionary) -> void:
 
 
 func open_conversion() -> void:
+	if is_instance_valid(conversion_dialog):
+		return
 	if app.coop.active() or app.document_state.city == null or app.simulation_state.simulation_engine.scenario != null:
 		return
 	if not ExpandedRules.enabled(app.document_state.current_document):
 		app.interface.show_error(tr("Regions require Expanded rules."))
 		return
 	var dialog := QolDialog.new()
+	conversion_dialog = dialog
 	dialog.title = "Create a region"
 	dialog.wrap_controls = false
 	dialog.label("Turn this city into the first city of a new region. A separate backup is saved first. No additional starting funds are granted.").custom_minimum_size.x = 0
@@ -659,7 +768,9 @@ func open_conversion() -> void:
 		sizes.add_item("%d × %d" % [value, value], value)
 	sizes.select(1)
 	dialog.column.add_child(sizes)
-	app.add_child(dialog)
+	window.add_child(dialog)
+	dialog.transient = true
+	dialog.exclusive = true
 	var actions := HFlowContainer.new()
 	dialog.column.add_child(actions)
 	dialog.button(actions, "Create a region", func() -> void:
@@ -717,7 +828,11 @@ func _convert_local(edge: int) -> bool:
 
 
 func _popup_fitted(dialog: Window, preferred: Vector2i) -> void:
-	var available := (Vector2i(app.get_viewport_rect().size) - Vector2i(24, 48)).max(Vector2i(1, 1))
+	var owner := dialog.get_parent().get_viewport()
+	var area := owner.get_visible_rect().size
+	if owner is Window:
+		area = Vector2(owner.size) / maxf(owner.content_scale_factor, 0.001)
+	var available := (Vector2i(area) - Vector2i(24, 48)).max(Vector2i(1, 1))
 	dialog.min_size = Vector2i(240, 180).min(available)
 	dialog.max_size = available
 	dialog.popup_centered(preferred.min(available))

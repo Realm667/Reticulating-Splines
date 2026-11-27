@@ -28,6 +28,7 @@ const MENU_PHOTO_MODE := 0x8402
 const MENU_ABOUT := 0
 const MENU_KNOWLEDGE := 0x8403
 const MENU_REGION := 0x8404
+const MENU_ACHIEVEMENTS := 0x8405
 const MENU_AUTO_BUDGET := 0x8004
 const MENU_AUTO_GOTO := 0x8005
 const MENU_SOUND_EFFECTS := 0x8006
@@ -396,7 +397,7 @@ func handle_shortcut(event: InputEventKey) -> bool:
 	return has_action(action) and trigger(action)
 
 
-func set_scenario_available(available: bool) -> void:
+func set_scenario_available(available: bool, achievements_available := false) -> void:
 	var popup := windows_menu.get_popup() as ScurkContextMenu
 	popup.reset_hints()
 	popup.clear()
@@ -406,6 +407,8 @@ func set_scenario_available(available: bool) -> void:
 		["Industry", 3], ["Graphs", 4], ["Map", 6], ["Region overview", MENU_REGION],
 	]:
 		popup.add_item(item[0], item[1])
+	if achievements_available:
+		popup.add_item("City achievements", MENU_ACHIEVEMENTS)
 
 	if available:
 		popup.add_item("Show Scenario Goals", MENU_SCENARIO_GOALS)

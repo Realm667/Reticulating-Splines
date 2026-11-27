@@ -33,6 +33,13 @@ func _run() -> void:
 	click.pressed = true
 	map.interaction._handle_mouse_button(click)
 	assert(not map.placement_error_popup.visible, "Valid click showed an error")
+	AppLocalization.select("de")
+	map.placement_error_provider = func(_tile: Vector2i) -> String:
+		return "site contains a protected tile"
+	click.pressed = false
+	map.interaction._handle_mouse_button(click)
+	assert(map.selection._get_tooltip(click.position) == "Hier kann nicht gebaut werden: Ein Teil der Baufläche ist geschützt")
+	AppLocalization.select("en")
 	map.queue_free()
 	await process_frame
 	print("PASS: immediate invalid placement tooltip")

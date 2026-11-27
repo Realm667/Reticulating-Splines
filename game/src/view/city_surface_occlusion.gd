@@ -12,16 +12,32 @@ static func is_surface(sprite_id: int) -> bool:
 			BuildingTileIds.RUNWAY, BuildingTileIds.RUNWAY_CROSSING, BuildingTileIds.TARMAC]
 
 
+## The painter anchors a multi-tile building at its left corner. On its own lot,
+## another cell lies in front of the fire only if both map axes extend toward the viewer.
+@warning_ignore("integer_division")
+static func in_front_of_fire(command: CityStaticCommand, sprites: Sc2SpriteArchive, divisor: int,
+		edge: int, fire: Vector2i, painter_order: bool) -> bool:
+	var id := posmod(command.sprite_id, 500)
+	var expanded := command.sprite_id >= ExpandedRules.FIRST_SPRITE and command.sprite_id < ExpandedRules.FIRST_SPRITE + 1500
+	var building_series := command.sprite_id < 1500 or (command.sprite_id >= BuildingVariants.FIRST and command.sprite_id < AbandonedArtwork.END)
+	if not expanded and (not building_series or id < BuildingTileIds.DEVELOPED_FIRST or id > 255):
+		return painter_order
+	var registered: Vector3i = sprites.visual_registration.get(command.sprite_id, Vector3i(command.size.x, 0, 0))
+	var side := registered.x * divisor / 32
+	if side < 2:
+		return painter_order
+	var anchor := IsometricFloatingOcclusion.depth_tile(command.depth_order, edge)
+	var lot := Rect2i(anchor.x, anchor.y - side + 1, side, side)
+	if lot.has_point(fire):
+		return fire.x + 1 < lot.end.x and fire.y + 1 < lot.end.y
+	return painter_order
+
+
 static func maximum_height(city: CityState, command: CityStaticCommand) -> float:
 	var id := posmod(command.sprite_id, 500)
 	var tile := IsometricFloatingOcclusion.depth_tile(command.depth_order, city.map_size)
 	if id in [BuildingTileIds.RAIL_BRIDGE, BuildingTileIds.RAIL_BRIDGE_PYLON]:
 		return city.water_altitude(tile.x, tile.y) + 1.0
-	if not city.quarter_heights.is_empty():
-		var index := city.index_of(tile.x,tile.y)*4
-		if index >= 0:
-			var top := float(maxi(maxi(city.quarter_heights[index],city.quarter_heights[index+1]),maxi(city.quarter_heights[index+2],city.quarter_heights[index+3])))/4.0
-			return maxf(top,city.water_altitude(tile.x,tile.y)) if city.is_water(tile.x,tile.y) else top
 	var shape := id - 256 if id >= 256 and id <= 268 else city.terrain_id(tile.x, tile.y) & 15
 	var raised := shape < IsometricConstants.TERRAIN_SURFACE_CORNER_MASKS.size() \
 		and IsometricConstants.TERRAIN_SURFACE_CORNER_MASKS[shape] != 0
@@ -56,11 +72,6 @@ static func with_ground_neighbors(city: CityState, supports: PackedInt32Array) -
 					or city.terrain_id(tile.x, tile.y) != city.terrain_id(neighbor.x, neighbor.y) \
 					or city.is_water(tile.x, tile.y) != city.is_water(neighbor.x, neighbor.y):
 				continue
-			if not city.quarter_heights.is_empty():
-				var first := city.index_of(tile.x,tile.y)*4
-				var second := city.index_of(neighbor.x,neighbor.y)*4
-				if city.quarter_heights.slice(first,first+4) != city.quarter_heights.slice(second,second+4):
-					continue
 			if city.is_water(tile.x, tile.y) and city.water_altitude(tile.x, tile.y) != city.water_altitude(neighbor.x, neighbor.y):
 				continue
 			var next := (neighbor.x + neighbor.y) * city.map_size + neighbor.y

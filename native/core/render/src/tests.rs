@@ -3,262 +3,38 @@ use super::painter::TRAFFIC;
 use super::*;
 
 #[test]
-fn shoreline_mouths_follow_neighbor_topology_and_invalidate_cached_tiles() {
-    for view in 0..3 {
-        for quarter in [false, true] {
-            for (side, (dx, dy)) in [(0, -1), (1, 0), (0, 1), (-1, 0)].into_iter().enumerate() {
-                let mut b = fixture(8, view);
-                b.terrain_models = true;
-                b.maximum_altitude = 32;
-                b.city.altitude.fill(4 | (4 << 5));
-                if quarter {
-                    b.city.quarter = vec![[16; 4]; 64];
-                }
-                let i = b.city.index(3, 3);
-                let n = b.city.index(3 + dx, 3 + dy);
-                b.city.terrain[i] = [0x32, 0x33, 0x34, 0x31][side];
-                b.city.terrain[n] = if side % 2 == 0 { 0x40 } else { 0x41 };
-                b.city.flags[i] = 4;
-                b.city.flags[n] = 4;
-                let original = b.paint(3, 3).unwrap()[0].clone();
-                assert!(
-                    b.quarter_ground_cache
-                        .iter()
-                        .any(|(k, v)| v.0 == original.image && k[18 + side] == if side % 2 == 0 { 15 } else { 16 })
-                );
-                b.collect(original.rect).unwrap();
-                b.edit_city(|city| {
-                    city.flags[n] = 0;
-                    city.terrain[n] = 0;
-                    vec![n]
-                });
-                let after = b.collect(original.rect).unwrap();
-                let replaced = after
-                    .iter()
-                    .find(|d| d.depth == original.depth && d.sprite == original.sprite)
-                    .unwrap();
-                assert_ne!(replaced.image, original.image, "Editing the river must repaint the lake bank");
-                assert!(
-                    b.quarter_ground_cache
-                        .iter()
-                        .any(|(k, v)| v.0 == replaced.image && k[18 + side] == -1)
-                );
-            }
+fn abandoned_buildings_follow_zone_and_share_even_when_powered() {
+    let mut b = fixture(16, 2);
+    let id = 1138;
+    let image = b.sprites.images[&(1112 * 2)].clone();
+    b.sprites.images.insert(id as u64 * 2, image.clone());
+    let aliases: Vec<_> = (1..=3).map(|sector| (variants::FIRST + sector * variants::SPAN + id, 1)).collect();
+    for &(alias, _) in &aliases {
+        b.sprites.images.insert(alias as u64 * 2, image.clone());
+    }
+    b.sprites.variants.choices.insert(id, aliases.clone());
+    let mut sampled = [0, 0];
+    for x in 1..15 {
+        for y in 1..15 {
+            let cell = b.city.index(x, y);
+            let zone = 1 + (x + y) % 6;
+            b.city.zones[cell] = 0x80 | zone as u8;
+            b.city.buildings[cell] = 138;
+            b.city.flags[cell] = ids::sc2tile_flags::POWERED;
+            b.sprites.variants.abandoned_percent = 0;
+            assert_eq!(b.building_variant(x, y, id), id);
+            b.sprites.variants.abandoned_percent = 100;
+            let alias = aliases[((zone - 1) / 2) as usize].0;
+            assert_eq!(b.building_variant(x, y, id), alias);
+            let draws = b.paint(x, y).unwrap();
+            assert!(draws.iter().any(|d| d.sprite == alias && d.emission_disabled));
+            b.sprites.variants.abandoned_percent = 50;
+            let selected = b.building_variant(x, y, id);
+            assert!(selected == id || selected == alias);
+            sampled[usize::from(selected == alias)] += 1;
         }
     }
-}
-
-#[test]
-fn connected_waterfall_caps_do_not_draw_curtains_between_equal_neighbors() {
-    for view in 0..3 {
-        for terrain in [0x2e, 0x3e] {
-            let mut b = fixture(4, view);
-            b.terrain_models = true;
-            b.city.altitude.fill(4 | (4 << 5));
-            b.city.terrain.fill(terrain);
-            b.city.flags.fill(4);
-            let draws = b.paint(1, 1).unwrap();
-            let mask = &b.terrain_water[&draws[0].image];
-            assert!(mask.contains(&1));
-            assert!(!mask.contains(&2), "Equal water caps must not insert internal falling faces");
-        }
-    }
-}
-
-#[test]
-fn every_water_terrain_uses_models_without_mutating_the_city_or_the_opt_out() {
-    let mut cases = 0;
-    for view in 0..3 {
-        for quarter in [false, true] {
-            for terrain in (0x10..=0x1e).chain(0x20..=0x3f).chain(0x40..=0x45) {
-                for wet in [false, true] {
-                    let mut b = fixture(4, view);
-                    let i = b.city.index(1, 1);
-                    b.city.altitude.fill(3 | (4 << 5));
-                    b.city.terrain[i] = terrain;
-                    b.city.flags[i] = if wet { 4 } else { 0 };
-                    if quarter {
-                        b.city.quarter = vec![[12, 13, 16, 15]; 16];
-                    }
-                    let before = b.city.altitude.clone();
-                    let original = b.paint(1, 1).unwrap();
-                    b.terrain_models = true;
-                    let models = b.paint(1, 1).unwrap();
-                    assert_eq!(models.len(), 1, "No extra sprite cap in the model path");
-                    let image = models[0].image;
-                    assert!(image >= quarter_terrain::FIRST_IMAGE);
-                    assert!(b.terrain_water.contains_key(&image));
-                    assert!(
-                        b.terrain_seasons.contains_key(&image),
-                        "Dry and wet spatial terrain both need effect masks"
-                    );
-                    if !wet && matches!(terrain, 0x2f | 0x3f) {
-                        assert!(
-                            b.terrain_water[&image].iter().all(|v| !matches!(*v, 1 | 2)),
-                            "Reserved dry fallbacks must not acquire water"
-                        );
-                    }
-                    b.terrain_models = false;
-                    let restored = b.paint(1, 1).unwrap();
-                    assert_eq!(
-                        original.iter().map(|d| (d.image, d.rect)).collect::<Vec<_>>(),
-                        restored.iter().map(|d| (d.image, d.rect)).collect::<Vec<_>>()
-                    );
-                    assert_eq!(b.city.altitude, before);
-                    assert_eq!(b.city.terrain[i], terrain);
-                    cases += 1;
-                }
-            }
-        }
-    }
-    assert_eq!(cases, 636);
-}
-
-#[test]
-fn spatial_falls_receive_reflections_only_on_the_cap_even_at_the_maximum_water_level() {
-    for view in 0..3 {
-        for (water, terrain) in [0, 1, 15, 30, 31]
-            .into_iter()
-            .flat_map(|water| [0x2e, 0x3e].map(|terrain| (water, terrain)))
-        {
-            let mut b = fixture(4, view);
-            b.terrain_models = true;
-            b.maximum_altitude = 32;
-            let i = b.city.index(1, 1);
-            b.city.altitude.fill(water | (water << 5));
-            b.city.terrain[i] = terrain;
-            b.city.flags[i] = 4;
-            let draws = b.paint(1, 1).unwrap();
-            let image = draws[0].image;
-            assert!(b.terrain_water[&image].contains(&1));
-            assert!(b.terrain_water[&image].contains(&2));
-            let mut masks = HashMap::new();
-            b.extend_terrain_seasons(&mut masks);
-            assert_eq!(masks[&image].w, b.sprites.images[&image].w);
-            assert_eq!(masks[&image].h, b.sprites.images[&image].h);
-            b.config.effects = effects::WATERFALL;
-            let region = b.region(draws[0].rect).unwrap();
-            assert!(region.colors.iter().any(|c| (c[0] * 255.0).round() as u8 == 57));
-            assert!(
-                !region.colors.iter().any(|c| (c[0] * 255.0).round() as u8 == tree_shadows::TAG),
-                "Water must not be decoded as a tree shadow"
-            );
-            let pixels = b.water_pixels(draws[0].rect, &[1; 256], &HashMap::new(), &HashMap::new()).unwrap();
-            assert!(pixels.surface.chunks_exact(4).any(|p| p[3] != 0), "view {view}, water {water}");
-            for (surface, reflected) in pixels.surface.chunks_exact(4).zip(pixels.reflected.chunks_exact(4)) {
-                if surface[3] != 0 {
-                    assert_eq!(surface[0], water as u8 + 2);
-                    if surface[2] & 128 != 0 {
-                        assert_eq!(reflected[3], 0);
-                    }
-                }
-            }
-        }
-    }
-}
-
-#[test]
-fn quarter_water_and_hidden_water_use_the_same_physical_height_as_data_views() {
-    for view in 0..3 {
-        let mut b = fixture(8, view);
-        let i = b.city.index(3, 3);
-        b.city.quarter = vec![[0; 4]; 64];
-        b.terrain_models = true;
-        b.city.terrain[i] = 16;
-        b.city.altitude[i] = 2 << 5;
-        b.city.flags[i] = 4;
-        b.sprites.images.insert(
-            (view * 500 + 270) as u64 * 2,
-            Sprite {
-                w: 32,
-                h: 17,
-                rgba: [200, 0, 0, 255].repeat(32 * 17),
-                la: [200, 255].repeat(32 * 17),
-            },
-        );
-        for (wet, terrain) in [true, false].into_iter().flat_map(|wet| [0, 16].map(|terrain| (wet, terrain))) {
-            b.city.terrain[i] = terrain;
-            b.city.flags[i] = if wet { 4 } else { 0 };
-            b.city.objects = vec![-1; 64];
-            b.city.objects[i] = 2;
-            let draws = b.paint(3, 3).unwrap();
-            let c = b.config;
-            let x = c.side() + b.city.edge * c.hw() + c.hw();
-            let y = c.top() + 6 * c.hh() + c.hh() - if wet { 2 * c.step() } else { 0 };
-            assert!(
-                draws.iter().any(|d| {
-                    let (px, py) = (x - d.rect.x, y - d.rect.y);
-                    if px < 0 || py < 0 || px >= d.rect.w || py >= d.rect.h {
-                        return false;
-                    }
-                    let image = &b.sprites.images[&d.image];
-                    let at = ((py * image.w + px) * 4) as usize;
-                    image.rgba[at + 3] != 0 && (image.rgba[at] == 200) == wet
-                }),
-                "water/seabed anchor differs at view {view}, water={wet}"
-            );
-        }
-    }
-}
-
-#[test]
-fn underground_models_preserve_all_layer_state_and_cutaway_combinations() {
-    let mut cases = 0;
-    for view in 0..3 {
-        let mut b = fixture(2, view);
-        let replacement = 1_100_000_001;
-        b.sprites
-            .images
-            .insert(replacement as u64 * 2, b.sprites.images[&((view * 500 + 305) as u64 * 2)].clone());
-        b.config.underground = true;
-        for rotation in 0..4 {
-            b.city.rotation = rotation;
-            for phase in 0..4 {
-                b.city.quarter = vec![[8 + phase, 10 + phase, 12 + phase, 10 + phase]; 4];
-                b.city.altitude[0] = 2;
-                b.city.underground[0] = 0;
-                let heights = underground_models::city_profile(&b.city, 0);
-                let mut normal = (0..500).map(|id| ((view * 500 + id, heights), (replacement, 45))).collect();
-                b.city.underground[0] = 31;
-                let heights = underground_models::city_profile(&b.city, 0);
-                let mut crossing = (0..500).map(|id| ((view * 500 + id, heights), (replacement, 45))).collect();
-                for terrain in 0..=0x47 {
-                    b.city.terrain[0] = terrain;
-                    for tile in 0..=0x27 {
-                        b.city.underground[0] = tile;
-                        let replacements = if matches!(tile, 31 | 32) { &mut crossing } else { &mut normal };
-                        for flags in [0, 16, 32, 48] {
-                            b.city.flags[0] = flags;
-                            for layer in 0..16 {
-                                b.config.pipes = layer & 1 != 0;
-                                b.config.subways = layer & 2 != 0;
-                                b.config.mains = layer & 4 != 0;
-                                b.config.tunnels = layer & 8 != 0;
-                                for (visible, tunnel) in [(32, 0), (32, 1), (32, 3), (2, 1), (3, 3)] {
-                                    b.city.visible = visible;
-                                    b.city.altitude[0] = 2 | (tunnel << 10);
-                                    let original = b.paint(0, 0).unwrap();
-                                    std::mem::swap(&mut b.underground_models, replacements);
-                                    let models = b.paint(0, 0).unwrap();
-                                    std::mem::swap(&mut b.underground_models, replacements);
-                                    assert_eq!(original.len(), models.len());
-                                    for (a, m) in original.iter().zip(&models) {
-                                        assert_eq!(
-                                            a.sprite, m.sprite,
-                                            "layer selection changed: tile {tile}, flags {flags}, layers {layer}"
-                                        );
-                                        assert_eq!(m.image, replacement as u64 * 2);
-                                    }
-                                    cases += 1;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    assert_eq!(cases, 44_236_800);
+    assert!(sampled.into_iter().all(|n| n > 40));
 }
 
 #[test]
@@ -1279,32 +1055,6 @@ fn terrain_elevation_follows_world_height_in_indexed_and_hd_regions() {
             b.tiles.clear();
             let underground = b.region(bounds).unwrap();
             assert!(underground.colors.iter().all(|c| ![53.0, 54.0].contains(&(c[0] * 255.0).round())));
-        }
-    }
-}
-
-#[test]
-fn terrain_elevation_keeps_every_fractional_mean_and_water_view() {
-    for view in 0..3 {
-        for fraction in 0..16 {
-            let mut b = fixture(4, view);
-            b.config.natural_terrain = true;
-            b.city.altitude.fill(3);
-            b.city.quarter = vec![[12, 12, 12, 12 + fraction]; 16];
-            let region = b.region(Rect::new(0, 0, 4096, 4096)).unwrap();
-            let tags: Vec<_> = region.colors.iter().map(|color| color.map(|v| (v * 255.0).round() as u8)).collect();
-            assert!(tags.contains(&[54, 3, fraction as u8, 255]));
-            assert!(tags.iter().filter(|t| t[0] == 54).all(|t| t[1] == 3 && t[2] == fraction as u8));
-
-            b.terrain_models = true;
-            b.city.altitude.fill(3 | (4 << 5));
-            b.city.flags.fill(4);
-            b.city.terrain.fill(0x3e);
-            b.config.effects = effects::WATERFALL;
-            b.tiles.clear();
-            let water = b.region(Rect::new(0, 0, 4096, 4096)).unwrap();
-            let tags: Vec<_> = water.colors.iter().map(|color| color.map(|v| (v * 255.0).round() as u8)).collect();
-            assert!(tags.contains(&[57, 3, (i32::from(fraction) * 4 + view) as u8, 255]));
         }
     }
 }

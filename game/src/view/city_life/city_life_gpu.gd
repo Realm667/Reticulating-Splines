@@ -33,11 +33,6 @@ var blend := 1.0
 var origin := Vector2i.ZERO
 var upload_bytes := 0
 var artwork_scale := 1
-var _cell := CELL
-var _art_image: Image
-var _lamp_image: Image
-var _sprites: CityLifeSprites
-var _lights: CityLifeLights
 
 
 func _init() -> void:
@@ -47,8 +42,6 @@ func _init() -> void:
 func prepare(sprites: CityLifeSprites, lights: CityLifeLights) -> void:
 	if artwork != null:
 		return
-	_sprites = sprites
-	_lights = lights
 	artwork_scale = sprites.authored.city_life_scale if sprites.authored != null else 1
 	var image := Image.create(1024 * artwork_scale, 512 * artwork_scale, false, Image.FORMAT_RGBA8)
 	var lamp_image := Image.create(1024 * artwork_scale, 512 * artwork_scale, false, Image.FORMAT_RGBA8)
@@ -68,20 +61,18 @@ func prepare(sprites: CityLifeSprites, lights: CityLifeLights) -> void:
 							var light := _scaled(sprites.lamp_image(sprite, lights, kind, direction, true), art.get_size())
 							lamp_image.blit_rect(light, Rect2i(Vector2i.ZERO, art.get_size()), point)
 						rectangles[sprite.get_instance_id()] = rect
-	_art_image = image
-	_lamp_image = lamp_image
 	artwork = ImageTexture.create_from_image(image)
 	emission = ImageTexture.create_from_image(lamp_image)
 
 
-func render(canvas: CityLifeCanvas, entries: Array[Dictionary]) -> void:
-	_include_entries(entries)
+func render(canvas: CityLifeCanvas, entries: Array[Dictionary], masks_prepared := false) -> void:
 	origin = canvas.source_bounds.position
 	upload_bytes = 0
 	var count := entries.size()
 	while groups.size() * GROUP < count:
 		add_group(canvas)
-	prepare_masks(canvas, entries)
+	if not masks_prepared:
+		prepare_masks(canvas, entries)
 	if _mask_binding_changed:
 		for node in groups + emissions:
 			if is_instance_valid(node):
@@ -97,10 +88,13 @@ func render(canvas: CityLifeCanvas, entries: Array[Dictionary]) -> void:
 	var streams := NativeVisualRaster.figure_buffers(entries, rectangles, mask_origins, mask_layers, origin, artwork_scale, GROUP)
 	for group in streams.size() / 2:
 		buffers[group] = streams[group * 2]
-		data[group] = streams[group * 2 + 1]
-		data[group].resize(GROUP * 16)
+		# Keep one writable packed array; nested writes detach a shared array
+		# repeatedly while it is still referenced by the native stream list.
+		var parameters: PackedFloat32Array = streams[group * 2 + 1]
+		parameters.resize(GROUP * 16)
 		for slot in mini(GROUP, count - group * GROUP):
-			data[group][GROUP * 12 + slot * 4] = entries[group * GROUP + slot].get("shear", 0.0)
+			parameters[GROUP * 12 + slot * 4] = entries[group * GROUP + slot].get("shear", 0.0)
+		data[group] = parameters
 	for index in groups.size():
 		var visible_count := clampi(count - index * GROUP, 0, GROUP)
 		groups[index].multimesh.visible_instance_count = visible_count
@@ -149,7 +143,6 @@ func prepare_masks(canvas: CityLifeCanvas, entries: Array[Dictionary], budget_us
 	var preparation_usec := 0
 	var complete := true
 	for index in count:
-		var started := Time.get_ticks_usec()
 		var prepared := false
 		var entry := entries[index]
 		var figure: CityLifeController.Figure = entry.figure
@@ -157,6 +150,9 @@ func prepare_masks(canvas: CityLifeCanvas, entries: Array[Dictionary], budget_us
 		var candidates: Array = entry.occluders
 		var version: int = candidates[0].image.get_instance_id() if not candidates.is_empty() else 0
 		var cached: MaskEntry = cropped.get(key)
+		if cached != null and cached.version == version and identities[cached.slot] == cached.identity:
+			continue
+		var started := Time.get_ticks_usec()
 		if cached == null:
 			if _next_mask_slot >= MASK_CAPACITY and not live_ready:
 				for current: Dictionary in entries:
@@ -173,11 +169,7 @@ func prepare_masks(canvas: CityLifeCanvas, entries: Array[Dictionary], budget_us
 			cached.version = version
 			cached.image = blank_mask
 			if not candidates.is_empty():
-				var image := blank.duplicate()
-				for candidate: Dictionary in candidates:
-					image.blend_rect(candidate.image, Rect2i(Vector2i.ZERO, candidate.image.get_size()), candidate.origin - point)
-				if not image.is_invisible():
-					cached.image = NativeVisualRaster.alpha_mask(image)
+				cached.image = _mask_image(candidates, point)
 			cached.origin = point
 			cached.identity = cached.image.get_instance_id()
 		var slot := cached.slot
@@ -210,6 +202,31 @@ func prepare_masks(canvas: CityLifeCanvas, entries: Array[Dictionary], budget_us
 			for layer: int in changed:
 				masks[page].update_layer(changed[layer], layer)
 	return complete
+
+
+func _mask_image(candidates: Array, point: Vector2i) -> Image:
+	# The canvas already merges normal silhouettes. Blending that one RGBA
+	# image onto transparent RGBA and then discarding RGB repeats the work.
+	if candidates.size() == 1:
+		var candidate: Dictionary = candidates[0]
+		var image: Image = candidate.image
+		if image.get_format() == Image.FORMAT_RGBA8:
+			if image.is_invisible():
+				return blank_mask
+			var destination: Vector2i = candidate.origin - point
+			var overlap := Rect2i(destination, image.get_size()).intersection(Rect2i(Vector2i.ZERO, blank_mask.get_size()))
+			if not overlap.has_area():
+				return blank_mask
+			var alpha := NativeVisualRaster.alpha_mask(image)
+			if destination == Vector2i.ZERO and image.get_size() == blank_mask.get_size():
+				return alpha
+			var result := blank_mask.duplicate()
+			result.blit_rect(alpha, Rect2i(Vector2i.ZERO, alpha.get_size()), destination)
+			return result
+	var image := blank.duplicate()
+	for candidate: Dictionary in candidates:
+		image.blend_rect(candidate.image, Rect2i(Vector2i.ZERO, candidate.image.get_size()), candidate.origin - point)
+	return blank_mask if image.is_invisible() else NativeVisualRaster.alpha_mask(image)
 
 
 func _select_mask_bank(signature: Array) -> void:
@@ -363,55 +380,3 @@ class MaskEntry extends RefCounted:
 	var image: Image
 	var origin := Vector2i.ZERO
 	var identity := 0
-
-
-func _include_entries(entries: Array[Dictionary]) -> void:
-	var changed := false
-	var resized := false
-	var needed_height := _cell.y
-	for entry in entries:
-		needed_height = maxi(needed_height,entry.sprite.get_height())
-	if needed_height > _cell.y:
-		_cell.y = nearest_po2(needed_height)
-		rectangles.clear()
-		_art_image.fill(Color.TRANSPARENT)
-		_lamp_image.fill(Color.TRANSPARENT)
-		changed = true
-	# A bounded working atlas, independently of how long a city has been viewed.
-	if rectangles.size()+entries.size() > 4096:
-		rectangles.clear()
-		_art_image.fill(Color.TRANSPARENT)
-		_lamp_image.fill(Color.TRANSPARENT)
-		changed = true
-	for entry in entries:
-		var sprite: Image = entry.sprite
-		if rectangles.has(sprite.get_instance_id()):
-			continue
-		var slot := rectangles.size()
-		var point := Vector2i(slot % 32,slot / 32)*_cell*artwork_scale
-		var art := _scaled(_sprites.master_image(sprite),sprite.get_size()*artwork_scale)
-		assert(art.get_width() <= _cell.x*artwork_scale and art.get_height() <= _cell.y*artwork_scale)
-		if point.y+art.get_height() > _art_image.get_height():
-			var old := _art_image
-			var old_lamps := _lamp_image
-			_art_image = Image.create(old.get_width(),old.get_height()*2,false,Image.FORMAT_RGBA8)
-			_lamp_image = Image.create(old.get_width(),old.get_height()*2,false,Image.FORMAT_RGBA8)
-			_art_image.blit_rect(old,Rect2i(Vector2i.ZERO,old.get_size()),Vector2i.ZERO)
-			_lamp_image.blit_rect(old_lamps,Rect2i(Vector2i.ZERO,old_lamps.get_size()),Vector2i.ZERO)
-			resized = true
-		_art_image.blit_rect(art,Rect2i(Vector2i.ZERO,art.get_size()),point)
-		var figure: CityLifeController.Figure = entry.figure
-		if not figure.walking:
-			var lamp := _sprites.lamp_image(sprite,_lights,figure.vehicle_kind,figure.direction,true)
-			if lamp != null:
-				lamp = _scaled(lamp,art.get_size())
-				_lamp_image.blit_rect(lamp,Rect2i(Vector2i.ZERO,lamp.get_size()),point)
-		rectangles[sprite.get_instance_id()] = Rect2i(point,art.get_size())
-		changed = true
-	if changed:
-		if resized:
-			artwork.set_image(_art_image)
-			emission.set_image(_lamp_image)
-		else:
-			artwork.update(_art_image)
-			emission.update(_lamp_image)

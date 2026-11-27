@@ -10,7 +10,6 @@ const DynamicSpriteCanvas = preload("res://src/view/city_dynamic_sprite_canvas.g
 var app: CityApplication
 var caches: RenderCaches
 var traffic_motion := CityTrafficMotion.new()
-var vehicle_models := VehicleModels.new()
 var moving_lights := CityMovingLights.new()
 var tornado_renderer: CityTornadoRenderer
 var beam_glow: CityDisasterBeamGlow
@@ -44,12 +43,7 @@ func _traffic_active() -> bool:
 	var options := app.preferences.visual_enhancements
 	return app.document_state.city != null and app.map_view != null \
 		and (app.view_state.show_vehicles or (options.disaster_enabled and options.disaster_motion)) \
-		and (app.view_state.overlay_mode == CityViewMode.Mode.CITY or _underground_models_visible()) and not app.tool_state.landscape_editor
-
-
-func _underground_models_visible() -> bool:
-	return app.preferences.visual_enhancements.models_enabled and app.view_state.overlay_mode==CityViewMode.Mode.UNDERGROUND \
-		and app.view_state.show_underground_subways
+		and app.view_state.overlay_mode == CityViewMode.Mode.CITY and not app.tool_state.landscape_editor
 
 
 func refresh_moving_things(view_size := -1) -> void:
@@ -59,14 +53,14 @@ func refresh_moving_things(view_size := -1) -> void:
 	caches.trim_moving()
 	caches.dynamic_active_keys.clear()
 	if _traffic_active():
-		traffic_motion.observe(app.document_state.city, app.preferences.visual_enhancements, app.view_state.show_vehicles,_underground_models_visible())
+		traffic_motion.observe(app.document_state.city, app.preferences.visual_enhancements, app.view_state.show_vehicles)
 	else:
 		traffic_motion.reset()
 
 	if (app.document_state.city == null
 			or app.asset_state.palette == null
 			or app.map_view == null
-			or (app.view_state.overlay_mode != CityViewMode.Mode.CITY and not _underground_models_visible())):
+			or app.view_state.overlay_mode != CityViewMode.Mode.CITY):
 		if app.map_view != null:
 			app.map_view.set_dynamic_sprites([])
 
@@ -91,8 +85,6 @@ func refresh_moving_things(view_size := -1) -> void:
 	var commands := caches.dynamic_command_cache.get_commands(
 		app.document_state.city, sprite_archive, view_size, int(Time.get_ticks_msec() / 100)
 	)
-	if _underground_models_visible():
-		commands=VehicleModels.underground_commands(app.document_state.city,view_size)
 	var visuals: Array[CityDynamicVisual] = []
 	var visible_bounds := app.map_view.visible_source_rect().grow(256 * divisor)
 	var command_extent := Vector2(256, 256) * divisor
@@ -135,41 +127,8 @@ func refresh_moving_things(view_size := -1) -> void:
 		var warm_cloud := cloud_style == 2
 		var light_allowed := VisualEnhancementOptions.detail_lights_visible(app.preferences.visual_enhancements, app.map_view.zoom_factor) \
 			or not (command.record >= 0 and _is_vehicle(int(command.record)))
-		var model: Dictionary = {}
-		var model_height := -1.0
-		var thing := app.document_state.city.thing(command.record) if command.record >= 0 else null
-		var model_kind := VehicleModels.kind_for_thing(thing.type,thing.state) if thing!=null else -1
-		if app.preferences.visual_enhancements.models_enabled and model_kind>=0 and (not command.shadow or aircraft_shadow):
-			var city := app.document_state.city
-			var track: CityTrafficMotion.Track = traffic_motion.tracks.get(command.record)
-			var world := track.tile if track != null else Vector2(thing.x,thing.y)
-			if track==null and thing.type in [1,2,3,4,9]:
-				world += Vector2(thing.px,thing.py)/16.0
-			var forward := Vector2(CityLifePaths.DIRECTIONS[thing.direction & 3])
-			if thing.type in [1,2,3]:
-				forward=Vector2.UP.rotated(thing.direction*PI/4)
-			if thing.type in [10,11,12,13] and thing.dx in [1,3,5,7]:
-				var ports := CitySurfaceOcclusion._rail_ports(city,Vector2i(world.round())) if thing.type in [10,11] else VehicleModels.subway_ports(city,Vector2i(world.round()))
-				if ports in [3,6,9,12]:
-					forward = CityLifePaths.forward(4+(thing.dx-1)/2)
-			var rise := VehicleModels.rise_at(city,world,forward) if thing.type in [4,10,11] else 0.0
-			model_height=VehicleModels.height(city,world)
-			if thing.type in [1,2] and not command.shadow:
-				model_height=traffic_motion.aircraft_altitude(command.record,city)
-			elif thing.type in [3,9]:
-				model_height=city.water_altitude(thing.x,thing.y)
-			elif thing.type in [12,13]:
-				model_height=VehicleModels.underground_height(city,world)
-				rise=(VehicleModels.underground_height(city,world+forward*.34)-VehicleModels.underground_height(city,world-forward*.34))*12/.68
-			model = vehicle_models.frame(model_kind,0,forward,rise,app.asset_state.palette,divisor,command.shadow)
-			display_position = VehicleModels.contact(city,world)+Vector2(0,(VehicleModels.height(city,world)-model_height)*12)-model.anchor
-			position = Vector2i(display_position.round())
-			factor = 1
 		var surface_altitude := traffic_motion.aircraft_altitude(command.record, app.document_state.city) if not command.shadow else -1.0
-		if not model.is_empty() and not command.shadow:
-			surface_altitude = model_height
-		var height_steps := 4 if not app.document_state.city.quarter_heights.is_empty() else 1
-		var visual_cache_key := var_to_str([view_size, factor, sprite_archive.visual_revision, transparent_shadow, toxic_cloud, warm_cloud, light_allowed, position, command.value_signature(), floori(surface_altitude*height_steps + 0.00001), model.get("image")])
+		var visual_cache_key := var_to_str([view_size, factor, sprite_archive.visual_revision, transparent_shadow, toxic_cloud, warm_cloud, light_allowed, position, command.value_signature(), floori(surface_altitude + 0.00001)])
 		# Include fully hidden shadows: a static change can make them visible.
 		caches.dynamic_active_keys[visual_cache_key] = true
 
@@ -181,24 +140,9 @@ func refresh_moving_things(view_size := -1) -> void:
 
 			continue
 
-		var resource: CitySpriteResource
-		if model.is_empty():
-			resource = dynamic_sprite_resource(sprite_archive,command.sprite_id,command.flip,divisor,factor)
-		else:
-			var resource_key := "water_resource" if sprite_archive.water_reflections and model.has("water_indexed") else "resource"
-			if not model.has(resource_key):
-				var modeled := CitySpriteResource.new()
-				modeled.image = model.water_indexed if resource_key=="water_resource" else model.indexed
-				modeled.native_size = model.indexed.get_size()
-				if model.has("floating_source"):
-					modeled.floating_source=model.floating_source
-					modeled.model_reflection=WaterReflectionSprite.new()
-					modeled.model_reflection.image=model.reflection
-					modeled.model_reflection.emission=model.reflection_lamps
-				modeled.texture = ImageTexture.create_from_image(modeled.image)
-				modeled.index_texture = modeled.texture
-				model[resource_key] = modeled
-			resource = model[resource_key]
+		var resource := dynamic_sprite_resource(
+			sprite_archive, command.sprite_id, command.flip, divisor, factor
+		)
 
 		if resource == null:
 			continue
@@ -223,7 +167,7 @@ func refresh_moving_things(view_size := -1) -> void:
 				sprite_archive, divisor, position, resource.native_size,
 				int(command.depth_order), bool(command.train), factor,
 				resource if command.floating_altitude >= 0 else null, int(command.floating_altitude), supports, aircraft_shadow, command.overlay >= 0,
-				surface_altitude
+				surface_altitude, command.overlay == 0xff
 			)
 
 		var samples_static: bool = bool(command.shadow) and not transparent_shadow
@@ -275,16 +219,14 @@ func refresh_moving_things(view_size := -1) -> void:
 		visual.image = visual_image
 		if not command.shadow and light_allowed:
 			var light_source := moving_lights.mask(sprite_archive, command.sprite_id, resource.artwork_image != null)
-			if not model.is_empty():
-				light_source=model.lamps
-			var emission := resource.light_mask(light_source,command.flip if model.is_empty() else false)
+			var emission := resource.light_mask(light_source, command.flip)
 			if visual_image == resource.image:
 				visual.emission_texture = resource.light_texture()
 			elif emission != null:
 				# The cached mask already includes the original artwork alpha.
 				# Apply the final silhouette to the authored source exactly once.
 				visual.emission_texture = ImageTexture.create_from_image(CityBrightmaps.transform_mask(
-					light_source, visual_image, command.flip if model.is_empty() else false))
+					light_source, visual_image, command.flip))
 		if sprite_archive.water_reflections and command.floating_altitude >= 0 and not command.shadow:
 			visual.water_reflection = resource.reflection(position, int(command.floating_altitude), app.asset_state.palette, light_allowed)
 		visual.special_overlay = command.overlay >= 0
@@ -330,6 +272,43 @@ func _is_vehicle(record: int) -> bool:
 	return thing != null and thing.type in CityViewFilter.VEHICLE_THING_TYPES
 
 
+func show_dispatch_feedback() -> void:
+	# Show the current committed deployment while static regions publish.
+	# These UI markers do not advance simulation, allocate slots or change saves.
+	var map := app.map_view
+	map.presentation.dispatch_feedback.clear()
+	var city := app.document_state.city
+	if city == null or app.view_state.overlay_mode != CityViewMode.Mode.CITY:
+		return
+	if caches.region_cache != null and caches.region_cache.ready():
+		return
+	if caches.region_cache == null and app.static_render_state.task == null:
+		return
+	var view := app.static_render.city_view_size()
+	var config := IsometricRenderer.view_configuration(view)
+	var sprites := app.static_render.sprite_archive_for_view(view)
+	for record in city.thing_count():
+		var thing := city.thing(record)
+		if thing == null or not IsometricConstants.DISPATCH_SPRITE_OFFSETS.has(thing.type):
+			continue
+		var index := OverlayData.find(city.text_overlays, OverlayData.thing_id(record))
+		if index < 0:
+			continue
+		var point := Vector2i(index / city.map_size, index % city.map_size)
+		var sprite := config.sprite_base + int(IsometricConstants.DISPATCH_SPRITE_OFFSETS[thing.type])
+		var resource := dynamic_sprite_resource(sprites, sprite, false, config.divisor)
+		if resource == null:
+			continue
+		var entry := sprites.find_sprite(sprite)
+		var baseline := config.top_margin + (point.x + point.y) * config.half_height + config.tile_height - city.land_altitude(point.x, point.y) * config.altitude_step
+		var position := Vector2(config.side_margin + (city.map_size + point.x - point.y) * config.half_width + config.half_width - entry.width / 2, baseline - entry.height) * config.divisor
+		var marker := CityDynamicVisual.new(resource.artwork_texture if resource.artwork_image != null else resource.texture, position, Vector2(resource.native_size))
+		marker.literal_artwork = resource.artwork_image != null
+		map.presentation.dispatch_feedback.append(marker)
+	if map.layers.overlay_layer != null:
+		map.layers.overlay_layer.queue_redraw()
+
+
 # drop vehicle sounds while the vehicles layer is hidden
 func audible_sound_events(sound_events: Array[SoundEvent]) -> Array[SoundEvent]:
 	if app.view_state.show_vehicles:
@@ -342,7 +321,7 @@ func audible_sound_events(sound_events: Array[SoundEvent]) -> Array[SoundEvent]:
 # the static silhouettes over an effect sprite at `position` that the painter
 # draws after `depth_tile`. null when none cover it. `position` and `size` use
 # the scaled view pixels
-func effect_occluder_mask(position: Vector2i, size: Vector2i, depth_tile: Vector2i, view_size: int) -> Image:
+func effect_occluder_mask(position: Vector2i, size: Vector2i, depth_tile: Vector2i, view_size: int, fire := false) -> Image:
 	var city := app.document_state.city
 
 	if city == null or city.index_of(depth_tile.x, depth_tile.y) < 0:
@@ -352,7 +331,7 @@ func effect_occluder_mask(position: Vector2i, size: Vector2i, depth_tile: Vector
 	var order := (depth_tile.x + depth_tile.y) * city.map_size + depth_tile.y
 
 	return _dynamic_occluder_image(app.static_render.sprite_archive_for_view(view_size), divisor, position, size, order,
-		false, 1, null, -1, PackedInt32Array(), false, true)
+		false, 1, null, -1, PackedInt32Array(), false, true, -1.0, fire)
 
 
 func static_occlusion_candidates(bounds: Rect2i) -> Array[CityStaticCommand]:
@@ -376,7 +355,7 @@ func _dynamic_occluder_image(
 	is_train := false, texture_factor := 1,
 	floating: CitySpriteResource = null, floating_altitude := -1,
 	train_support_orders := PackedInt32Array(), aircraft_shadow := false, preserve_dispatch := false,
-	surface_altitude := -1.0
+	surface_altitude := -1.0, fire := false
 ) -> Image:
 	if draw_order < 0 or (caches.static_occlusion_commands.is_empty() and caches.region_cache == null):
 		return null
@@ -395,9 +374,10 @@ func _dynamic_occluder_image(
 	]
 	cache_key += ":shadow" if aircraft_shadow else ""
 	cache_key += ":dispatch" if preserve_dispatch else ""
-	# Quarter cities need the same precision for silhouette reuse as for geometry.
-	var height_steps := 4 if app.document_state.city != null and not app.document_state.city.quarter_heights.is_empty() else 1
-	cache_key += ":surface:%d" % floori(surface_altitude*height_steps + 0.00001)
+	cache_key += ":fire" if fire else ""
+	# Surface heights are integral. Reuse a silhouette throughout the same
+	# height interval instead of rebuilding it for every fractional flight step.
+	cache_key += ":surface:%d" % floori(surface_altitude + 0.00001)
 	if not train_support_orders.is_empty():
 		cache_key += ":" + str(train_support_orders)
 	if caches.dynamic_occluder_cache.has(cache_key):
@@ -421,8 +401,13 @@ func _dynamic_occluder_image(
 	# Bounding boxes include transparent pixels. Combine all later silhouettes
 	# to find the foreground that actually covers the sprite.
 	var train_height := _train_support_height(train_support_orders) if is_train else -1
-	var height := surface_altitude if is_train and surface_altitude >= 0.0 else (float(train_height) if train_height >= 0 else surface_altitude)
+	var height := float(train_height) if train_height >= 0 else surface_altitude
 	var surfaces := CitySurfaceOcclusion.train_supports(app.document_state.city, train_support_orders) if train_height >= 0 else train_support_orders
+	var edge := app.document_state.city.map_size if fire else 0
+	var fire_tile := IsometricFloatingOcclusion.depth_tile(draw_order, edge) if fire else Vector2i.ZERO
+	if fire:
+		# Flat ground repainted with a building must not punch holes in a flame.
+		height = app.document_state.city.object_altitude(fire_tile.x, fire_tile.y)
 	for command in static_occlusion_candidates(bounds):
 		if aircraft_shadow and _shadow_receiver(command):
 			continue
@@ -436,7 +421,10 @@ func _dynamic_occluder_image(
 		# Raised emergency markers are UI symbols. Effects must not paint over
 		# their heads or posts, even when their ground tile is behind the effect.
 		var dispatch := preserve_dispatch and posmod(command.sprite_id, 500) in [382, 383, 384]
-		var later_static := int(command.depth_order) > draw_order or dispatch
+		var later_static := int(command.depth_order) > draw_order
+		if fire:
+			later_static = CitySurfaceOcclusion.in_front_of_fire(command, sprite_archive, divisor, edge, fire_tile, later_static)
+		later_static = later_static or dispatch
 		var train_foreground := (
 			is_train and (command.train_foreground_reference_sprite_id != 0 or command.train_deck_thickness != 0)
 			and (not (bool(command.train_foreground_requires_depth) or command.train_deck_thickness != 0)
@@ -458,12 +446,15 @@ func _dynamic_occluder_image(
 		if overlap.get_area() <= 0:
 			continue
 
-		var resource := resource_for_command(sprite_archive,command,divisor,texture_factor)
+		var resource := dynamic_sprite_resource(
+			sprite_archive, int(command.sprite_id), bool(command.flip), divisor, texture_factor
+		)
 
 		if resource == null:
 			continue
 
-		var occluder_image: Image = resource.image
+		# Clip fire against the alpha of the artwork visible on the map.
+		var occluder_image: Image = resource.artwork_image if fire and resource.artwork_image != null else resource.image
 
 		var surface_reference := command.train_foreground_reference_sprite_id > 0 and command.train_deck_thickness == 0 \
 			and CitySurfaceOcclusion.at_or_below(app.document_state.city, command, height, surfaces)
@@ -570,7 +561,9 @@ func _floating_occluder_image(
 				waterline, Vector2(bounds.position), 1.0 / texture_factor, large, floating_altitude, map_edge, tile
 			)
 
-		var resource := resource_for_command(sprite_archive,command,divisor,texture_factor)
+		var resource := dynamic_sprite_resource(
+			sprite_archive, int(command.sprite_id), bool(command.flip), divisor, texture_factor
+		)
 
 		if resource == null:
 			continue
@@ -591,6 +584,8 @@ func _floating_occluder_image(
 
 
 func set_static_occlusion_commands(commands: Array[CityStaticCommand], view_size: int) -> void:
+	for entry in hazard_animation.entries.values():
+		entry.mask_epoch = -1
 	if app.visual_environment != null:
 		app.visual_environment.night_lighting.invalidate_all()
 	caches.static_occlusion_commands.assign(commands)
@@ -700,23 +695,10 @@ func demolish_brush_visual(tile: Vector2i, direction: int) -> CityDynamicVisual:
 	return result
 
 
-func resource_for_command(archive: Sc2SpriteArchive,command: CityStaticCommand,divisor: int,factor:=1) -> CitySpriteResource:
-	if command.model_image==null:
-		return dynamic_sprite_resource(archive,command.sprite_id,command.flip,divisor,factor,true)
-	if command.model_resource==null or command.model_scale!=Vector2i(divisor,factor):
-		var resource:=CitySpriteResource.new()
-		resource.image=command.model_image.duplicate()
-		resource.native_size=resource.image.get_size()*divisor
-		resource.image.resize(resource.native_size.x*factor,resource.native_size.y*factor,Image.INTERPOLATE_NEAREST)
-		command.model_resource=resource
-		command.model_scale=Vector2i(divisor,factor)
-	return command.model_resource
-
-
 func dynamic_sprite_resource(
 	sprite_archive: Sc2SpriteArchive, sprite_id: int, flip: bool, divisor: int, texture_factor := 1, image_only := false
 ) -> CitySpriteResource:
-	var key := "%d:%d:%d:%d:%d:%d:%d:%d" % [sprite_id, int(flip), divisor, texture_factor, sprite_archive.get_instance_id(), int(sprite_archive.water_reflections), sprite_archive.network_model_revision, int(sprite_archive.visual_models_enabled)]
+	var key := "%d:%d:%d:%d:%d:%d" % [sprite_id, int(flip), divisor, texture_factor, sprite_archive.get_instance_id(), int(sprite_archive.water_reflections)]
 
 	if caches.dynamic_sprite_cache.has(key):
 		var cached: CitySpriteResource = caches.dynamic_sprite_cache[key]
@@ -785,7 +767,7 @@ func _complete_sprite_textures(resource: CitySpriteResource, sprite_archive: Sc2
 
 
 func _shows_artwork(sprite_archive: Sc2SpriteArchive, sprite_id: int) -> bool:
-	return not (sprite_archive.visual_models_enabled and sprite_archive.network_model_entries.has(sprite_id)) and sprite_archive.high_resolution.has(sprite_id) and caches.region_cache != null
+	return sprite_archive.high_resolution.has(sprite_id) and caches.region_cache != null
 
 
 # The texel density of a moving sprite: 1, or up to 4 for HD art. Positions and

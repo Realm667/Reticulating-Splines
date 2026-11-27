@@ -9,6 +9,7 @@
     "game/src/application/tool_picker.gd",
     "game/src/ui/settings/music_box_dialog.gd",
     "game/src/ui/shared/qol_dialog.gd",
+    "game/src/ui/city_windows/city_achievement*.gd",
     "game/src/ui/shared/window_layout_memory.gd",
     "game/src/audio/music_box_library.gd",
     "game/src/audio/mp3_title.gd",
@@ -31,9 +32,7 @@
     "game/src/audio/sound_font_catalog.gd",
     "game/src/model/expanded_rules.gd",
     "game/src/application/expanded_city.gd",
-    "game/src/model/building_upgrades.gd",
-    "game/src/ui/settings/quarter_terrain_panel.gd",
-    "game/src/model/quarter_terrain.gd"
+    "game/src/model/building_upgrades.gd"
   ],
   "non_display_literals": {
     "ItemList": "Godot node class used to locate the native file browser control.",

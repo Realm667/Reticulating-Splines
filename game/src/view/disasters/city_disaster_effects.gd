@@ -49,6 +49,7 @@ var earthquake_blur := CityEarthquakeBlur.new()
 var _cloud_styles: Dictionary[Vector2i, int] = {}
 var _cloud_context := 0
 var _tornado_sites: Dictionary[Vector2i, int] = {}
+var collapse := CityCollapseEffects.new()
 
 
 func _init(application: CityApplication) -> void:
@@ -80,6 +81,7 @@ func process(delta: float) -> void:
 	var frozen: bool = options.pause_freezes and controller != null and \
 		(controller.speed == GameSpeedController.Speed.PAUSED or (not app.coop.active() and app.frame._simulation_suspended()))
 	var elapsed := clampf(delta, 0.0, 0.25)
+	collapse.process(self, elapsed, frozen)
 	if not frozen:
 		clock += elapsed
 		if _shake_remaining > 0.0:
@@ -110,7 +112,7 @@ func process(delta: float) -> void:
 			visual.sprite.queue_free()
 			markers.erase(key)
 			continue
-		if update_all or options.disaster_blending:
+		if update_all or options.disaster_blending or (visual.mask_bounds.has_area() and visual.mask_signature.is_empty()):
 			_update_material(visual)
 	for pulse in pulses:
 		if update_all or options.disaster_blending:
@@ -139,6 +141,7 @@ func _sync_city() -> void:
 
 
 func _clear() -> void:
+	collapse.clear()
 	if _shake_remaining > 0.0 and app.map_view != null:
 		app.map_view.presentation.shake_offset = Vector2.ZERO
 		app.map_view.layers._sync_base_layer()
@@ -402,6 +405,7 @@ func _sync_lighting(scale_value: float) -> void:
 			fade *= 1.0 - float(visual.material.get_shader_parameter("impact_phase")) * 0.55
 		var location := ground_point(app.document_state.city, visual.tile) if visual.kind == MICROWAVE else visual.sprite.position + ANCHOR
 		sources.append({"position": location, "color": tint, "fade": fade,
+			"foreground": visual.foreground if visual.kind == FIRE else null, "mask_bounds": visual.mask_bounds,
 			"heat": 1.0 if visual.kind == FIRE else (0.3 if visual.kind == TOXIC else (0.12 if visual.kind == MICROWAVE else 0.0)), "seed": float(visual.tile.x * 7 + visual.tile.y * 3)})
 	lighting.update(sources, canvas.position, scale_value, clock, app.preferences.visual_enhancements.disaster_lights)
 
@@ -487,21 +491,27 @@ func _update_material(visual: Visual) -> void:
 	var bounds := Rect2i(Vector2i(visual.sprite.position), Vector2i(visual_extent))
 	if visual.record >= 0:
 		bounds = Rect2i(Vector2i(ground_point(app.document_state.city, visual.tile) - ANCHOR) - Vector2i(48, 48), EXTENT + Vector2i(96, 96))
+	if visual.kind == FIRE and app.preferences.visual_enhancements.disaster_lights > 0.0:
+		# The screen-space heat and light reach farther than the smoke sprite.
+		var lamp := Rect2i(Vector2i(visual.sprite.position + ANCHOR - CityDisasterLighting.ANCHOR), Vector2i(CityDisasterLighting.EXTENT))
+		bounds = bounds.merge(lamp)
 	material.set_shader_parameter("foreground_scale", visual_extent / Vector2(bounds.size))
 	material.set_shader_parameter("foreground_offset", (visual.sprite.position - Vector2(bounds.position)) / Vector2(bounds.size))
 	var signature := [bounds, visual.tile, app.static_render_state.epoch, app.static_render.city_view_size()]
 	if signature != visual.mask_signature:
 		visual.mask_signature = signature
-		var mask := app.moving_sprites.effect_occluder_mask(bounds.position, bounds.size, visual.tile, app.static_render.city_view_size())
-		material.set_shader_parameter("has_foreground", mask != null)
-		if mask != null:
-			material.set_shader_parameter("foreground", ImageTexture.create_from_image(mask))
+		var mask := app.moving_sprites.effect_occluder_mask(bounds.position, bounds.size, visual.tile, app.static_render.city_view_size(), visual.kind == FIRE)
+		visual.mask_bounds = bounds
+		visual.foreground = ImageTexture.create_from_image(mask) if mask != null else null
+		material.set_shader_parameter("has_foreground", visual.foreground != null)
+		material.set_shader_parameter("foreground", visual.foreground)
 
 
 func invalidate_occlusion(changes: Array[Rect2i]) -> void:
+	collapse.invalidate()
 	for visual in markers.values():
 		for rect in changes:
-			if rect.intersects(Rect2i(Vector2i(visual.sprite.position), EXTENT)):
+			if rect.intersects(visual.mask_bounds):
 				visual.mask_signature.clear()
 	for pulse in pulses:
 		pulse.mask_signature.clear()
@@ -550,6 +560,8 @@ func consume_effects(events: Array[EffectEvent], simulation: bool) -> Array[Effe
 		# Completed structure events already carry their common drawing anchor.
 		# Derive cosmetic footprint size from those events, never from changed city tiles.
 		var side := clampf(sqrt(float(sites.size())), 1.0, 4.0)
+		if collapse.start(self, depth, location, side, maxf(0.0, first_frame * 0.1), simulation):
+			continue
 		var size_scale := Vector2(side, 1.0 + (side - 1.0) * 0.75)
 		if not _pulse(DUST, depth, location, 1.05 + (side - 1.0) * 0.12,
 				maxf(0.0, first_frame * 0.1), not simulation, size_scale):
@@ -662,3 +674,5 @@ class Visual extends RefCounted:
 	var duration := 0.0
 	var user_action := false
 	var mask_signature: Array = []
+	var mask_bounds := Rect2i()
+	var foreground: ImageTexture

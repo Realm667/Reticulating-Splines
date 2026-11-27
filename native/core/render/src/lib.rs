@@ -13,8 +13,6 @@ pub mod minimap;
 pub mod nature;
 pub mod painter;
 mod parcel;
-mod quarter_data;
-mod quarter_terrain;
 pub mod raster;
 pub mod rect_index;
 mod reflection_facades;
@@ -23,7 +21,6 @@ pub mod region_plan;
 pub mod sprites;
 pub mod surface_grid;
 pub mod tree_shadows;
-pub mod underground_models;
 pub mod variants;
 pub mod visual_auxiliary;
 pub mod water_reflections;
@@ -75,11 +72,11 @@ pub struct City {
     pub ground: Vec<i32>,
     pub objects: Vec<i32>,
     pub traffic: Vec<u8>,
-    pub quarter: Vec<[i16; 4]>,
     // Sprite offsets of stationary dispatch objects, indexed by map cell.
     pub dispatch: HashMap<usize, i32>,
     /// Every occupied cell maps to (kind, area, is_left_anchor).
     pub expanded: HashMap<usize, [i32; 3]>,
+    pub former_buildings: HashMap<usize, variants::FormerBuilding>,
 }
 
 impl City {
@@ -372,18 +369,6 @@ pub struct Builder {
     pub moving: HashMap<usize, Vec<Draw>>,
     /// Shadow colors: each RGBA color and the darker color that a shadow makes.
     pub shadows: HashMap<[u8; 4], [u8; 4]>,
-    /// Model-space height per indexed texel, in the selected view's pixels.
-    /// Transparent texels use NaN. Original sprite artwork needs no metadata.
-    pub model_heights: HashMap<i32, Vec<f32>>,
-    pub terrain_models: bool,
-    pub quarter_networks: Vec<i32>,
-    /// Underground sprite substitutions shared by relative corner profile.
-    pub underground_models: HashMap<(i32, [i16; 13]), (i32, i16)>,
-    quarter_ground_cache: HashMap<Vec<i16>, (u64, i32)>,
-    /// Spatial texels: 0 soil cap, 1 water cap, 2 falling water,
-    /// 3 interior rock, 4 exposed map-edge sediment.
-    terrain_water: HashMap<u64, Vec<u8>>,
-    terrain_seasons: HashMap<u64, Sprite>,
 }
 
 impl Builder {
@@ -410,7 +395,6 @@ impl Builder {
             }
         }
 
-        let has_quarter = !city.quarter.is_empty();
         let cells = city.altitude.len();
         let mut builder = Self {
             maximum_altitude: maximum_altitude(&city),
@@ -427,13 +411,6 @@ impl Builder {
             sprite_limit,
             moving: HashMap::new(),
             shadows: HashMap::new(),
-            model_heights: HashMap::new(),
-            terrain_models: has_quarter,
-            quarter_networks: Vec::new(),
-            underground_models: HashMap::new(),
-            quarter_ground_cache: HashMap::new(),
-            terrain_water: HashMap::new(),
-            terrain_seasons: HashMap::new(),
         };
         // Pack all unflipped artwork once. Scrolling then seldom adds a sprite,
         // so the main thread seldom uploads a changed atlas. Tall sprites
@@ -462,20 +439,6 @@ impl Builder {
         mark(&old.zones, &city.zones, &mut changed);
         mark(&old.flags, &city.flags, &mut changed);
         mark(&old.underground, &city.underground, &mut changed);
-        if old.quarter != city.quarter {
-            for i in 0..cells {
-                if old.quarter.get(i) != city.quarter.get(i) {
-                    changed[i] = true;
-                    let x = i as i32 / city.edge;
-                    let y = i as i32 % city.edge;
-                    for (dx, dy) in [(0, -1), (1, 0), (0, 1), (-1, 0)] {
-                        if x + dx >= 0 && y + dy >= 0 && x + dx < city.edge && y + dy < city.edge {
-                            changed[city.index(x + dx, y + dy)] = true;
-                        }
-                    }
-                }
-            }
-        }
 
         if old.overlays != city.overlays {
             for (i, cell) in changed.iter_mut().enumerate() {
@@ -494,6 +457,13 @@ impl Builder {
             }
         }
 
+        if old.former_buildings != city.former_buildings {
+            for i in old.former_buildings.keys().chain(city.former_buildings.keys()) {
+                if old.former_buildings.get(i) != city.former_buildings.get(i) {
+                    changed[*i] = true;
+                }
+            }
+        }
         if old.expanded != city.expanded {
             for i in old.expanded.keys().chain(city.expanded.keys()) {
                 if old.expanded.get(i) != city.expanded.get(i) {

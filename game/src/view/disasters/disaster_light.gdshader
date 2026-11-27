@@ -8,11 +8,17 @@ uniform float heat_amount = 1.0;
 uniform float effect_time = 0.0;
 uniform float effect_seed = 0.0;
 uniform float pixel_scale = 1.0;
+uniform sampler2D foreground : filter_nearest, repeat_disable;
+uniform bool has_foreground = false;
+uniform vec4 foreground_uv = vec4(1.0, 1.0, 0.0, 0.0);
 
 void fragment() {
 	vec2 p = UV * vec2(192.0, 144.0) - vec2(96.0, 88.0);
 	float distance = length((p + vec2(0.0, 12.0)) / vec2(80.0, 44.0));
 	float weight = 1.0 - smoothstep(0.12, 1.0, distance);
+	if (has_foreground) {
+		weight *= 1.0 - texture(foreground, UV * foreground_uv.xy + foreground_uv.zw).a;
+	}
 	float t = effect_time + effect_seed;
 	float flicker = 0.92 + 0.05 * sin(t * 9.1) + 0.03 * sin(t * 17.3);
 	float heat = weight * heat_amount;

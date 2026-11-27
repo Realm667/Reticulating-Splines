@@ -24,6 +24,7 @@ var load_in_progress := false
 var load_task_id := -1
 var load_serial := 0
 var loading_preview: Image
+var last_load_result: Dictionary = {}
 var pending_cloud_choice := -1
 
 
@@ -40,6 +41,7 @@ func open_city_dialog() -> void:
 		return
 
 	var city_directory := AppPaths.path("cities")
+	(app.city_dialogs.city_open_dialog as CityOpenDialog).set_scenario_mode(false)
 
 	if DirAccess.dir_exists_absolute(city_directory):
 		app.city_dialogs.city_open_dialog.current_dir = city_directory
@@ -57,6 +59,7 @@ func open_scenario_dialog() -> void:
 		return
 
 	var scenario_directory := AppPaths.path("scenarios")
+	(app.city_dialogs.city_open_dialog as CityOpenDialog).set_scenario_mode(true)
 
 	if DirAccess.dir_exists_absolute(scenario_directory):
 		app.city_dialogs.city_open_dialog.current_dir = scenario_directory
@@ -64,6 +67,19 @@ func open_scenario_dialog() -> void:
 		app.city_dialogs.city_open_dialog.current_dir = app.asset_state.reference_root.path_join("SCENARIO")
 
 	app.city_dialogs.city_open_dialog.popup_centered_ratio(0.8)
+
+
+func local_entry_renamed(previous: String, path: String) -> void:
+	document_state.current_save_path = CityFiles.relocated_path(document_state.current_save_path, previous, path)
+	var document := document_state.current_document
+	if document != null:
+		document.source_path = CityFiles.relocated_path(document.source_path, previous, path)
+		document.sc2x_converted_from = CityFiles.relocated_path(document.sc2x_converted_from, previous, path)
+
+
+func local_entry_trashed(path: String) -> void:
+	if CityFiles.relocated_path(document_state.current_save_path, path, "") != document_state.current_save_path:
+		document_state.current_save_path = ""
 
 
 func save_city() -> void:
@@ -110,6 +126,7 @@ func rename_city() -> void:
 	app.city_menu_bar.set_city_name(app.document_state.city.display_name(),
 		DebugFileInfo.city_tooltip(app.document_state.city.display_name(), app.document_state.current_document))
 	app.reports.refresh_newspaper_menu()
+	app.regions.city_renamed()
 	app.status_label.theme_type_variation = ""
 	app.status_label.text = tr("City renamed to %s.") % app.document_state.city.city_name()
 	app.scripting.emit("city.renamed", {"name": app.document_state.city.city_name()})
@@ -255,6 +272,21 @@ func _city_has_unsaved_changes() -> bool:
 	return snapshot.is_empty() or snapshot != document_state.saved_city_snapshot
 
 
+func has_unsaved_changes() -> bool:
+	return _city_has_unsaved_changes()
+
+
+## Saves the city to a path, without the Save As dialog. True when the save
+## finished; a larger SC2X city finishes on a worker thread. Scripts use this.
+func save_city_as(path: String) -> bool:
+	if app.coop.active() or document_state.current_document == null:
+		return false
+	var document := document_state.current_document
+	if not document.sc2x_converted_from.is_empty() and path.simplify_path().to_lower() == document.sc2x_converted_from.simplify_path().to_lower():
+		return false
+	return _save_copy(path)
+
+
 func request_city_exit(action: String, path := "") -> void:
 	if app.coop.active():
 		app.coop.request_exit(action)
@@ -360,6 +392,7 @@ func _load_city_unchecked(path: String) -> void:
 func _load_city_in_background(path: String) -> void:
 	if not app.asset_state.assets_ready or load_in_progress:
 		return
+	last_load_result = {"path": path, "ok": false}
 
 	loading_preview = (app.city_dialogs.city_open_dialog as CityOpenDialog).image_for_path(path)
 	load_in_progress = true
@@ -394,6 +427,7 @@ func _finish_background_load(read: ReadCity) -> void:
 
 	_activate_read_city(read)
 	load_in_progress = false
+	last_load_result["ok"] = read.document != null and document_state.current_document == read.document
 	busy.hide()
 
 
@@ -466,7 +500,10 @@ func _activate_read_city(read: ReadCity) -> void:
 	var document := read.document
 	if not read.classic_source.is_empty() and not _save_classic_import(read):
 		return
-	app.city_session.activate_document(document, read.scenario, read.status, true, read.snapshot)
+	if not app.city_session.activate_document(document, read.scenario, read.status, true, read.snapshot):
+		return
+	if read.scenario != null:
+		app.reports.achievements.register_scenario(document, app.asset_state.reference_root.path_join("SCENARIO"))
 	app.scurk_workspace.restore_city_tile_sets(document)
 
 	# a converted city has no file of its own yet
@@ -476,6 +513,10 @@ func _activate_read_city(read: ReadCity) -> void:
 
 
 func _save_classic_import(read: ReadCity) -> bool:
+	var achievement_ledger := CityAchievementLedger.read(read.document)
+	achievement_ledger.classic_population = read.document.misc_u32(Sc2MiscLayout.NORMAL_POPULATION) \
+		+ read.document.misc_u32(Sc2MiscLayout.ARCOLOGY_POPULATION)
+	achievement_ledger.store(read.document)
 	var directory := AppPaths.path("cities")
 	var stem := read.classic_source.get_file().get_basename()
 	var destination := directory.path_join(stem + ".sc2x")

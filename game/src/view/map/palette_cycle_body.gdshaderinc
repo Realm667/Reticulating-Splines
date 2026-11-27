@@ -48,7 +48,6 @@ const float LAST_TRAFFIC_TAG = 111.0;
 const float GRID_TAG = 48.0;
 // Waterfall art: green is the view, blue and alpha the sprite position.
 const float WATERFALL_TAG = 49.0;
-const float SPATIAL_WATER_TAG = 57.0;
 // The indexed sprite under underground HD art, for the water in its pipes.
 const float PIPE_FLOW_TAG = 52.0;
 // Green carries the actual ground altitude; other sprite classes are unchanged.
@@ -141,8 +140,7 @@ void vertex() {
 	if (building_emission < 0.5) { tag -= 128.0; }
 	parcel_border = float(tag == PARCEL_BORDER_TAG);
 	tree_shadow = float(tag == TREE_SHADOW_TAG);
-	terrain_elevation = (tag == TERRAIN_ARTWORK_TAG || tag == TERRAIN_INDEXED_TAG) ? bytes.g + bytes.b / 16.0
-		: (tag == SPATIAL_WATER_TAG ? bytes.g + floor(bytes.b / 4.0) / 16.0 : -1.0);
+	terrain_elevation = (tag == TERRAIN_ARTWORK_TAG || tag == TERRAIN_INDEXED_TAG) ? bytes.g : -1.0;
 	artwork_kind = 0.0;
 	power_warning = 0.0;
 	artwork_frames = vec3(1.0, 8.0, 0.0);
@@ -174,12 +172,6 @@ void vertex() {
 		float divisor = exp2(2.0 - bytes.g);
 		world_position *= divisor;
 		waterfall_local = COLOR.ba * vec2(32.0, 28.0 + divisor);
-	} else if (tag == SPATIAL_WATER_TAG) {
-		waterfall_view = mod(bytes.b, 4.0);
-		world_position *= exp2(2.0 - waterfall_view);
-		// The spatial material mask, rather than the old sprite outline,
-		// selects falling faces in fragment(). The cap remains horizontal.
-		waterfall_local = vec2(16.0, 1000.0);
 	} else if (tag == PIPE_FLOW_TAG) {
 		artwork_kind = 5.0;
 	}
@@ -239,7 +231,7 @@ vec3 ground_patch(vec2 grid) {
 vec4 pipe_water(vec4 encoded) {
 	int index = palette_index(encoded);
 
-	if (!palette_cycle_enabled || encoded.a <= 0.0 || index < 200 || index > 207) {
+	if (encoded.a <= 0.0 || index < 200 || index > 207) {
 		return vec4(0.0);
 	}
 
@@ -340,9 +332,6 @@ void fragment() {
 		}
 
 		bool enhanced_tree = nature_forests_enabled && natural_mask.r > 0.5 && natural_mask.g > 0.05 && natural_mask.g < 0.35;
-		if (waterfall_view >= 0.0 && natural_mask.b > 0.2 && natural_mask.b < 0.3) {
-			COLOR.rgb = waterfall_flow(COLOR.rgb);
-		}
 		if (!enhanced_tree && hazard_draw < 0.5 && fullbright_draw < 0.5 && !indexed_power_warning && !dark_underground) {
 			COLOR.rgb = artwork_color(COLOR.rgb);
 		}

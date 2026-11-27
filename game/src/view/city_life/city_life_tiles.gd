@@ -9,10 +9,13 @@ var points: Dictionary[int, Vector2i] = {}
 var tiles: Array[Vector2i] = []
 var viewport := Rect2i()
 var search := Rect2i()
+var collecting := false
+var _indices := PackedInt32Array()
+var _cursor := 0
 
 
-func collect(city: CityState, bounds: Rect2i) -> Array[Vector2i]:
-	var changed := geometry.sync(city)
+func collect(city: CityState, bounds: Rect2i, budget_usec := 0) -> Array[Vector2i]:
+	geometry.sync(city)
 	var rebuild := geometry.reset or bounds != viewport
 	if geometry.reset:
 		points.clear()
@@ -22,22 +25,40 @@ func collect(city: CityState, bounds: Rect2i) -> Array[Vector2i]:
 	# Changes are applied even outside the viewport: a later pan must not reuse
 	# an old center for an edited bridge or ramp.
 	var affected := false
-	for tile in changed:
+	# Eligibility and the projected center read only this cell's geometry.
+	# Lane connections and receivers still use the expanded neighbor set.
+	for tile in geometry.edited:
 		var index := city.index_of(tile.x, tile.y)
 		if index < 0:
 			continue
+		var previous: Variant = points.get(index)
 		points.erase(index)
 		if search.has_point(tile):
 			_update(city, tile, index)
-			affected = true
+			# Nearby building/zone changes also reach this cache. Re-sort the
+			# complete road list only if its projected membership actually changed.
+			affected = affected or previous != points.get(index)
 	if rebuild:
+		collecting = true
+		_cursor = 0
+		_indices = CityLifePaths.candidate_indices(city, search.position, search.end - Vector2i.ONE)
 		for index in points.keys():
 			if not search.has_point(Vector2i(index / city.map_size, index % city.map_size)):
 				points.erase(index)
-		for index in CityLifePaths.candidate_indices(city, search.position, search.end - Vector2i.ONE):
+	var completed := false
+	if collecting:
+		var deadline := Time.get_ticks_usec() + budget_usec
+		while _cursor < _indices.size():
+			var index := _indices[_cursor]
+			_cursor += 1
 			if not points.has(index):
 				_update(city, Vector2i(index / city.map_size, index % city.map_size), index)
-	if rebuild or affected:
+			if budget_usec > 0 and Time.get_ticks_usec() >= deadline:
+				return []
+		collecting = false
+		_indices.clear()
+		completed = true
+	if completed or affected:
 		tiles.clear()
 		var indices := points.keys()
 		indices.sort()

@@ -28,12 +28,14 @@ var _spawn_elapsed := 0.0
 var _serial := 0
 var _render_elapsed := 1.0
 var _deferred_render := false
+var _resume_published_canvas := false
 var _buckets: Dictionary[Vector2i, Array] = {}
 var _bus_signature: Array = []
 var _bus_tiles: Dictionary[Vector2i, bool] = {}
-var _path_signature: Array = []
+var _path_geometry := CityLifeGeometry.new()
 var _paths: Dictionary[Vector3i, CityLifePaths.Segment] = {}
 var _tile_cache := CityLifeTiles.new()
+var _tile_caches: Dictionary[int, CityLifeTiles] = {}
 var _spawn_counts: Dictionary[Vector3i, int] = {}
 var _spawn_entries: Array[int] = []
 var _spawn_cursor := -1
@@ -59,6 +61,8 @@ func individual_cars_visible() -> bool:
 
 func process(delta: float) -> void:
 	var started := Time.get_ticks_usec()
+	if canvas != null:
+		canvas.release_retired_masks()
 	var map := app.map_view
 	if map == null:
 		return
@@ -67,6 +71,7 @@ func process(delta: float) -> void:
 	var active := _active_view()
 	_sync_traffic(active and bool(options.life_cars_enabled))
 	if not active or (not options.life_cars_enabled and not options.life_people_enabled):
+		_resume_published_canvas = false
 		_spawn_cursor = -1
 		if canvas != null:
 			canvas.hide()
@@ -77,31 +82,41 @@ func process(delta: float) -> void:
 		# before collecting figures and preparing masks that would be discarded.
 		_spawn_cursor = -1
 		_render_elapsed = UPDATE_SECONDS
-		if canvas != null:
+		if canvas != null and canvas.visible:
+			_resume_published_canvas = true
 			canvas.hide()
 		return
 	if canvas == null:
 		canvas = CityLifeCanvas.new()
 		canvas.name = "CityLife"
 		map.add_child(canvas)
+		map.layers._sync_base_nodes()
 	if city.document.get_instance_id() != _city_id:
 		_spawn_cursor = -1
 		_city_id = city.document.get_instance_id()
 		figures.clear()
+		_tile_caches.clear()
 		_geometry_signature.clear()
 		_serial = 0
 		random.seed = 0x5343324b
 	var geometry := [city.chunk_revision("XBLD"), city.chunk_revision("ALTM"), city.chunk_revision("XTER"),
-		city.chunk_revision("XQTR"), city.compass_rotation(), city.visible_altitude_levels]
+		city.compass_rotation(), city.visible_altitude_levels]
 	var rebuilt_view := false
 	var viewport := Rect2i(map.visible_source_rect().grow(96))
-	if geometry != _geometry_signature or not _viewport.encloses(viewport):
+	if _resume_published_canvas:
+		# A temporarily empty GPU cache hid a valid frame. Restore it while the
+		# next buffer is prepared, only if its city and coordinate space still match.
+		if geometry == _geometry_signature and _viewport.encloses(viewport):
+			canvas.sync_view(app)
+			canvas.show()
+		_resume_published_canvas = false
+	if geometry != _geometry_signature or not _viewport.encloses(viewport) or _tile_cache.collecting:
 		_spawn_cursor = -1
 		var changed_geometry := geometry != _geometry_signature
-		var changed_view := _geometry_signature.is_empty() or geometry.slice(4) != _geometry_signature.slice(4)
+		var changed_view := _geometry_signature.is_empty() or geometry.slice(3) != _geometry_signature.slice(3)
 		_geometry_signature = geometry
 		_viewport = viewport.grow(96)
-		_collect_tiles(city)
+		_collect_tiles(city, 1000)
 		if changed_view:
 			rebuilt_view = true
 			_render_elapsed = UPDATE_SECONDS
@@ -111,7 +126,8 @@ func process(delta: float) -> void:
 			if canvas != null:
 				canvas.hide()
 		elif changed_geometry:
-			_revalidate_lanes(city)
+			var changed := _sync_path_geometry(city)
+			_revalidate_lanes(city, null if _path_geometry.reset else changed)
 		_activity_signature.clear()
 	var activity := [city.chunk_revision("XPOP"), city.chunk_revision("XTRF"), options.life_cars_enabled,
 		options.life_people_enabled, options.life_car_amount, options.life_people_amount, app.view_state.show_vehicles]
@@ -119,13 +135,13 @@ func process(delta: float) -> void:
 		_spawn_cursor = -1
 		_activity_signature = activity
 		_spawn_elapsed = 1.0
-	# Compact in place instead of allocating a filtered array every frame.
-	var kept := 0
-	for figure in figures:
-		if options.life_people_enabled if figure.walking else options.life_cars_enabled and app.view_state.show_vehicles:
-			figures[kept] = figure
-			kept += 1
-	figures.resize(kept)
+	if not (options.life_people_enabled and options.life_cars_enabled and app.view_state.show_vehicles):
+		var kept := 0
+		for figure in figures:
+			if options.life_people_enabled if figure.walking else options.life_cars_enabled and app.view_state.show_vehicles:
+				figures[kept] = figure
+				kept += 1
+		figures.resize(kept)
 	var elapsed := maxf(delta, 0.0)
 	var speed := app.simulation_state.speed_controller.speed if app.simulation_state.speed_controller != null else 1
 	if options.pause_freezes and (speed == 1 or app.frame._simulation_suspended()):
@@ -134,7 +150,7 @@ func process(delta: float) -> void:
 	elapsed = VisualEnhancementOptions.animation_delta(elapsed, options, speed)
 	_elapsed += elapsed
 	_spawn_elapsed += elapsed
-	if _spawn_cursor >= 0 or _spawn_elapsed >= 0.8:
+	if not _tile_cache.collecting and (_spawn_cursor >= 0 or _spawn_elapsed >= 0.8):
 		if _spawn_cursor < 0:
 			_spawn_elapsed = 0.0
 		_spawn(city, options, SPAWN_TILES_PER_FRAME)
@@ -143,9 +159,11 @@ func process(delta: float) -> void:
 		advanced = true
 		# Catch up in bounded steps so a slow frame cannot jump across junctions.
 		var remaining := minf(_elapsed, 0.5)
+		var prepare := true
 		while remaining > 0.0:
 			var step := minf(remaining, UPDATE_SECONDS)
-			_advance(city, step)
+			_advance(city, step, prepare)
+			prepare = false
 			remaining -= step
 		_elapsed = 0.0
 	_fade(fade_elapsed)
@@ -155,7 +173,10 @@ func process(delta: float) -> void:
 	# A changed coordinate space collects lanes first and publishes next frame.
 	# Bounded spawn portions can accompany publication; deferring for them would
 	# force publication onto the next expensive movement frame.
-	if (_render_elapsed >= UPDATE_SECONDS or canvas.texture == null) and ((not advanced and not rebuilt_view) or canvas.texture == null or _deferred_render):
+	# Publish prepared lamps on the first available non-movement frame at dusk.
+	var first_light := not canvas._emission_active and app.visual_environment.night > 0.0 \
+		and VisualEnhancementOptions.detail_lights_visible(options, map.zoom_factor)
+	if (_render_elapsed >= UPDATE_SECONDS or first_light or canvas.texture == null) and ((not advanced and not rebuilt_view) or canvas.texture == null or _deferred_render):
 		_deferred_render = false
 		_render_elapsed = 0.0
 		canvas.interpolation = 0.0 if elapsed > 0.0 else 1.0
@@ -170,6 +191,10 @@ func process(delta: float) -> void:
 	# Use remaining CPU headroom after either movement or body publication,
 	# without adding work to an already expensive figure frame.
 	var preparation_headroom := 8000 - int(Time.get_ticks_usec() - started)
+	var frame_started := app.visual_preparation.work_budget.frame_started
+	if frame_started > 0:
+		# Earlier map/light preparation consumes the same main-thread headroom.
+		preparation_headroom = mini(preparation_headroom, 8000 - int(Time.get_ticks_usec() - frame_started))
 	if preparation_headroom >= 500 and canvas.texture != null:
 		canvas.prepare_lights(app, figures, mini(1500, preparation_headroom))
 
@@ -192,25 +217,36 @@ func _sync_traffic(enhanced: bool) -> void:
 		app.map_render.refresh_map()
 
 
-func _collect_tiles(city: CityState) -> void:
-	tiles.assign(_tile_cache.collect(city, _viewport))
+func _collect_tiles(city: CityState, budget_usec := 0) -> void:
+	# Keep projected roads in each of the four coordinate spaces. The owned
+	# geometry snapshot still detects edits made while a direction was hidden.
+	var direction := city.compass_rotation()
+	if not _tile_caches.has(direction):
+		_tile_caches[direction] = CityLifeTiles.new()
+	_tile_cache = _tile_caches[direction]
+	tiles.assign(_tile_cache.collect(city, _viewport, budget_usec))
 	figures = figures.filter(func(f: Figure) -> bool: return _viewport.has_point(Vector2i(f.position)))
 
 
 func _spawn(city: CityState, options: Dictionary, tile_limit := 0) -> bool:
 	_refresh_bus_area(city)
-	_rebuild_buckets()
-	_spawn_counts.clear()
-	var counts := _spawn_counts
-	for figure in figures:
-		var key := Vector3i(figure.tile.x, figure.tile.y, int(figure.walking))
-		counts[key] = counts.get(key, 0) + 1
 	if tiles.is_empty():
 		_spawn_cursor = -1
 		return true
 	if _spawn_cursor < 0:
 		_spawn_cursor = 0
 		_spawn_start = random.randi_range(0, tiles.size() - 1)
+	# A full population needs no occupancy map. Keep the traversal seed above
+	# so the next available spawn consumes the same random sequence.
+	if figures.size() >= MAX_FIGURES:
+		_spawn_cursor = -1
+		return true
+	_rebuild_buckets()
+	_spawn_counts.clear()
+	var counts := _spawn_counts
+	for figure in figures:
+		var key := Vector3i(figure.tile.x, figure.tile.y, int(figure.walking))
+		counts[key] = counts.get(key, 0) + 1
 	# Keep the same traversal and RNG stream across portions. The controller
 	# cancels it when geometry, viewport or population options change.
 	var end := mini(tiles.size(), _spawn_cursor + tile_limit) if tile_limit > 0 else tiles.size()
@@ -267,10 +303,10 @@ func _spawn(city: CityState, options: Dictionary, tile_limit := 0) -> bool:
 	return false
 
 
-func _revalidate_lanes(city: CityState) -> void:
+func _revalidate_lanes(city: CityState, changed: Variant = null) -> void:
 	# Simulation updates anywhere in the city must not reset all visible traffic.
 	for figure in figures:
-		if figure.retiring:
+		if figure.retiring or (changed != null and not changed.has(figure.tile)):
 			continue
 		var ports := CityLifePaths.ports(city, figure.tile)
 		if not (ports & (1 << figure.enter)) or not (ports & (1 << figure.exit)) \
@@ -284,10 +320,20 @@ func _revalidate_lanes(city: CityState) -> void:
 
 func _fade(elapsed: float) -> void:
 	# Wall-clock fades remain readable at African Swallow; pause still freezes them.
-	for figure in figures:
-		var duration := FADE_OUT_SECONDS if figure.retiring else FADE_IN_SECONDS
-		figure.visibility = move_toward(figure.visibility, 0.0 if figure.retiring else 1.0, elapsed / duration)
-	figures = figures.filter(func(f: Figure) -> bool: return not f.retiring or f.visibility > 0.0)
+	var kept := 0
+	for index in figures.size():
+		var figure := figures[index]
+		if figure.retiring:
+			figure.visibility = move_toward(figure.visibility, 0.0, elapsed / FADE_OUT_SECONDS)
+			if figure.visibility <= 0.0:
+				continue
+		elif figure.visibility != 1.0:
+			figure.visibility = move_toward(figure.visibility, 1.0, elapsed / FADE_IN_SECONDS)
+		if kept != index:
+			figures[kept] = figure
+		kept += 1
+	if kept != figures.size():
+		figures.resize(kept)
 
 
 func _exit(city: CityState, figure: Figure) -> int:
@@ -334,11 +380,21 @@ func _vehicle_kind(tile: Vector2i) -> int:
 	return CityLifeSprites.Vehicle.CAR
 
 
-func _advance(city: CityState, elapsed: float) -> void:
-	var path_signature := [city.mirror_signature(["ALTM", "XBLD", "XTER", "XZON", "XBIT", "XQTR"]), city.compass_rotation()]
-	if path_signature != _path_signature:
+func _sync_path_geometry(city: CityState) -> Dictionary[Vector2i, bool]:
+	var changed := _path_geometry.sync(city)
+	if _path_geometry.reset:
 		_paths.clear()
-		_path_signature = path_signature
+	elif not changed.is_empty():
+		for key in _paths.keys():
+			if changed.has(Vector2i(key.x, key.y)):
+				_paths.erase(key)
+	return changed
+
+
+func _advance(city: CityState, elapsed: float, prepare := true) -> void:
+	# Substeps share geometry and the incrementally maintained spatial buckets.
+	if prepare:
+		_sync_path_geometry(city)
 	if _paths.size() > 4096:
 		var occupied: Dictionary[Vector2i, bool] = {}
 		for figure in figures:
@@ -351,7 +407,8 @@ func _advance(city: CityState, elapsed: float) -> void:
 			removed += 1
 			if removed >= 64:
 				break
-	_rebuild_buckets()
+	if prepare:
+		_rebuild_buckets()
 	for figure in figures:
 		figure.age += elapsed
 		if figure.age >= figure.lifetime:
@@ -377,7 +434,7 @@ func _advance(city: CityState, elapsed: float) -> void:
 		if old_bucket != _bucket(position):
 			_buckets[old_bucket].erase(figure)
 			_bucket_add(figure)
-		figure.diagonal = CityLifePaths.diagonal(city, figure.tile)
+		figure.diagonal = path.diagonal
 		figure.direction = figure.heading()
 		if progress < 1.0:
 			continue

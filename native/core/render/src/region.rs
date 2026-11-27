@@ -20,11 +20,10 @@ const POWER_WARNING_SPRITE: i32 = 386;
 const WATERFALL_TAG: u8 = 49;
 /// The indexed sprite under underground HD art: the shader draws pipe water.
 const PIPE_FLOW_TAG: u8 = 52;
-/// Natural ground altitude in green; blue stores its fractional sixteenths.
+/// Natural ground altitude in green, shared by every zoom/view of a tile.
 const TERRAIN_ARTWORK_TAG: u8 = 53;
 const PARCEL_BORDER_TAG: u8 = 55;
 const TERRAIN_INDEXED_TAG: u8 = 54;
-const SPATIAL_WATER_TAG: u8 = 57;
 const WATERFALL_SPRITE: i32 = 284;
 
 // The least recently used tiles leave the cache above this count. Regions keep
@@ -72,13 +71,6 @@ fn ceil(a: i32, b: i32) -> i32 {
 }
 
 impl Builder {
-    fn terrain_height(&self, index: usize) -> (i32, i32) {
-        self.city.quarter.get(index).map_or((self.city.land(index), 0), |q| {
-            let sum: i32 = q.iter().map(|v| i32::from(*v)).sum();
-            (sum / 16, sum % 16)
-        })
-    }
-
     fn terrain_color(&self, draw: &Draw, artwork: bool) -> Option<[f32; 4]> {
         if !self.config.natural_terrain || self.config.underground || draw.moving || draw.shadow || draw.depth < 0 || self.city.edge <= 0 {
             return None;
@@ -94,9 +86,9 @@ impl Builder {
         if x < 0 || x >= edge || y < 0 || y >= edge {
             return None;
         }
-        let (height, fraction) = self.terrain_height(self.city.index(x as i32, y as i32));
+        let height = self.city.land(self.city.index(x as i32, y as i32));
         let tag = if artwork { TERRAIN_ARTWORK_TAG } else { TERRAIN_INDEXED_TAG };
-        Some([byte(i32::from(tag)), byte(height), byte(fraction), 1.0])
+        Some([byte(i32::from(tag)), byte(height), 0.0, 1.0])
     }
 
     fn anchor(&self, x: i32, y: i32) -> (i32, i32) {
@@ -468,18 +460,7 @@ impl Builder {
                         clipped.h as f32,
                     ];
                     // Red bit 7 disables emission on this building, not its shared atlas sprite.
-                    let color = if self.config.effects & effects::WATERFALL != 0
-                        && self.terrain_water.get(&draw.image).is_some_and(|v| v.contains(&2))
-                    {
-                        let i = crate::water_reflections::terrain_cell(&self.city, draw.depth);
-                        let (height, fraction) = i.map_or((0, 0), |i| self.terrain_height(i));
-                        [
-                            byte(i32::from(SPATIAL_WATER_TAG)),
-                            byte(height),
-                            byte(self.config.view + fraction * 4),
-                            1.0,
-                        ]
-                    } else if let Some(terrain) = self.terrain_color(&draw, false) {
+                    let color = if let Some(terrain) = self.terrain_color(&draw, false) {
                         terrain
                     } else if draw.emission_disabled {
                         [byte(128), 1.0, 1.0, 1.0]
@@ -487,9 +468,6 @@ impl Builder {
                         INDEXED
                     };
                     quad(&mut out, clipped, uv, bounds, color);
-                    if self.config.underground && !self.underground_models.is_empty() {
-                        self.artwork_effects(&mut out, &draw, bounds)?;
-                    }
                 }
             }
 

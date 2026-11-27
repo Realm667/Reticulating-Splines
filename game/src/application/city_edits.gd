@@ -58,9 +58,12 @@ func apply_map_selection(
 
 	var command_before := app.tool_state.last_edit_command
 	var funds_before := city.funds()
+	app.reports.achievements.prepare_goal_edit()
 	_apply_selected_tool(start, finish, path, dragged)
 	var command := app.tool_state.last_edit_command
 	var changed := command != null and command != command_before
+	if changed and app.document_state.city == city:
+		app.reports.achievements.goal_edit_committed(command)
 	detail.merge({
 		"changed": changed, "cancelled": false, "command": command.command_type if changed else "",
 		"cost": funds_before - city.funds() if app.document_state.city == city else 0,
@@ -346,8 +349,6 @@ func _apply_landscape_brush(
 			origin.x,
 			origin.y,
 		)
-		if tool.level_brush_altitude<0 and not app.document_state.city.quarter_heights.is_empty():
-			target=QuarterTerrain.base_q(app.document_state.city,origin)
 		var terrain_command := TerrainTools.apply_path(app.document_state.city, tool.selected_group, tool.selected_subtool,
 			origin, path, tool.tool_random, free, target)
 
@@ -493,7 +494,7 @@ func _report_building_rejection(
 
 	app.interface.show_error(
 		tr("Cannot build %s: %s")
-		% [tr(building_name), building.error]
+		% [tr(building_name), tr(building.error)]
 	)
 	app.effects_audio.play_tool_failure_sound(
 		building_group, building_subtool, str(building.error), scurk_tool_mode
@@ -508,6 +509,10 @@ func _record_building(
 	var building_name: String = Tools.tool(building_group, building_subtool).name
 	if not scurk_tool_mode and app.reports.annual_review.city == app.document_state.city:
 		app.reports.annual_review.record_building(building)
+	if not scurk_tool_mode:
+		app.reports.achievements.record_mayor_house(building)
+		if not building.free_mode and building.tile_id == BuildingTileIds.RAIL_STATION:
+			app.reports.achievements.check_rail_hub()
 	app.tool_state.last_edit_command = building
 	_publish_utility_usage(building)
 	var stadium_team_pending := building.stadium_team_selection_required

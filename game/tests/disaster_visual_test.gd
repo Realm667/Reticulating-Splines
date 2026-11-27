@@ -38,6 +38,22 @@ func _run() -> void:
 	var random_before := [engine.random.state, engine.lfsr_random.state, engine.game_random.state]
 	var effects := app.disaster_effects
 	var tile := Vector2i(64, 64)
+	assert(CityCollapseEffects.style(1029) == 0 and CityCollapseEffects.style(1044) == 0)
+	assert(CityCollapseEffects.style(1014) == 0 and CityCollapseEffects.style(1073) == 1)
+	assert(CityCollapseEffects.style(1087) == 1 and CityCollapseEffects.style(1187) == 2)
+	assert(not CityCollapseEffects.is_structure(199256), "Prepared ground must never replace the captured building")
+	assert(not CityCollapseEffects.is_structure(1256) and not CityCollapseEffects.is_structure(1005))
+	assert(CityCollapseEffects.is_structure(3001187) and CityCollapseEffects.style(3001073) == 1)
+	assert(CityCollapseEffects.is_structure(ExpandedRules.FIRST_SPRITE + 1000))
+	var retained := Image.create(32, 80, false, Image.FORMAT_RGBA8)
+	retained.fill(Color.WHITE)
+	effects.collapse.pending[tile] = {"image": retained, "origin": CityDisasterEffects.ground_point(city, tile) - Vector2(16, 72), "style": 2, "water": false}
+	assert(effects.collapse.start(effects, tile, CityDisasterEffects.ground_point(city, tile), 1.0, 0.0, false))
+	effects.collapse.process(effects, 0.2, true)
+	assert(effects.collapse.playing[0].age > 0.0, "Player collapse must finish while paused")
+	for i in 12:
+		effects.collapse.process(effects, 0.2, true)
+	assert(effects.collapse.playing.is_empty())
 	for marker in [0xff, 0xfc, 0xfb, 0xfd, 0xfe]:
 		effects.begin_commands()
 		var command := CityDynamicCommand.new()
@@ -206,6 +222,26 @@ func _check_dispatch_occlusion(app: CityApplication) -> void:
 	for view in [CityIsometricRenderer.VIEW_SMALL, CityIsometricRenderer.VIEW_MEDIUM, CityIsometricRenderer.VIEW_LARGE]:
 		var config := CityIsometricRenderer.view_configuration(view)
 		var archive := app.static_render.sprite_archive_for_view(view)
+		# Reproduce the two front edges of a two-tile-wide hangar. The right edge
+		# has an earlier tile order than the one command that draws the whole building.
+		var hangar := CityStaticCommand.new(config.sprite_base + BuildingTileIds.HANGAR_2, false)
+		var artwork := archive.find_sprite(hangar.sprite_id)
+		hangar.size = Vector2i(artwork.width, artwork.height)
+		hangar.position = origin / config.divisor
+		var edge := app.document_state.city.map_size
+		var anchor := Vector2i(64, 65)
+		hangar.depth_order = (anchor.x + anchor.y) * edge + anchor.y
+		caches.static_occlusion_commands = [hangar]
+		caches.static_occlusion_grid = null
+		caches.dynamic_occluder_cache.clear()
+		var size := hangar.size * config.divisor
+		for tile: Vector2i in [Vector2i(64, 64), Vector2i(65, 64), Vector2i(64, 65), Vector2i(66, 65)]:
+			var fire := app.moving_sprites.effect_occluder_mask(origin, size, tile, view, true)
+			if tile == Vector2i(64, 64):
+				var raw := app.moving_sprites.dynamic_sprite_resource(archive, hangar.sprite_id, false, config.divisor)
+				assert(fire != null and fire.get_used_rect() == raw.image.get_used_rect(), "The hangar covers the rear fire")
+			else:
+				assert(fire == null, "Both front edges leave the fire visible at every zoom")
 		for offset in [382, 383, 384]:
 			var resource := app.moving_sprites.dynamic_sprite_resource(archive, config.sprite_base + offset, false, config.divisor)
 			assert(resource != null)
@@ -260,6 +296,11 @@ func _check_hazard_transitions(app: CityApplication) -> void:
 	assert(is_equal_approx(app.disaster_effects._opacity(smoke), 0.5), "Fire smoke and lighting share the start envelope")
 	app.moving_sprites.refresh_moving_things()
 	assert(entry.visual.texture == texture, "Subframes reuse the indexed atlas and foreground mask")
+	var published := Rect2i(Vector2i(entry.visual.position), Vector2i(entry.visual.size))
+	assert(animation.invalidate_occlusion([published]) and entry.mask_epoch == -1,
+		"Published dispatch silhouettes invalidate intersecting fire masks even within the same render epoch")
+	app.moving_sprites.refresh_moving_things()
+	assert(entry.mask_epoch == app.static_render_state.epoch, "The next foreground refresh consumes the new silhouette")
 	options.pause_freezes = true
 	app.simulation_state.speed_controller.speed = GameSpeedController.Speed.PAUSED
 	var phase := entry.animation.phase

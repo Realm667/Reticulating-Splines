@@ -59,6 +59,14 @@ func update(sources: Array[Dictionary], offset: Vector2, scale_value: float, tim
 		var source := sources[count - 1 - i]
 		lamp.position = source.position - ANCHOR
 		var material := lamp.material as ShaderMaterial
+		var foreground: ImageTexture = source.get("foreground")
+		material.set_shader_parameter("has_foreground", foreground != null)
+		material.set_shader_parameter("foreground", foreground)
+		if foreground != null:
+			var bounds: Rect2i = source.mask_bounds
+			var scale_uv := EXTENT / Vector2(bounds.size)
+			var offset_uv := (lamp.position - Vector2(bounds.position)) / Vector2(bounds.size)
+			material.set_shader_parameter("foreground_uv", Vector4(scale_uv.x, scale_uv.y, offset_uv.x, offset_uv.y))
 		material.set_shader_parameter("light_color", Vector3(source.color.r, source.color.g, source.color.b))
 		material.set_shader_parameter("light_amount", clampf(amount * 1.8, 0.0, 1.0) * source.fade)
 		material.set_shader_parameter("heat_amount", source.heat)

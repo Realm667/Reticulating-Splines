@@ -54,7 +54,7 @@ const LANDSCAPE_TOOL_ORDER := [
 const Tools = preload("res://src/tools/shared/tool_catalog.gd")
 const HoldMenu = preload("res://src/ui/shell/city_tool_hold_menu.gd")
 const ToolbarIcons = preload("res://src/ui/shell/city_toolbar_icons.gd")
-const HOLD_SECONDS := 0.45
+const HOLD_SECONDS := 0.35
 # data view list id of the zones view, after the data mode ids
 const ZONES_VIEW_ID := 1000
 const GROUP_ICON_REGIONS := [
@@ -78,14 +78,14 @@ var regenerate_button: Button
 var landscape_buttons: Dictionary = {}
 var data_view_input: OptionButton
 var hold_menu: CityToolHoldMenu
-var _hold_generation := 0
-var _held_group := -1
-var _hold_opened := false
 var _current_city: CityState
 var _icon_provider := Callable()
 var _selected_subtool := 0
 var _group_subtools: Dictionary = {}
 var _dismiss_mouse_buttons := 0
+var _hold_generation := 0
+var _hold_group := -1
+var _held_menu_group := -1
 var toolbar_art: Image
 var toolbar_buttons: Array[Button] = []
 var rotate_counter_clockwise_button: Button
@@ -158,9 +158,10 @@ func _ready() -> void:
 	hold_menu.popup_hide.connect(_on_flyout_closed)
 	visibility_changed.connect(func() -> void:
 		if not is_visible_in_tree():
-			_end_group_hold()
+			_cancel_hold()
 			hold_menu.hide())
 	if is_inside_tree():
+		get_viewport().size_changed.connect(_cancel_hold)
 		get_viewport().size_changed.connect(hold_menu.hide)
 	start_city_button.pressed.connect(start_city_requested.emit)
 	var tool_button_group := ButtonGroup.new()
@@ -231,6 +232,7 @@ func _build_classic_controls() -> void:
 	layers_popup = PopupPanel.new()
 	layers_popup.theme = AppUiTheme.current()
 	add_child(layers_popup)
+	MenuMotion.bind(layers_popup)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	layers_popup.add_child(scroll)
@@ -282,6 +284,10 @@ func _sync_classic_layout() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed:
+		_cancel_hold()
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		_cancel_hold()
 	# PopupPanel dismisses before forwarding an outside click to this viewport.
 	# Consume that complete gesture so closing the menu cannot also build a tile.
 	if _dismiss_mouse_buttons != 0 and event is InputEventMouse:
@@ -312,6 +318,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _on_flyout_closed() -> void:
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_held_menu_group = -1
 	_dismiss_mouse_buttons = Input.get_mouse_button_mask()
 	if _dismiss_mouse_buttons != 0:
 		get_viewport().set_input_as_handled()
@@ -326,6 +334,8 @@ func group_icon(group_index: int) -> Texture2D:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_cancel_hold()
 	if what == NOTIFICATION_TRANSLATION_CHANGED:
 		for group: int in _group_subtools:
 			_refresh_group_icon(group)
@@ -342,7 +352,10 @@ func show_tool_group(
 
 	_current_city = city
 	_icon_provider = icon_provider
-	hold_menu.hide()
+	# Async map/style refreshes may reapply this same group after the press.
+	# Rebuilding its contents must not dismiss the menu the player just opened.
+	if child_palette.shown_group != group_index or landscape_editor or land_mode:
+		hold_menu.hide()
 	if land_mode:
 		return 0
 
@@ -380,6 +393,8 @@ func _refresh_group_icon(group_index: int) -> void:
 	var tool := Tools.tool(group_index, tool_index) if tool_index >= 0 else null
 	# Category artwork stays stable; selected construction sprites belong in the flyout.
 	button.icon = group_icon(group_index)
+	if button.icon is PixelArtTexture:
+		(button.icon as PixelArtTexture).limit_upscale = true
 	button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if toolbar_art != null else CanvasItem.TEXTURE_FILTER_LINEAR
 	button.text = str(group_index + 1) if button.icon == null else ""
 	button.tooltip_text = tr(str(Tools.GROUPS[group_index].name))
@@ -437,17 +452,13 @@ func _add_group_button(
 	button.add_theme_constant_override("icon_max_width", 28)
 	button.toggle_mode = true
 	button.button_group = button_group
-	button.tooltip_text = Tools.GROUPS[group_index].name
 	button.theme_type_variation = "ToolbarCategoryButton"
-	button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if toolbar_art != null else CanvasItem.TEXTURE_FILTER_LINEAR
-	button.icon = group_icon(group_index)
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
-	button.text = str(group_index + 1) if button.icon == null else ""
-	button.button_down.connect(_begin_group_hold.bind(group_index))
-	button.button_up.connect(_end_group_hold)
-	button.mouse_exited.connect(_cancel_group_hold)
 	button.pressed.connect(_activate_group.bind(group_index))
+	button.mouse_exited.connect(func() -> void:
+		if _hold_group == group_index:
+			_cancel_hold())
 	if group_index < CityToolIds.Group.SIGNS or group_index == CityToolIds.Group.QUERY:
 		button.draw.connect(func() -> void:
 			var corner := button.size - Vector2(4, 4)
@@ -456,6 +467,7 @@ func _add_group_button(
 			]), button.get_theme_color("font_color")))
 	parent.add_child(button)
 	toolbar_buttons.append(button)
+	_refresh_group_icon(group_index)
 
 
 func _toolbar_icon(region: Rect2i) -> Texture2D:
@@ -508,41 +520,44 @@ func sync_view_mode(mode: CityViewMode.Mode, zones_view := false) -> void:
 		view_mode_buttons[key].set_pressed_no_signal(key == mode)
 
 
-func _begin_group_hold(group_index: int) -> void:
-	_hold_generation += 1
-	_held_group = group_index
-	_hold_opened = false
-
-	if (group_index >= CityToolIds.Group.SIGNS and group_index != CityToolIds.Group.QUERY) or not is_inside_tree():
-		return
-
-	get_tree().create_timer(HOLD_SECONDS).timeout.connect(
-		_show_held_group.bind(group_index, _hold_generation)
-	)
-
-
-func _end_group_hold() -> void:
-	_hold_generation += 1
-	_held_group = -1
-
-
-func _cancel_group_hold() -> void:
-	if not _hold_opened:
-		_end_group_hold()
-
-
 func _activate_group(group_index: int) -> void:
-	if _hold_opened:
-		_hold_opened = false
-
+	# The hold already selected this group. Its original mouse release must
+	# not select it again and dismiss the popup that just opened.
+	if _held_menu_group == group_index:
 		return
-
 	hold_menu.hide()
 	group_requested.emit(group_index)
 
 
+func _cancel_hold() -> void:
+	_hold_generation += 1
+	_hold_group = -1
+
+
+func _start_hold(group_index: int) -> void:
+	_cancel_hold()
+	_held_menu_group = -1
+	_hold_group = group_index
+	get_tree().create_timer(HOLD_SECONDS, true, false, true).timeout.connect(
+		_finish_hold.bind(_hold_generation, group_index), CONNECT_ONE_SHOT)
+
+
+func _finish_hold(generation: int, group_index: int) -> void:
+	if generation != _hold_generation or _hold_group != group_index:
+		return
+	_cancel_hold()
+	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or landscape_editor or land_mode or not is_visible_in_tree():
+		return
+	var button := toolbar_buttons[group_index]
+	if button.disabled or not button.is_visible_in_tree():
+		return
+	button.pressed.emit()
+	_held_menu_group = group_index
+	_open_group_menu(group_index)
+
+
 func _open_group_menu(group_index: int) -> void:
-	if landscape_editor or land_mode or not is_inside_tree() or toolbar_buttons[group_index].disabled:
+	if landscape_editor or land_mode or not is_inside_tree() or not is_visible_in_tree() or toolbar_buttons[group_index].disabled:
 		return
 	if child_palette.shown_group != group_index or child_tool_buttons.size() < 2:
 		return
@@ -552,19 +567,8 @@ func _open_group_menu(group_index: int) -> void:
 	hold_menu.show_palette(_selected_subtool, anchor)
 
 
-func _show_held_group(group_index: int, generation: int) -> void:
-	if generation != _hold_generation or _held_group != group_index:
-		return
-	if not is_visible_in_tree() or landscape_editor or land_mode or toolbar_buttons[group_index].disabled:
-		return
-
-	_hold_opened = true
-	group_requested.emit(group_index)
-	_open_group_menu(group_index)
-
-
 func set_landscape_editor(enabled: bool) -> void:
-	_end_group_hold()
+	_cancel_hold()
 	landscape_editor = enabled
 	start_city_button.visible = enabled
 	regenerate_button.visible = enabled
@@ -598,12 +602,30 @@ func _watch_buttons(node: Node) -> void:
 # A click with the help key asks for the help of the button and does not
 # press it. The gui_input signal comes before the button reads the click
 func _on_button_gui_input(event: InputEvent, button: BaseButton) -> void:
+	if event is InputEventKey and event.pressed:
+		_cancel_hold()
+		_held_menu_group = -1
+	var group := toolbar_buttons.find(button)
+	var has_children := group >= 0 and not button.disabled and (group < CityToolIds.Group.SIGNS or group == CityToolIds.Group.QUERY)
+	if has_children and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_DOWN:
+		button.accept_event()
+		button.pressed.emit()
+		_open_group_menu(group)
+		return
 	var mouse := event as InputEventMouseButton
 
 	if mouse == null or mouse.button_index != MOUSE_BUTTON_LEFT or not mouse.pressed:
 		return
 
 	if not control_bindings.modifier_held("button_help_modifier", event):
+		if has_children and mouse.double_click:
+			_cancel_hold()
+			_held_menu_group = -1
+			button.accept_event()
+			button.pressed.emit()
+			_open_group_menu(group)
+		elif has_children:
+			_start_hold(group)
 		return
 
 	var topic := help_topic(button)

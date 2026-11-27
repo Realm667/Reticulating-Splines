@@ -6173,6 +6173,19 @@ msgstr "계절 LUT 강도"
 msgid "Seasonal water color strength"
 msgstr "계절별 물 색상 강도"
 
+#. Visual enhancements: abandoned buildings.
+msgid "Weathered variants for abandoned buildings"
+msgstr "버려진 건물의 낡은 외형 사용"
+
+#. Visual enhancements: abandoned buildings.
+msgid "Share of converted buildings"
+msgstr "변환된 건물 비율"
+
+#. Visual enhancements: abandoned buildings.
+msgid "0% uses standard abandoned buildings. 100% uses converted buildings from the active graphics pack."
+msgstr "0%에서는 기본 폐건물이 표시됩니다. 100%에서는 현재 그래픽 팩의 건물을 변환하여 표시합니다."
+
+
 #. OpenSC2K visual UI; supplementary translation from English feature source.
 msgid "Weather source"
 msgstr "날씨 기준"
@@ -11217,8 +11230,8 @@ msgid "Switch to Expanded"
 msgstr "Expanded로 전환"
 
 #. EXP supplementary translation; AI-assisted from English feature source.
-msgid "Expanded adds regions, eight metropolis rewards, building upgrades and a ten-year city chronicle. This city cannot return to Classic. Save a separate SC2X copy to keep your Classic city."
-msgstr "Expanded는 지역, 대도시 보상 8종, 건물 확장 및 10년 도시 연대기를 추가합니다. 이 도시는 Classic으로 되돌릴 수 없습니다. Classic 도시를 보존하려면 별도의 SC2X 사본을 저장하세요."
+msgid "Expanded adds regions, eight metropolis rewards and building upgrades. This city cannot return to Classic. Save a separate SC2X copy to keep your Classic city."
+msgstr "Expanded는 지역, 대도시 보상 8종 및 건물 확장을 추가합니다. 이 도시는 Classic으로 되돌릴 수 없습니다. Classic 도시를 보존하려면 별도의 SC2X 사본을 저장하세요."
 
 #. EXP supplementary translation; AI-assisted from English feature source.
 msgid "Expanded rules enabled."
@@ -11478,98 +11491,973 @@ msgstr "건물 확장 2단계"
 msgid "Upgrade eligible facilities through the building query. Stage 1 requires a population record of 25,000 and the year 1920; stage 2 requires 100,000 and 1950. Construction takes time, keeps the existing service running and increases capacity and, where applicable, upkeep."
 msgstr "건물 조회에서 확장 가능한 시설을 개선할 수 있습니다. 1단계는 최고 인구 25,000명과 1920년, 2단계는 100,000명과 1950년이 필요합니다. 공사에는 시간이 걸리며 기존 서비스는 계속 운영됩니다. 용량이 늘어나고 해당 시설의 유지비도 증가합니다."
 
-#. Supplementary SC2000 model presentation, AI-assisted translation.
-msgid "Models"
-msgstr "모델"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "City name"
+msgstr "도시 이름"
 
-#. Supplementary SC2000 model presentation, AI-assisted translation.
-msgid "Enable models"
-msgstr "모델 활성화"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Remove from favorites"
+msgstr "즐겨찾기에서 제거"
 
-#. Supplementary SC2000 model presentation, AI-assisted translation.
-msgid "Render roads, railways, power lines and bridges from shared geometric models. Keeps the native pixel style. Unsupported graphics use their original sprites."
-msgstr "공유 기하 모델로 도로, 철도, 송전선과 다리를 표시합니다. 원래의 픽셀 스타일을 유지합니다. 지원하지 않는 그래픽은 기존 스프라이트를 사용합니다."
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Directories & Files:"
+msgstr "폴더 및 파일:"
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Quarter-height terrain"
-msgstr "¼ 높이 지형"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Path:"
+msgstr "경로:"
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Enable quarter-height terrain"
-msgstr "¼ 높이 지형 사용"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Upload to Cloud"
+msgstr "클라우드에 업로드"
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Edit height"
-msgstr "높이 간격"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Show in file manager"
+msgstr "파일 관리자에서 표시"
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "¼ level"
-msgstr "¼ 단계"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Copy path"
+msgstr "경로 복사"
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "½ level"
-msgstr "½ 단계"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Enable Cloud for this copy. A new filename creates a separate Cloud city. Leave unchecked for a local copy."
+msgstr "이 사본에 클라우드를 사용합니다. 새 파일 이름은 별도의 클라우드 도시를 만듭니다. 로컬 사본을 저장하려면 선택을 해제하세요."
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "1 level"
-msgstr "1 단계"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Saved locally first. Open Cloud to manage versions, connection problems or conflicts."
+msgstr "먼저 로컬에 저장합니다. 클라우드를 열어 버전, 연결 문제 또는 충돌을 관리하세요."
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "2 levels"
-msgstr "2 단계"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Cloud: Choose version"
+msgstr "클라우드: 버전 선택"
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Maximum slope"
-msgstr "최대 경사"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Cloud: Uploading…"
+msgstr "클라우드: 업로드 중…"
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Gentle"
-msgstr "완만함"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Cloud: Saved offline"
+msgstr "클라우드: 오프라인 저장됨"
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Steep"
-msgstr "가파름"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Cloud: Waiting to upload"
+msgstr "클라우드: 업로드 대기 중"
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Vertical cliffs"
-msgstr "수직 절벽"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Cloud: Needs attention"
+msgstr "클라우드: 확인 필요"
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Quarter-height terrain requires Expanded rules."
-msgstr "¼ 높이 지형에는 확장 규칙이 필요합니다."
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Cloud: Up to date"
+msgstr "클라우드: 최신 상태"
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Quarter-height terrain is saved with the city. Models are required to display it."
-msgstr "¼ 높이 지형은 도시와 함께 저장됩니다. 표시하려면 모델이 필요합니다."
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "File:"
+msgstr "파일:"
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Roads, railways and power lines require gentle or normal slopes. Buildings and zones require level ground. Terrain costs follow the height moved."
-msgstr "도로, 철도와 전선은 완만하거나 보통인 경사에 건설할 수 있습니다. 건물과 구역에는 평지가 필요합니다. 지형 비용은 이동한 높이에 비례합니다."
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Filter:"
+msgstr "필터:"
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Invalid quarter-height terrain data."
-msgstr "¼ 높이 지형 데이터가 잘못되었습니다."
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Quarter-height terrain capability is missing."
-msgstr "¼ 높이 지형 기능 정보가 없습니다."
+#. Shared Classic/Expanded terrain feature selection; supplementary RS text.
+msgid "Original city rules, 128 × 128 tiles and the full terrain feature set."
+msgstr "기본 도시 규칙, 128 × 128 타일 및 모든 지형 기능."
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Quarter-height terrain data is missing."
-msgstr "¼ 높이 지형 데이터가 없습니다."
+#. Shared Classic/Expanded terrain feature selection; supplementary RS text.
+msgid "Classic features plus larger maps, regions, metropolis rewards and building upgrades."
+msgstr "기본 기능에 더 큰 지도, 지역, 대도시 보상 및 건물 업그레이드를 추가합니다."
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Buildings require level terrain."
-msgstr "건물에는 평지가 필요합니다."
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "site is not clear"
+msgstr "건설 부지가 비어 있지 않습니다"
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Terrain is too steep for infrastructure."
-msgstr "지형이 너무 가팔라 기반 시설을 건설할 수 없습니다."
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Purchase price"
+msgstr "구매 가격"
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Render terrain, roads, railways, power lines, bridges, vehicles and trains from shared geometric models. Keeps the native pixel style. Unsupported graphics use their original sprites."
-msgstr "지형, 도로, 철도, 송전선, 다리, 차량과 열차를 공통 기하 모델로 표시합니다. 원래 픽셀 스타일을 유지합니다. 지원하지 않는 그래픽은 기존 스프라이트를 사용합니다."
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Funds after purchase"
+msgstr "구매 후 자금"
 
-#. Supplementary quarter-terrain slope category.
-msgid "Normal"
-msgstr "보통"
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Additional administration"
+msgstr "추가 관리비"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Annual administration after purchase"
+msgstr "구매 후 연간 관리비"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Per year"
+msgstr "연간"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Flat land"
+msgstr "평지"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Slopes"
+msgstr "경사지"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Current artwork"
+msgstr "현재 그래픽"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Saved artwork"
+msgstr "저장된 그래픽"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Saved overlay"
+msgstr "저장된 오버레이"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Changed pixels"
+msgstr "변경된 픽셀"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Loaded %s: %d objects and %d names."
+msgstr "%s 불러옴: 오브젝트 %d개, 이름 %d개."
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "the active graphics set"
+msgstr "활성 그래픽 세트"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Landscape tile"
+msgstr "지형 타일"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Rubble"
+msgstr "잔해"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Don't Save"
+msgstr "저장 안 함"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Power-line tile"
+msgstr "송전선 타일"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Road tile"
+msgstr "도로 타일"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Rail tile"
+msgstr "철도 타일"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Network crossing or bridge tile"
+msgstr "교차로나 다리 타일"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Building or zone tile"
+msgstr "건물이나 구역 타일"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Terrain sprite"
+msgstr "지형 스프라이트"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Underground pipe or subway sprite"
+msgstr "지하 수도관이나 지하철 스프라이트"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Traffic, moving-object, or effect sprite"
+msgstr "교통, 이동 물체 또는 효과 스프라이트"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "City support sprite"
+msgstr "도시 보조 스프라이트"
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Unnamed sprite %d"
+msgstr "이름 없는 스프라이트 %d"
+
+#. AI-assisted supplementary translation: sun overlay.
+msgid "Sun overlay intensity"
+msgstr "태양 오버레이 강도"
+
+#. AI-assisted supplementary translation: sun overlay.
+msgid "Overall strength of the cool sunrise and warm sunset overlays, including soft rays. Protects bright surfaces. 0% disables the overlay."
+msgstr "은은한 광선을 포함한 차가운 일출 및 따뜻한 일몰 효과의 전체 강도입니다. 밝은 표면을 보호합니다. 0%로 설정하면 오버레이가 꺼집니다."
+
+
+#. AI-assisted supplementary translation: QOL beta status follow-up 2026-11-18.
+msgid "Paused"
+msgstr "일시 정지"
+
+
+#. AI-assisted supplementary translation: QOL beta status follow-up 2026-11-18.
+msgid "Finish the annual budget before saving the city."
+msgstr "도시를 저장하기 전에 연간 예산을 완료하세요."
+
+#: src/application/remote_api.gd
+msgid "Let other programs control the game on a local port: api [port], or api off."
+msgstr "다른 프로그램이 로컬 포트에서 게임을 제어하도록 허용합니다: api [포트] 또는 api off."
+
+#: src/application/remote_api.gd
+msgid "The remote API stopped."
+msgstr "원격 API가 중지되었습니다."
+
+#: src/application/remote_api.gd
+msgid "The port must be a number from 0 to 65535."
+msgstr "포트는 0에서 65535 사이의 숫자여야 합니다."
+
+#: src/application/remote_api.gd
+msgid "Use --api-test-profile=NAME for a disposable local API profile."
+msgstr "임시 로컬 API 프로필에는 --api-test-profile=NAME을 사용하세요."
+
+#: src/application/remote_api.gd
+msgid "The local test API is unavailable during multiplayer."
+msgstr "멀티플레이 중에는 로컬 테스트 API를 사용할 수 없습니다."
+
+#: src/application/remote_api.gd
+msgid "The local test API is unavailable while signed in to Cloud."
+msgstr "Cloud에 로그인한 동안에는 로컬 테스트 API를 사용할 수 없습니다."
+
+#. City achievements, supplemental RS interface text.
+msgid "City achievements"
+msgstr "도시 업적"
+
+#. City achievements, supplemental RS interface text.
+msgid "City achievement unlocked"
+msgstr "도시 업적 달성"
+
+#. City achievements, supplemental RS interface text.
+msgid "Open city achievements"
+msgstr "도시 업적 열기"
+
+#. City achievements, supplemental RS interface text.
+msgid "City register of %s"
+msgstr "%s 도시 기록부"
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d achievements"
+msgstr "업적 %d / %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "City honours"
+msgstr "도시 표창"
+
+#. City achievements, supplemental RS interface text.
+msgid "A Growing City"
+msgstr "성장하는 도시"
+
+#. City achievements, supplemental RS interface text.
+msgid "Sound Finances"
+msgstr "건전한 재정"
+
+#. City achievements, supplemental RS interface text.
+msgid "Debt Free"
+msgstr "부채 청산"
+
+#. City achievements, supplemental RS interface text.
+msgid "Fully Connected"
+msgstr "안정적인 공급"
+
+#. City achievements, supplemental RS interface text.
+msgid "Congratulations, Mayor"
+msgstr "축하합니다, 시장님"
+
+#. City achievements, supplemental RS interface text.
+msgid "Rebuilt"
+msgstr "재건"
+
+#. City achievements, supplemental RS interface text.
+msgid "Beyond the City Limits"
+msgstr "도시 경계를 넘어"
+
+#. City achievements, supplemental RS interface text.
+msgid "One City, Two Centres"
+msgstr "한 도시, 두 중심지"
+
+#. City achievements, supplemental RS interface text.
+msgid "Reach 1,000, 10,000, 50,000 or 100,000 residents for the first time."
+msgstr "처음으로 인구 1,000명, 10,000명, 50,000명 또는 100,000명을 달성하세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "Close three consecutive game years with a budget surplus."
+msgstr "게임 내 3년 연속으로 흑자 결산을 달성하세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "Repay the last outstanding bond in your city."
+msgstr "도시에 남은 마지막 채권을 상환하세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "For twelve consecutive months, supply at least 95% of power consumers and 95% of water consumers in a city area with at least 5,000 residents."
+msgstr "인구 5,000명 이상의 도시 구역에서 12개월 연속으로 전기와 수도 수요처 각각의 95% 이상에 공급하세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "Build the Mayor’s House for the first time."
+msgstr "시장 관저를 처음으로 건설하세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "After a disaster damages buildings, restore both the built-up area and population from before the disaster."
+msgstr "건물이 피해를 입은 재난 이후 건설 면적과 인구를 재난 이전 수준으로 회복하세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "Purchase your first additional city area."
+msgstr "첫 번째 추가 도시 구역을 매입하세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "Reach at least 5,000 residents in each of two city areas you own."
+msgstr "소유한 두 도시 구역에서 각각 인구 5,000명 이상을 달성하세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "Already fulfilled"
+msgstr "이미 달성"
+
+#. City achievements, supplemental RS interface text.
+msgid "%s %d"
+msgstr "%s · %d년"
+
+#. City achievements, supplemental RS interface text.
+msgid "%s residents"
+msgstr "주민 %s명"
+
+#. City achievements, supplemental RS interface text.
+msgid "Expanded only"
+msgstr "확장 모드 전용"
+
+#. City achievements, supplemental RS interface text.
+msgid "Tier %d of %d"
+msgstr "단계 %d / %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d years"
+msgstr "연속 연도 %d / %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d months"
+msgstr "연속 개월 %d / %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d areas"
+msgstr "구역 %d / %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "Awarded to this city"
+msgstr "이 도시에 수여됨"
+
+#. City achievements, supplemental RS interface text.
+msgid "Next population milestone"
+msgstr "다음 인구 목표"
+
+#. City achievements, supplemental RS interface text.
+msgid "Consecutive budget surpluses"
+msgstr "연속 흑자 결산"
+
+#. City achievements, supplemental RS interface text.
+msgid "Outstanding bonds: %d"
+msgstr "미상환 채권: %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "Consecutive months of coverage"
+msgstr "연속 공급 개월"
+
+#. City achievements, supplemental RS interface text.
+msgid "Power %d%% · Water %d%%"
+msgstr "전기 %d%% · 수도 %d%%"
+
+#. City achievements, supplemental RS interface text.
+msgid "No building damage recorded for this area."
+msgstr "이 구역의 건물 피해 기록이 없습니다."
+
+#. City achievements, supplemental RS interface text.
+msgid "City areas owned"
+msgstr "소유한 도시 구역"
+
+#. City achievements, supplemental RS interface text.
+msgid "Areas with at least 5,000 residents"
+msgstr "인구 5,000명 이상인 구역"
+
+#. City achievements, supplemental RS interface text.
+msgid "%s · %s"
+msgstr "%s · %s"
+
+#. City achievements, supplemental RS interface text.
+msgid "%d · %s"
+msgstr "%d · %s"
+
+#. City achievements, supplemental RS interface text.
+msgid "%s · %s / %s"
+msgstr "%s · %s / %s"
+
+#. City achievements, supplemental RS interface text.
+msgid "Rail Hub"
+msgstr "철도 거점"
+
+#. City achievements, supplemental RS interface text.
+msgid "City of Learning"
+msgstr "배움의 도시"
+
+#. City achievements, supplemental RS interface text.
+msgid "Clean Air"
+msgstr "깨끗한 공기"
+
+#. City achievements, supplemental RS interface text.
+msgid "Silver City Jubilee"
+msgstr "도시 창립 25주년"
+
+#. City achievements, supplemental RS interface text.
+msgid "Connect three railway stations to one rail network with a connection to a neighboring city."
+msgstr "철도역 3곳을 이웃 도시와 연결된 하나의 철도망에 연결하세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "Finish three consecutive years with at least 10,000 residents and an education index of 110 or higher in one city area."
+msgstr "같은 도시 구역에서 3년 연속 연말에 인구 10,000명 이상과 교육 지수 110 이상을 달성하세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "Reduce annual air pollution in one city area by at least 25% from its first recorded baseline, with at least the same population."
+msgstr "한 도시 구역에서 인구를 유지하거나 늘리면서 연간 대기 오염을 첫 기록 대비 25% 이상 줄이세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "Complete 25 game years since the city was founded."
+msgstr "도시를 창립한 뒤 게임 내 25년을 보내세요."
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d stations"
+msgstr "철도역 %d / %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "Stations connected to a neighbor"
+msgstr "이웃 도시와 연결된 철도역"
+
+#. City achievements, supplemental RS interface text.
+msgid "Qualifying years in a row"
+msgstr "조건을 충족한 연속 연도"
+
+#. City achievements, supplemental RS interface text.
+msgid "Last education index: %d"
+msgstr "최근 교육 지수: %d"
+
+#. City achievements, supplemental RS interface text.
+msgid "Waiting for the first annual pollution baseline."
+msgstr "첫 연간 대기 오염 기준값을 기다리는 중입니다."
+
+#. City achievements, supplemental RS interface text.
+msgid "Air pollution: %s → %s"
+msgstr "대기 오염: %s → %s"
+
+#. City achievements, supplemental RS interface text.
+msgid "Completed city years"
+msgstr "도시 창립 후 경과 연수"
+
+#. Profile-wide city achievements.
+msgid "Across all your cities"
+msgstr "내 모든 도시"
+
+#. Profile-wide city achievements.
+msgid "First earned in %s"
+msgstr "%s에서 처음 달성"
+
+#. Profile-wide city achievements.
+msgid "Not yet earned"
+msgstr "아직 달성하지 않음"
+
+#. Profile-wide city achievements.
+msgid "Already earned in another city"
+msgstr "다른 도시에서 이미 달성"
+
+#. Stadterfolge, goal 1.
+msgid "Compact City"
+msgstr "밀도 높은 도시"
+
+#. Stadterfolge, goal 1.
+msgid "Reach 25,000 residents while building on at most 25% of the dry map area."
+msgstr "마른 지도 면적의 25% 이하에 건물을 지어 인구 25,000명을 달성하세요."
+
+#. Stadterfolge, goal 2.
+msgid "Grow Inward"
+msgstr "기존 시가지의 성장"
+
+#. Stadterfolge, goal 2.
+msgid "Gain 5,000 residents in five years while increasing built-up area by at most 2%."
+msgstr "5년 동안 건축 면적을 2% 이하로 늘리면서 인구를 5,000명 늘리세요."
+
+#. Stadterfolge, goal 3.
+msgid "Green Between Buildings"
+msgstr "건물 사이의 녹지"
+
+#. Stadterfolge, goal 3.
+msgid "At 20,000 residents, use at least 10% of the combined building and park area for parks."
+msgstr "인구 20,000명인 도시에서 건물과 공원 면적 합계의 10% 이상을 공원으로 조성하세요."
+
+#. Stadterfolge, goal 4.
+msgid "Distinct Skyline"
+msgstr "독특한 스카이라인"
+
+#. Stadterfolge, goal 4.
+msgid "Have six different types of large residential or commercial buildings in one city area."
+msgstr "한 도시 구역에 대형 주거용 또는 상업용 건물 유형 여섯 가지를 갖추세요."
+
+#. Stadterfolge, goal 5.
+msgid "From Factory to Neighborhood"
+msgstr "공장에서 동네로"
+
+#. Stadterfolge, goal 5.
+msgid "Convert 100 formerly developed industrial tiles into developed residential or commercial tiles."
+msgstr "건물이 있던 공업 타일 100개를 주거용 또는 상업용 건물이 있는 타일로 바꾸세요."
+
+#. Stadterfolge, goal 6.
+msgid "Lively Center"
+msgstr "활기찬 도심"
+
+#. Stadterfolge, goal 6.
+msgid "Develop 75 residential and 75 commercial tiles within 12 tiles of City Hall."
+msgstr "시청에서 열두 타일 이내에 주거 타일과 상업 타일을 각각 75개 개발하세요."
+
+#. Stadterfolge, goal 7.
+msgid "Hillside City"
+msgstr "언덕 위 도시"
+
+#. Stadterfolge, goal 7.
+msgid "Develop at least ten residential tiles at each of four elevations."
+msgstr "서로 다른 네 고도마다 주거 타일을 열 개 이상 개발하세요."
+
+#. Stadterfolge, goal 8.
+msgid "Island Gem"
+msgstr "섬의 보석"
+
+#. Stadterfolge, goal 8.
+msgid "Develop 100 residential tiles on an island connected to the mainland by a road bridge."
+msgstr "섬에 주거 타일 100개를 개발하고 도로교로 본토와 연결하세요."
+
+#. Stadterfolge, goal 9.
+msgid "Promenade"
+msgstr "해안 산책로"
+
+#. Stadterfolge, goal 9.
+msgid "Build port structures, a marina and a park along the same stretch of shore."
+msgstr "같은 해안 구간에 항만 시설과 마리나와 공원을 지으세요."
+
+#. Stadterfolge, goal 10.
+msgid "Fill the Gaps"
+msgstr "빈자리 채우기"
+
+#. Stadterfolge, goal 10.
+msgid "Develop 25 formerly empty residential or commercial tiles bordered by development on three sides."
+msgstr "세 면이 건물과 접한 빈 주거 또는 상업 타일 25개에 건물을 지으세요."
+
+#. Stadterfolge, goal 11.
+msgid "Bus City"
+msgstr "버스 도시"
+
+#. Stadterfolge, goal 11.
+msgid "Place 75% of developed residential tiles within six tiles of a bus depot."
+msgstr "개발된 주거 타일의 75%를 버스 차고지에서 여섯 타일 이내에 배치하세요."
+
+#. Stadterfolge, goal 12.
+msgid "Loop Line"
+msgstr "순환선"
+
+#. Stadterfolge, goal 12.
+msgid "Build a closed subway loop with six connected stations."
+msgstr "서로 연결된 역 여섯 개를 갖춘 폐쇄형 지하철 순환선을 지으세요."
+
+#. Stadterfolge, goal 13.
+msgid "One Transfer"
+msgstr "한 번의 환승"
+
+#. Stadterfolge, goal 13.
+msgid "Place a bus depot, railway station and subway station within four tiles of one another and connect each to its network."
+msgstr "버스 차고지, 기차역, 지하철역을 서로 네 타일 이내에 두고 각각 교통망에 연결하세요."
+
+#. Stadterfolge, goal 14.
+msgid "Bridge the Gap"
+msgstr "두 개의 다리"
+
+#. Stadterfolge, goal 14.
+msgid "Build connected road and rail bridges across the same body of water."
+msgstr "같은 수역 위에 양쪽 끝이 연결된 도로교와 철도교를 지으세요."
+
+#. Stadterfolge, goal 15.
+msgid "Free-Flowing Traffic"
+msgstr "원활한 교통"
+
+#. Stadterfolge, goal 15.
+msgid "Cut the recorded city traffic value by 30% from the previous year while maintaining population."
+msgstr "인구를 유지하면서 전년 대비 도시 교통 지표를 30% 낮추세요."
+
+#. Stadterfolge, goal 16.
+msgid "Highway Junction"
+msgstr "고속도로 분기점"
+
+#. Stadterfolge, goal 16.
+msgid "Connect highway links to two different neighbors through one continuous highway network."
+msgstr "서로 다른 이웃으로 향하는 두 연결부를 하나의 연속된 고속도로망으로 이으세요."
+
+#. Stadterfolge, goal 17.
+msgid "At the Quay"
+msgstr "부두에서"
+
+#. Stadterfolge, goal 17.
+msgid "Develop three port warehouses along the same shore with access to the road network."
+msgstr "같은 해안에 도로망과 연결된 항만 창고 세 개를 개발하세요."
+
+#. Stadterfolge, goal 18.
+msgid "Airport Open"
+msgstr "공항 개항"
+
+#. Stadterfolge, goal 18.
+msgid "Complete a runway and a road-connected terminal in one continuous airport area."
+msgstr "한 공항 구역 안에 활주로와 도로망에 연결된 터미널을 완성하세요."
+
+#. Stadterfolge, goal 19.
+msgid "Under the Mountain"
+msgstr "산 아래"
+
+#. Stadterfolge, goal 19.
+msgid "Connect a road tunnel at least ten tiles long to the road network at both ends."
+msgstr "열 타일 이상인 도로 터널의 양쪽 입구를 도로망에 연결하세요."
+
+#. Stadterfolge, goal 20.
+msgid "Alternate Route"
+msgstr "우회로"
+
+#. Stadterfolge, goal 20.
+msgid "Connect two residential neighborhoods with two routes that share no road segment between them."
+msgstr "두 주거 지역을 사이에 공통 도로 구간이 없는 두 경로로 연결하세요."
+
+#. Stadterfolge, goal 21.
+msgid "Renewable City"
+msgstr "재생에너지 도시"
+
+#. Stadterfolge, goal 21.
+msgid "At 10,000 residents, fully supply every monthly power check for a year with only wind, solar or hydro plants built."
+msgstr "인구 10,000명에서 풍력, 태양광, 수력 발전소만 두고 열두 번의 월별 점검에서 전력을 모두 공급하세요."
+
+#. Stadterfolge, goal 22.
+msgid "Power Reserve"
+msgstr "예비 전력"
+
+#. Stadterfolge, goal 22.
+msgid "Supply every power consumer for twelve monthly checks while using at most 75% of capacity."
+msgstr "열두 번의 월별 점검 동안 용량의 75% 이하로 모든 소비자에게 전력을 공급하세요."
+
+#. Stadterfolge, goal 23.
+msgid "Treatment Capacity"
+msgstr "충분한 수처리"
+
+#. Stadterfolge, goal 23.
+msgid "Operate a treatment plant and cover all supplied water consumers with treatment capacity for twelve months."
+msgstr "급수된 모든 소비자에게 충분한 용량의 정수 시설을 열두 달 동안 가동하세요."
+
+#. Stadterfolge, goal 24.
+msgid "Water Uphill"
+msgstr "높은 곳까지 급수"
+
+#. Stadterfolge, goal 24.
+msgid "Supply water to at least 100 developed tiles at each of three elevations."
+msgstr "서로 다른 세 고도마다 개발된 타일 100개에 물을 공급하세요."
+
+#. Stadterfolge, goal 25.
+msgid "Green Corridor"
+msgstr "녹지 통로"
+
+#. Stadterfolge, goal 25.
+msgid "Connect two residential neighborhoods with at least 50 continuous park or forest tiles."
+msgstr "두 주거 지역을 연속된 공원 또는 숲 타일 50개 이상으로 연결하세요."
+
+#. Stadterfolge, goal 26.
+msgid "Original Woodland"
+msgstr "오래된 숲"
+
+#. Stadterfolge, goal 26.
+msgid "After 20 years, retain trees on at least 85% of the original woodland and reach 10,000 residents."
+msgstr "20년 후 원래 숲 면적의 85% 이상에 나무를 유지하고 인구 10,000명을 달성하세요."
+
+#. Stadterfolge, goal 27.
+msgid "Cleaner Shores"
+msgstr "깨끗한 물가"
+
+#. Stadterfolge, goal 27.
+msgid "Cut average pollution along the same developed shoreline by one third from the previous year."
+msgstr "지난해보다 같은 개발 해안 구간의 평균 오염도를 3분의 1 낮추세요."
+
+#. Stadterfolge, goal 28.
+msgid "Power Plant Switch"
+msgstr "발전소 교체"
+
+#. Stadterfolge, goal 28.
+msgid "Replace a coal plant with a solar plant while fully supplying the power checks directly before and after the switch."
+msgstr "석탄 발전소를 태양광 발전소로 교체하면서 직전과 직후의 점검에서 전력을 모두 공급하세요."
+
+#. Stadterfolge, goal 29.
+msgid "Park Around the Corner"
+msgstr "가까운 공원"
+
+#. Stadterfolge, goal 29.
+msgid "Place 80% of developed residential tiles within six tiles of a park."
+msgstr "개발된 주거 타일의 80%를 공원에서 여섯 타일 이내에 배치하세요."
+
+#. Stadterfolge, goal 30.
+msgid "Water from the Sea"
+msgstr "바다에서 얻는 물"
+
+#. Stadterfolge, goal 30.
+msgid "At 5,000 residents, fully supply three monthly water checks with only desalination plants built as water sources."
+msgstr "인구 5,000명에서 담수화 시설만 수원으로 두고 세 번의 월별 점검에서 물을 모두 공급하세요."
+
+#. Stadterfolge, goal 31.
+msgid "Well Funded"
+msgstr "든든한 시 재정"
+
+#. Stadterfolge, goal 31.
+msgid "End a year with cash equal to twice the operating expenses booked in that year."
+msgstr "연말에 그해 계상된 운영비의 두 배를 시 금고에 확보하세요."
+
+#. Stadterfolge, goal 32.
+msgid "Broader Tax Base"
+msgstr "넓어진 과세 기반"
+
+#. Stadterfolge, goal 32.
+msgid "Increase annual property tax revenue by 10% in three years without exceeding the original property tax rates."
+msgstr "초기 세율을 넘지 않고 3년 안에 연간 재산세 수입을 10% 늘리세요."
+
+#. Stadterfolge, goal 33.
+msgid "Steady Taxes"
+msgstr "안정적인 세율"
+
+#. Stadterfolge, goal 33.
+msgid "Close five years with unchanged property tax rates and a balanced or positive year-end result."
+msgstr "재산세율을 유지하고 5년 동안 결산 수지가 균형 또는 흑자가 되도록 하세요."
+
+#. Stadterfolge, goal 34.
+msgid "Jobs Close to Home"
+msgstr "가까운 일자리"
+
+#. Stadterfolge, goal 34.
+msgid "At 20,000 residents, keep reported unemployment at or below 5% for three year-end reports."
+msgstr "인구 20,000명에서 세 번 연속 결산 시 실업률을 5% 이하로 유지하세요."
+
+#. Stadterfolge, goal 35.
+msgid "Broad Economy"
+msgstr "다양한 산업"
+
+#. Stadterfolge, goal 35.
+msgid "Have five industries each contribute at least 5% of the combined industry value and keep the largest below 35%."
+msgstr "다섯 업종의 가치가 각각 총 업종 가치의 5% 이상이 되고 가장 큰 업종은 35% 미만이 되도록 하세요."
+
+#. Stadterfolge, goal 36.
+msgid "Electronics Hub"
+msgstr "전자산업 중심지"
+
+#. Stadterfolge, goal 36.
+msgid "Increase electronics' share of combined industry value by ten percentage points within ten years."
+msgstr "10년 안에 총 업종 가치에서 전자산업 비중을 10%포인트 늘리세요."
+
+#. Stadterfolge, goal 37.
+msgid "Healthy Working Lives"
+msgstr "건강한 노동 인구"
+
+#. Stadterfolge, goal 37.
+msgid "Reach a workforce life expectancy of at least 75 years at three consecutive year-end reports."
+msgstr "세 번 연속 결산할 때 노동 인구의 기대수명을 75세 이상으로 올리세요."
+
+#. Stadterfolge, goal 38.
+msgid "Hospital Network"
+msgstr "병원망"
+
+#. Stadterfolge, goal 38.
+msgid "At 25,000 residents, supply three hospitals with power and water and fully fund health services."
+msgstr "인구 25,000명에서 병원 세 곳에 전력과 물을 공급하고 보건 예산을 전액 지원하세요."
+
+#. Stadterfolge, goal 39.
+msgid "Citywide Fire Protection"
+msgstr "폭넓은 소방 보호"
+
+#. Stadterfolge, goal 39.
+msgid "At 10,000 residents, reach at least medium fire coverage on 85% of developed tiles."
+msgstr "인구 10,000명에서 개발된 타일의 85%에 중간 등급 이상의 소방 서비스가 닿게 하세요."
+
+#. Stadterfolge, goal 40.
+msgid "Safer Streets"
+msgstr "안전한 거리"
+
+#. Stadterfolge, goal 40.
+msgid "Cut the crime value in the city graph by 25% from the previous year while maintaining population."
+msgstr "인구를 유지하며 도시 그래프의 범죄 지표를 전년 대비 25% 낮추세요."
+
+#. Stadterfolge, goal 41.
+msgid "Crisis Manager"
+msgstr "위기 관리자"
+
+#. Stadterfolge, goal 41.
+msgid "Win three different supplied scenarios."
+msgstr "게임에 포함된 서로 다른 시나리오 세 개를 승리로 마치세요."
+
+#. Stadterfolge, goal 42.
+msgid "Back on the Grid"
+msgstr "다시 연결된 도시"
+
+#. Stadterfolge, goal 42.
+msgid "After a disaster disrupts service, restore at least 95% power and water coverage within 30 game days."
+msgstr "재해로 공급이 끊긴 뒤 게임 내 30일 안에 전력과 급수의 보급률을 95% 이상으로 복구하세요."
+
+#. Stadterfolge, goal 43.
+msgid "Three Ways to the Neighbor"
+msgstr "이웃으로 가는 세 길"
+
+#. Stadterfolge, goal 43.
+msgid "Connect two areas you own across the same border by road, rail and highway in both directions."
+msgstr "소유한 두 구역의 같은 경계를 양쪽에서 도로, 철도, 고속도로로 연결하세요."
+
+#. Stadterfolge, goal 44.
+msgid "An Area Pays Its Way"
+msgstr "자립하는 구역"
+
+#. Stadterfolge, goal 44.
+msgid "Own at least three areas and close three years in a purchased area with a surplus after administration costs."
+msgstr "세 구역 이상을 소유하고 매입한 구역에서 관리비를 뺀 뒤 세 번의 결산을 흑자로 마치세요."
+
+#. Stadterfolge, goal 45.
+msgid "City of Landmarks"
+msgstr "랜드마크의 도시"
+
+#. Stadterfolge, goal 45.
+msgid "Have four different reward buildings standing at the same time."
+msgstr "서로 다른 보상 건물 네 개를 동시에 유지하세요."
+
+#. Stadterfolge, goal 46.
+msgid "Liftoff!"
+msgstr "이륙!"
+
+#. Stadterfolge, goal 46.
+msgid "Witness a launch arcology lift off, as confirmed by the simulation."
+msgstr "시뮬레이션이 확인한 발사형 아콜로지의 이륙을 목격하세요."
+
+#. Stadterfolge, goal 47.
+msgid "Three Complementary Areas"
+msgstr "서로 보완하는 세 구역"
+
+#. Stadterfolge, goal 47.
+msgid "Develop at least 500 zoned building tiles in each of three owned areas with a different dominant use in each."
+msgstr "세 소유 구역에 각각 지정 용도 타일 500개를 개발하고 각 구역의 주된 용도를 다르게 하세요."
+
+#. Stadterfolge, goal 48.
+msgid "Historic City Hall"
+msgstr "역사적인 시청"
+
+#. Stadterfolge, goal 48.
+msgid "Keep a City Hall you built on the same site for 25 consecutive year-end reports."
+msgstr "직접 지은 시청을 같은 자리에 둔 채 25번 연속 결산하세요."
+
+#. Stadterfolge, goal 49.
+msgid "Classic Revival"
+msgstr "고전 도시의 부활"
+
+#. Stadterfolge, goal 49.
+msgid "Grow a city imported from SimCity Classic by 30% above its population at import."
+msgstr "심시티 클래식에서 가져온 도시의 인구를 가져왔을 때보다 30% 늘리세요."
+
+#. Stadterfolge, goal 50.
+msgid "Fire Under Control"
+msgstr "불길 진압"
+
+#. Stadterfolge, goal 50.
+msgid "Dispatch firefighters when at least ten tiles are burning and extinguish all burning tiles within 30 game days."
+msgstr "열 타일 이상이 불탈 때 소방대를 보내고 게임 내 30일 안에 모든 불을 끄세요."
+
+#: src/ui/shared/city_open_dialog.gd
+msgid "Move the local save file “%s” to the trash?"
+msgstr "로컬 저장 파일 ‘%s’을(를) 휴지통으로 이동할까요?"
+
+#: src/ui/shared/city_open_dialog.gd
+msgid "Could not move “%s” to the trash."
+msgstr "‘%s’을(를) 휴지통으로 이동할 수 없습니다."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Reset"
+msgstr "초기화"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Reset achievements"
+msgstr "도시 업적 초기화"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Do you really want to reset all achievements?"
+msgstr "모든 업적을 초기화하시겠습니까?"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "This resets the global overview. Achievements stored in your cities are kept."
+msgstr "전체 현황이 처음부터 다시 시작됩니다. 각 도시에 저장된 업적은 유지됩니다."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not reset achievements."
+msgstr "도시 업적을 초기화할 수 없습니다."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "New folder"
+msgstr "새 폴더"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Create folder"
+msgstr "폴더 만들기"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Enter a valid name."
+msgstr "유효한 이름을 입력하세요."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "That name is already in use."
+msgstr "이미 사용 중인 이름입니다."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not create the folder."
+msgstr "폴더를 만들 수 없습니다."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not rename the item."
+msgstr "항목의 이름을 바꿀 수 없습니다."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not keep the Cloud link. The name was not changed."
+msgstr "클라우드 연결을 유지할 수 없어 기존 이름을 그대로 두었습니다."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "The item was renamed, but its Cloud link could not be updated."
+msgstr "항목의 이름은 바뀌었지만 클라우드 연결을 갱신할 수 없습니다."
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Move the folder “%s” and all its contents to the trash?"
+msgstr "‘%s’ 폴더와 그 안의 모든 항목을 휴지통으로 옮기시겠습니까?"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "site contains a protected tile"
+msgstr "건설 부지에 보호 구역이 포함되어 있습니다"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Sort by"
+msgstr "정렬 기준"
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Alphabetical"
+msgstr "이름순"
+
+msgid "Design city area terrain"
+msgstr "도시 구역 지형 설계"
+
+msgid "Design the terrain to see the price before buying."
+msgstr "구매하기 전에 지형을 설계하여 가격을 확인하세요."
+
+msgid "Terrain continues from neighboring areas along these edges: %s"
+msgstr "이 경계를 따라 이웃 구역의 지형이 이어집니다: %s"
+
+msgid "North"
+msgstr "북쪽"
+
+msgid "East"
+msgstr "동쪽"
+
+msgid "South"
+msgstr "남쪽"
+
+msgid "West"
+msgstr "서쪽"
+
+msgid "Required by the neighboring terrain. This water continues at the matching edge."
+msgstr "이웃 지형에 따라 결정됩니다. 물이 맞닿은 경계를 따라 이어집니다."

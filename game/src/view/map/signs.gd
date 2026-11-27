@@ -4,6 +4,7 @@ extends CityMapConstants
 @warning_ignore_start("integer_division")
 
 const ENAMEL_FONT_HEIGHTS := [7, 9, 11]
+const Callout := preload("res://src/view/map/city_sign_callout.gd")
 
 var map: CityMapControl
 var _sign_font: SystemFont
@@ -63,7 +64,8 @@ func _ensure_sign_entries() -> void:
 
 		return
 
-	var sign_texts := map.city.sign_texts()
+	var player_texts := map.city.sign_texts()
+	var sign_texts := player_texts.duplicate()
 	for incoming: Dictionary in RegionCampaign.incoming_connections(map.city.document):
 		var point: Vector2i = incoming.point
 		var kinds: PackedStringArray = []
@@ -84,6 +86,7 @@ func _ensure_sign_entries() -> void:
 	for index in sign_indices:
 		sign_values.append(index)
 		sign_values.append(sign_texts[index])
+		sign_values.append(player_texts.has(index))
 
 		if index < map.city.altitude_words.size():
 			sign_values.append(map.city.altitude_words[index])
@@ -107,14 +110,6 @@ func _ensure_sign_entries() -> void:
 	sign_entries_city = map.city
 	sign_entries_zoom = map.zoom_factor
 	sign_cache_build_count += 1
-	var view_index := sign_view_index(map.zoom_factor)
-	var configuration := Renderer.view_configuration(view_index)
-	var divisor := configuration.divisor
-	# each tile routine passes the bottom of the ground sprite, and the sign
-	# painter FUN_0044d9a0 moves up half a tile: the center of the tile
-	var anchor_drop := Vector2(0, (configuration.tile_height - configuration.half_height) * divisor)
-	var font := _get_sign_font()
-	var font_size := _em_size(font, ENAMEL_FONT_HEIGHTS[view_index])
 	var positions: Array[Vector2i] = []
 
 	for index in sign_indices:
@@ -137,31 +132,19 @@ func _ensure_sign_entries() -> void:
 		if label_text.is_empty():
 			continue
 
-		var polygon := Renderer.tile_polygon(map.city, x, y)
-
+		var polygon := Renderer.terrain_surface_polygon(map.city, x, y)
 		if polygon.size() != 4:
 			continue
 
-		var native_width := ceilf(font.get_string_size(
-			label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(font_size)
-		).x)
-		var anchor := polygon[0] + anchor_drop
-		var source_multiplier := maxf(1.0, 1.0 / map.zoom_factor)
-		var layout := sign_layout(
-			anchor, native_width * source_multiplier,
-			view_index, source_multiplier,
-		)
-		var bounds := layout.bounds(source_multiplier)
 		var sign_entry := Entry.new()
-		sign_entry.key = map.city.index_of(x, y)
-		sign_entry.anchor = anchor
+		sign_entry.key = entry.y
 		sign_entry.label = label_text
-		sign_entry.text_width = native_width
-		sign_entry.bounds = Rect2i(
-			Vector2i(floori(bounds.position.x), floori(bounds.position.y)),
-			Vector2i(ceili(bounds.size.x), ceili(bounds.size.y)),
-		)
-		sign_entry.draw_order = (x + y) * map_edge + y
+		sign_entry.draw_order = entry.x
+		sign_entry.callout = Callout.new()
+		sign_entry.callout.is_connection = not player_texts.has(entry.y)
+		sign_entry.anchor = (polygon[0] + polygon[1] + polygon[2] + polygon[3]) * 0.25
+		# The board is laid out in screen space after projecting this point.
+		sign_entry.bounds = Rect2i(Vector2i(sign_entry.anchor.floor()), Vector2i(2, 2))
 		sign_entries.append(sign_entry)
 
 
@@ -179,25 +162,15 @@ func _draw_signs(scale: float, offset: Vector2) -> void:
 	if not map.signs_visible or map.city == null or map.city_source.size.x <= map_edge:
 		return
 
-	_ensure_sign_entries()
-	var view_index := sign_view_index(map.zoom_factor)
-	var display_multiplier := sign_display_multiplier(map.zoom_factor) * map.map_pixel_ratio
-	if AppUiTheme.selected == "classic_dos":
-		for entry in sign_entries:
-			_draw_dos_sign(entry, (offset + entry.anchor * scale).round(), display_multiplier)
+	var zoom := scale / maxf(0.001, map.map_pixel_ratio)
+	if zoom <= 0.1:
 		return
-	atlas.prepare(map, sign_entries, view_index, artwork_density, _get_sign_font())
+	_ensure_sign_entries()
+	var viewport_rect := map.camera._camera_rect()
 	for entry in sign_entries:
-		if not Rect2(entry.bounds).intersects(map.camera.visible_source_rect()):
-			continue
-		var slot: CitySignAtlas.Slot = atlas.slots.get(entry.label)
-		if slot == null:
-			continue
 		var origin := (offset + entry.anchor * scale).round()
-		map.draw_texture_rect_region(atlas.pages[slot.page].get_texture(),
-			Rect2(origin + slot.bounds.position * display_multiplier,
-				Vector2(slot.region.size) / artwork_density * display_multiplier), slot.region)
-		draw_text(map, entry, slot, origin, display_multiplier, view_index)
+		if viewport_rect.has_point(origin):
+			entry.callout.draw(map, entry.label, origin, viewport_rect, zoom)
 
 
 func draw_text(canvas: CanvasItem, entry: Entry, slot: CitySignAtlas.Slot, origin: Vector2, multiplier: float, view: int) -> void:
@@ -239,7 +212,7 @@ static func sign_view_index(zoom: float) -> int:
 
 
 static func sign_display_multiplier(zoom: float) -> float:
-	return maxf(1.0, zoom)
+	return zoom
 
 
 static func sign_layout(
@@ -282,6 +255,7 @@ func _get_sign_font() -> Font:
 
 
 class Entry extends RefCounted:
+	var callout: Callout
 	var key: int
 	var anchor: Vector2
 	var label: String
@@ -303,22 +277,3 @@ class Layout extends RefCounted:
 		var rect := panel.merge(post).grow(padding)
 		var start := rect.position.floor()
 		return Rect2(start, rect.end.ceil() - start)
-
-
-func _draw_dos_sign(entry: Entry, origin: Vector2, multiplier: float) -> void:
-	var font := AppUiTheme.current().default_font
-	var font_size := maxi(7, roundi(11 * multiplier))
-	var width := ceilf(font.get_string_size(entry.label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
-	var height := ceilf(font.get_height(font_size))
-	var panel := Rect2(origin + Vector2(-width * 0.5 - 3, -height - 28 * multiplier), Vector2(width + 6, height + 4))
-	panel.position = panel.position.round()
-	if not panel.expand(origin).intersects(Rect2(Vector2.ZERO, map.size)):
-		return
-	map.draw_line(origin, Vector2(origin.x, panel.end.y), Color("808080"), maxf(1, multiplier))
-	map.draw_rect(panel, Color("c0c0c0"))
-	map.draw_line(panel.position, Vector2(panel.end.x, panel.position.y), Color.WHITE)
-	map.draw_line(panel.position, Vector2(panel.position.x, panel.end.y), Color.WHITE)
-	map.draw_line(Vector2(panel.position.x, panel.end.y), panel.end, Color("404040"))
-	map.draw_line(Vector2(panel.end.x, panel.position.y), panel.end, Color("404040"))
-	map.draw_string(font, panel.position + Vector2(3, 2 + font.get_ascent(font_size)), entry.label,
-		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color.BLACK)

@@ -12,6 +12,37 @@ const WATERED_TERRAIN := 0x1d3
 const WHITE_PALETTE_INDEX := 0xff
 
 
+static func clean_wireframe(source: Image, indexed: bool) -> Image:
+	# Some original wireframes contain one or two disconnected grey pixels.
+	# Correct only that exact monochrome wireframe pattern, never pipe art,
+	# source sprite data, SCURK edits with additional colors, or global grey tones.
+	if source == null:
+		return source
+	var specks: Array[Vector2i] = []
+	var wire_color := Color.TRANSPARENT
+	for y in source.get_height():
+		for x in source.get_width():
+			var pixel := source.get_pixel(x, y)
+			if pixel.a < 0.5:
+				continue
+			var index := roundi(pixel.r * 255)
+			var grey := index in [155, 156] if indexed else (is_equal_approx(pixel.r, pixel.g) and is_equal_approx(pixel.g, pixel.b) and index in [199, 215])
+			if grey:
+				specks.append(Vector2i(x, y))
+				if specks.size() > 2:
+					return source
+			elif wire_color.a == 0:
+				wire_color = pixel
+			elif not pixel.is_equal_approx(wire_color):
+				return source
+	if specks.is_empty() or wire_color.a == 0:
+		return source
+	var result := source.duplicate() as Image
+	for point in specks:
+		result.set_pixelv(point, Color.TRANSPARENT)
+	return result
+
+
 static func create_image(
 	city: CityState,
 	palette: Sc2Palette,
@@ -22,7 +53,8 @@ static func create_image(
 	show_subways := true, show_water_mains := true,
 	transparent_background := false,
 	progress := Callable(),
-	show_tunnels := true
+	show_tunnels := true,
+	tiles := Rect2i()
 ) -> AssetImageResult:
 	var map_edge: int = city.map_size if city != null else 128
 
@@ -45,13 +77,21 @@ static func create_image(
 	if not failure.is_empty():
 		return AssetImageResult.failure(failure)
 
-	if validate_required_assets:
+	var bounds := Rect2i(Vector2i.ZERO, Geometry.output_size_for_view(view_size, map_edge))
+
+	# `tiles` with an area paints only the pixels of those tiles
+	if tiles.has_area():
+		bounds = IsometricImageRender.tile_area_bounds(context, tiles, view_size, map_edge)
+
+		if not bounds.has_area():
+			return AssetImageResult.failure("the tile area has no image")
+	elif validate_required_assets:
 		var missing := context.builder.missing_sprites()
 
 		if not missing.is_empty():
 			return AssetImageResult.failure("required underground sprite %d is missing" % missing[0])
 
-	return IsometricImageRender.paint_whole_city(context, Geometry.output_size_for_view(view_size, map_edge),
+	return IsometricImageRender.paint_region(context, bounds,
 		Color.TRANSPARENT if transparent_background else Color8(WHITE_PALETTE_INDEX, WHITE_PALETTE_INDEX, WHITE_PALETTE_INDEX, 255),
 		palette.is_index_encoding and transparent_background, palette.is_index_encoding and not transparent_background, progress)
 
@@ -115,7 +155,6 @@ static func visual_signature(city: CityState, view_size: int, show_pipes := true
 		show_tunnels,
 		city.compass_rotation(),
 		city.chunk_revision("ALTM"),
-		city.chunk_revision("XQTR"),
 		city.chunk_revision("XTER"),
 		city.chunk_revision("XUND"),
 		city.masked_tile_flag_signature(0x30),

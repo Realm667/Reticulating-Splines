@@ -177,7 +177,7 @@ func _refresh_mask(entry: Entry) -> void:
 	entry.mask_epoch = app.static_render_state.epoch
 	var size := Vector2i(entry.visual.size)
 	var position := Vector2i(entry.visual.position)
-	var mask := app.moving_sprites.effect_occluder_mask(position, size, entry.tile, app.static_render.city_view_size())
+	var mask := app.moving_sprites.effect_occluder_mask(position, size, entry.tile, app.static_render.city_view_size(), entry.overlay == 0xff)
 	var image := entry.original
 	if mask != null:
 		image = entry.original.duplicate()
@@ -186,6 +186,18 @@ func _refresh_mask(entry: Entry) -> void:
 			var clipped := CityIsometricRenderer.occlude_dynamic_with_mask(frame, mask, position).image
 			image.blit_rect(clipped, Rect2i(Vector2i.ZERO, size), Vector2i(0, size.y * phase))
 	entry.visual.texture = ImageTexture.create_from_image(image)
+
+
+func invalidate_occlusion(changes: Array[Rect2i]) -> bool:
+	var invalidated := false
+	for entry: Entry in entries.values():
+		var bounds := Rect2i(Vector2i(entry.visual.position), Vector2i(entry.visual.size))
+		for changed in changes:
+			if bounds.intersects(changed):
+				entry.mask_epoch = -1
+				invalidated = true
+				break
+	return invalidated
 
 
 class Entry extends RefCounted:

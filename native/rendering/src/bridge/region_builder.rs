@@ -170,6 +170,17 @@ fn artwork_image(value: &Variant) -> Result<Sprite, String> {
     })
 }
 
+fn registered_building(id: i64, view: i32) -> bool {
+    let base = if (i64::from(sc2k_render::variants::FIRST)..i64::from(sc2k_render::variants::EXACT + 2 * sc2k_render::variants::SPAN))
+        .contains(&id)
+    {
+        id % i64::from(sc2k_render::variants::SPAN)
+    } else {
+        id
+    };
+    (i64::from(view * 500) + 112..=i64::from(view * 500) + 255).contains(&base)
+}
+
 fn city(d: &VarDictionary) -> Result<City, String> {
     let mut c = City {
         edge: int(d, "edge", 0) as i32,
@@ -187,22 +198,9 @@ fn city(d: &VarDictionary) -> Result<City, String> {
         traffic: bytes(d, "traffic"),
         dispatch: HashMap::new(),
         expanded: HashMap::new(),
-        quarter: Vec::new(),
+        former_buildings: HashMap::new(),
     };
 
-    let quarter = bytes(d, "quarter_terrain");
-    if !quarter.is_empty() {
-        if quarter.len() != 16 + (c.edge * c.edge) as usize * 8 || &quarter[..4] != b"QTR1" {
-            return Err("Invalid quarter-height terrain dimensions.".into());
-        }
-        c.quarter = quarter[16..]
-            .chunks_exact(8)
-            .map(|q| std::array::from_fn(|k| u16::from_be_bytes([q[k * 2], q[k * 2 + 1]]) as i16))
-            .collect();
-        if c.quarter.iter().flatten().any(|q| !(0..=128).contains(q)) {
-            return Err("Invalid quarter-height terrain heights.".into());
-        }
-    }
     let records = ints(d, "expanded");
     for record in records.chunks_exact(4) {
         let (kind, x, y, area) = (record[0], record[1], record[2], record[3]);
@@ -219,6 +217,7 @@ fn city(d: &VarDictionary) -> Result<City, String> {
         }
     }
     c.validate()?;
+    c.load_abandoned_history(&ints(d, "abandoned_history"));
     c.set_dispatch(&bytes(d, "things"));
     Ok(c)
 }
@@ -280,16 +279,13 @@ impl NativeCityRegionBuilder {
         result.set("edge", edge);
         result.set("full", full);
         for (channel, name, images) in [(0, "emission", emission), (1, "seasons", seasons)] {
-            if images.is_empty() && (channel != 1 || !core.terrain_models) {
+            if images.is_empty() {
                 continue;
             }
             let (sources, cache) = self
                 .auxiliary
                 .entry(channel)
                 .or_insert_with(|| (auxiliary_images(&images), Default::default()));
-            if channel == 1 {
-                core.extend_terrain_seasons(sources);
-            }
             let pixels = cache.update(edge, &core.atlas.slots, &core.sprites, sources);
             let masks: Array<Gd<Image>> = pages.iter().map(|&(x, y)| atlas_page(pixels, edge, x, y)).collect();
             result.set(name, &masks);
@@ -302,17 +298,14 @@ impl NativeCityRegionBuilder {
     /// A channel's masks are immutable until configure replaces the artwork.
     #[func]
     fn cached_auxiliary_atlas(&mut self, channel: i64, images: VarDictionary) -> Option<Gd<Image>> {
-        let core = self.core.as_ref()?;
-        if images.is_empty() && (channel != 1 || !core.terrain_models) {
+        if images.is_empty() {
             return None;
         }
+        let core = self.core.as_ref()?;
         let (sources, cache) = self
             .auxiliary
             .entry(channel)
             .or_insert_with(|| (auxiliary_images(&images), Default::default()));
-        if channel == 1 {
-            core.extend_terrain_seasons(sources);
-        }
         let pixels = cache.update(core.atlas.edge, &core.atlas.slots, &core.sprites, sources);
         Image::create_from_data(
             core.atlas.edge,
@@ -341,20 +334,16 @@ impl NativeCityRegionBuilder {
 
     #[func]
     fn auxiliary_raster(&mut self, bounds: Rect2i, images: VarDictionary, emission: bool) -> Option<Gd<Image>> {
-        let core = self.core.as_mut()?;
-        if images.is_empty() && (emission || !core.terrain_models) {
+        if images.is_empty() {
             return None;
         }
+        let core = self.core.as_mut()?;
         let rect = Rect::new(bounds.position.x, bounds.position.y, bounds.size.x, bounds.size.y);
         if !rect.area() {
             return None;
         }
         let draws = core.collect(rect).ok()?;
-        let mut masks = auxiliary_images(&images);
-        if !emission {
-            core.extend_terrain_seasons(&mut masks);
-        }
-        let pixels = sc2k_render::visual_auxiliary::raster(rect, &draws, &core.sprites.images, &masks, emission);
+        let pixels = sc2k_render::visual_auxiliary::raster(rect, &draws, &core.sprites.images, &auxiliary_images(&images), emission);
         Image::create_from_data(rect.w, rect.h, false, Format::RGBA8, &PackedByteArray::from(pixels.as_slice()))
     }
 
@@ -466,64 +455,11 @@ impl NativeCityRegionBuilder {
             let pack_atlas = int(&request, "atlas", 1) != 0;
             let mut core = Builder::new(city, config, sprites, (target as u32).to_be_bytes(), atlas_edge, pack_atlas)?;
             core.atlas.revision += previous_revision;
-            core.terrain_models = int(&request, "terrain_models", 0) != 0 || !core.city.quarter.is_empty();
-            core.quarter_networks = ints(&request, "quarter_networks");
-            if let Some(value) = request.get("underground_models") {
-                let packed = value
-                    .try_to::<PackedInt64Array>()
-                    .map_err(|_| "invalid underground model records")?;
-                if packed.len() % 16 != 0 {
-                    return Err("invalid underground model dimensions".into());
-                }
-                for row in packed.as_slice().chunks_exact(16) {
-                    let (original, replacement, baseline) = (row[0], row[14], row[15]);
-                    if row[1..14].iter().any(|h| !(-1600..=1600).contains(h))
-                        || !(9..=2048).contains(&baseline)
-                        || original / 500 != i64::from(view)
-                        || !(1_100_000_000..1_200_000_000).contains(&replacement)
-                        || !core.sprites.images.contains_key(&(replacement as u64 * 2))
-                    {
-                        return Err("invalid underground model image".into());
-                    }
-                    core.underground_models.insert(
-                        (original as i32, std::array::from_fn(|k| row[k + 1] as i16)),
-                        (replacement as i32, baseline as i16),
-                    );
-                }
-            }
-            if !core.quarter_networks.is_empty() && core.quarter_networks.len() != core.city.altitude.len() {
-                return Err("Invalid quarter-height network dimensions.".into());
-            }
-            for id in core.quarter_networks.iter().filter(|id| **id != 0) {
-                if !(1_000_000_000..1_100_000_000).contains(id) || !core.sprites.images.contains_key(&(*id as u64 * 2)) {
-                    return Err("Invalid quarter-height network image.".into());
-                }
-            }
 
             configure_artwork(&mut core, &request)?;
-            if let Some(value) = request.get("model_heights") {
-                let heights = value.try_to::<AnyDictionary>().map_err(|_| "invalid model heights")?;
-                for (id, value) in heights.iter_shared() {
-                    let id = id.try_to::<i32>().map_err(|_| "invalid model sprite ID")?;
-                    if id / 500 != view || !matches!(id % 500, 1..=4 | 14..=111) {
-                        return Err("invalid model sprite ID".into());
-                    }
-                    let values = value.try_to::<PackedFloat32Array>().map_err(|_| "invalid model height pixels")?;
-                    let sprite = core.sprites.images.get(&(id as u64 * 2)).ok_or("missing model sprite")?;
-                    if values.len() != (sprite.w * sprite.h) as usize
-                        || values
-                            .as_slice()
-                            .iter()
-                            .enumerate()
-                            .any(|(i, z)| sprite.rgba[i * 4 + 3] != 0 && (!z.is_finite() || !(0.0..=256.0).contains(z)))
-                    {
-                        return Err("invalid model height dimensions or values".into());
-                    }
-                    core.model_heights.insert(id, values.as_slice().to_vec());
-                }
-            }
             if let Some(value) = request.get("building_variants") {
                 let choices = value.try_to::<AnyDictionary>().map_err(|_| "invalid building variants")?;
+                core.sprites.variants.abandoned_percent = int(&request, "abandoned_percent", 0).clamp(0, 100) as u32;
                 core.sprites.variants.seed = int(&request, "building_mix_seed", 0) as u32;
                 core.sprites.variants.original_weight = int(&request, "building_original_weight", 50).clamp(0, 100) as u32;
                 for (id, values) in choices.iter_shared() {
@@ -558,7 +494,7 @@ impl NativeCityRegionBuilder {
                 for (key, value) in registrations.iter_shared() {
                     let id = key.try_to::<i64>().map_err(|_| "invalid sprite canvas registration")?;
                     let padding = value.try_to::<Vector3i>().map_err(|_| "invalid sprite canvas registration")?;
-                    if !(i64::from(view * 500) + 112..=i64::from(view * 500) + 255).contains(&id) {
+                    if !registered_building(id, view) {
                         return Err("invalid sprite canvas registration".into());
                     }
                     let key = id as u64 * 2;
@@ -584,7 +520,7 @@ impl NativeCityRegionBuilder {
                 for (id, value) in parcels.iter_shared() {
                     let id = id.try_to::<i64>().map_err(|_| "invalid parcel sprite")?;
                     let style = value.try_to::<PackedInt64Array>().map_err(|_| "invalid parcel style")?;
-                    if !(i64::from(view * 500) + 112..=i64::from(view * 500) + 255).contains(&id)
+                    if !registered_building(id, view)
                         || style.len() != 2
                         || !(0..=u32::MAX as i64).contains(&style[0])
                         || !(0..=6).contains(&style[1])
@@ -983,10 +919,6 @@ impl NativeCityRegionBuilder {
                     Image::create_from_data(s.w, s.h, false, Format::RGBA8, &PackedByteArray::from(s.rgba.as_slice()))
                         .expect("validated sprite dimensions")
                 });
-
-                if (1_400_000_000..2_200_000_000).contains(&d.image) && !image.has_meta("quarter_model") {
-                    image.set_meta("quarter_model", &true.to_variant());
-                }
 
                 images.push(&image.to_variant());
                 images.len() as i64 - 1

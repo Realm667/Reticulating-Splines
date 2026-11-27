@@ -4,6 +4,8 @@ extends RefCounted
 
 @warning_ignore_start("integer_division")
 
+enum EdgeWater { SEA = 1, FRESH_WATER = 2 }
+
 const GENERATOR_VERSION := 3
 const CHUNKS := ["ALTM", "XTER", "XBLD", "XZON", "XBIT", "XTXT", "MISC"]
 const RIVER_LAYOUTS := ["classic", "meander", "delta", "crossing", "branch", "rejoin", "valley"]
@@ -33,7 +35,16 @@ static func generate(template: Sc2File, position: Vector2i, origin: Vector2i,
 		GameLcgRandom.new(random.randi_range(1, 2147483646)), options.layout, options.features, true)
 	if not generated.ok:
 		return {"ok": false, "error": generated.error}
-	var boundaries := _boundaries(template, position, origin, neighbors)
+	var error := constrain(document, _boundaries(template, position, origin, neighbors),
+		template.misc_u32(Sc2MiscLayout.WATER_LEVEL), random.randi())
+	if not error.is_empty():
+		return {"ok": false, "error": error}
+	return {"ok": true, "error": "", "document": document, "layout": options.layout,
+		"features": options.features, "generator_version": GENERATOR_VERSION}
+
+
+static func constrain(document: Sc2File, boundaries: PackedInt32Array, sea_level: int, seed_value: int) -> String:
+	var edge := document.map_size
 	var original_altitude := document.find_chunk("ALTM").decoded_payload.duplicate()
 	var original_water := document.find_chunk("XBIT").decoded_payload.duplicate()
 	var chunks := {}
@@ -43,15 +54,14 @@ static func generate(template: Sc2File, position: Vector2i, origin: Vector2i,
 		"city": {"map_size": edge, "large_version": document.large_version,
 			"disaster_damage_class": -1, "chunks": chunks},
 		"randoms": PackedInt64Array([1, 1, 1]), "scripts": [null, null, null], "budget": 0,
-		"args": {"boundaries": boundaries, "sea_level": template.misc_u32(Sc2MiscLayout.WATER_LEVEL)}})
+		"args": {"boundaries": boundaries, "sea_level": sea_level}})
 	if not response.get("ok", false):
-		return {"ok": false, "error": str(response.get("error", "Region terrain generation failed."))}
+		return str(response.get("error", "Region terrain generation failed."))
 	for id: String in response.written:
 		if not document.find_chunk(id).set_decoded_payload(response.written[id], true):
-			return {"ok": false, "error": "Cannot store generated region terrain."}
-	_water_relief(document, boundaries, original_altitude, original_water, random.randi())
-	return {"ok": true, "error": "", "document": document, "layout": options.layout,
-		"features": options.features, "generator_version": GENERATOR_VERSION}
+			return "Cannot store generated region terrain."
+	_water_relief(document, boundaries, original_altitude, original_water, seed_value)
+	return ""
 
 
 static func _random_options(edge: int, random: RandomNumberGenerator) -> NewCityTerrain.Options:
@@ -115,9 +125,12 @@ static func _water_relief(document: Sc2File, boundaries: PackedInt32Array,
 		heights[index] = altitude[index * 2 + 1] & 31
 	for side in 4:
 		for along in edge:
+			var offset := (side * edge + along) * 5
+			if boundaries[offset] < 0:
+				continue
 			var point := _edge_point(side, along, 0, edge)
 			var index := point.x * edge + point.y
-			fixed[index] = (side * edge + along) * 5
+			fixed[index] = offset
 			floors[index] = heights[index]
 	# Distance envelope from the immutable border: carving cannot introduce a
 	# height jump or force a correction into an existing neighboring city.
@@ -144,7 +157,7 @@ static func _water_relief(document: Sc2File, boundaries: PackedInt32Array,
 	for side in 4:
 		for along in edge:
 			var offset := (side * edge + along) * 5
-			if boundaries[offset + 2] == 0:
+			if boundaries[offset] < 0 or boundaries[offset + 2] == 0:
 				continue
 			var level := boundaries[offset + 1]
 			var reach := maxf(4.0, minf(edge * 0.42, 96.0) * (0.8 + 0.55 * noise.get_noise_2d(along, side * edge)))
@@ -246,7 +259,8 @@ static func _water_relief(document: Sc2File, boundaries: PackedInt32Array,
 				var side := 0 if near.x < 0 else 2 if near.x >= edge else 1 if near.y < 0 else 3
 				var along := clampi(near.y if side % 2 == 0 else near.x, 0, edge - 1)
 				var offset := (side * edge + along) * 5
-				height = clampi(boundaries[offset] - clampi(boundaries[offset + 4], -1, 1), 0, 31)
+				height = (heights[index] if boundaries[offset] < 0
+					else clampi(boundaries[offset] - clampi(boundaries[offset + 4], -1, 1), 0, 31))
 			if height > heights[index]:
 				mask |= TerrainEditConstants.NEIGHBOR_MASKS[adjacent]
 		var shape: int = TerrainEditConstants.TERRAIN_SHAPES[mask]
@@ -341,6 +355,36 @@ static func _boundaries(template: Sc2File, position: Vector2i, origin: Vector2i,
 			var slope := int(sample[0]) - int(previous[0]) if neighboring else int(previous[0]) - int(sample[0])
 			result.append_array(PackedInt32Array([sample[0], sample[1], sample[2], sample[3], slope]))
 	return result
+
+
+static func neighbor_boundaries(edge: int, neighbors: Dictionary) -> PackedInt32Array:
+	var result := PackedInt32Array()
+	var corners := {}
+	for side in 4:
+		var source: Sc2File = neighbors.get(side)
+		for along in edge:
+			var point := _edge_point(side, along, 0, edge)
+			if source == null or corners.has(point):
+				result.append_array(PackedInt32Array([-1, 0, 0, 0, 0]))
+				continue
+			var facing := (side + 2) % 4
+			var sample := _sample(source, _edge_point(facing, along, 0, edge))
+			var inland := _sample(source, _edge_point(facing, along, 1, edge))
+			# Water placed on top of dry ground has no depth in ALTM.
+			var wet := int(sample[2] != 0 and sample[1] > sample[0])
+			result.append_array(PackedInt32Array([sample[0], sample[1], wet,
+				sample[3] if wet else 0, sample[0] - inland[0]]))
+			if along == 0 or along == edge - 1:
+				corners[point] = true
+	return result
+
+
+static func edge_water(boundaries: PackedInt32Array) -> int:
+	var water := 0
+	for offset in range(0, boundaries.size(), 5):
+		if boundaries[offset + 2] == 1:
+			water |= EdgeWater.SEA if boundaries[offset + 3] == 1 else EdgeWater.FRESH_WATER
+	return water
 
 
 static func _edge_point(side: int, along: int, depth: int, edge: int) -> Vector2i:

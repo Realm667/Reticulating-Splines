@@ -11,6 +11,9 @@ class FakeCloud extends Node:
 	func snapshot() -> Dictionary:
 		return data.duplicate(true)
 
+	func favorite_scope() -> String:
+		return "fake|" + str(data.account.get("email", ""))
+
 	func is_enabled(_path: String) -> bool:
 		return enabled
 
@@ -73,6 +76,7 @@ func _run() -> void:
 	root.add_child(shell)
 	var window := shell.content
 	window.bind(service)
+	await _standalone_navigation(shell, service)
 	assert(window.account_form.visible and not window.account_info.visible)
 	assert(window.cloud_enabled.disabled)
 	window.email.text = " test@example.invalid "
@@ -152,6 +156,68 @@ func _run() -> void:
 	quit()
 
 
+func _standalone_navigation(shell: CloudWindow, service: FakeCloud) -> void:
+	var panel := shell.content
+	assert(panel.sections.current_tab == 0, "Signed-out users start at the account form")
+	assert(panel.sections.is_tab_disabled(1) and panel.sections.is_tab_disabled(2))
+	assert(not panel._code_help.visible and panel._reset_action.visible)
+	for page in panel.sections.get_children():
+		assert(page is ScrollContainer and page.follow_focus)
+		_assert_single_scroll(page)
+	assert(panel.saves.auto_height and panel.devices.auto_height,
+		"Lists must grow with their page instead of adding another wheel-scroll region")
+	root.size = Vector2i(800, 720)
+	shell.open()
+	shell.size = Vector2i(760, 620)
+	for frame in 6:
+		await process_frame
+	var page := panel._section_scrolls[0]
+	panel.submit.grab_focus()
+	for frame in 4:
+		await process_frame
+	assert(page.get_global_rect().encloses(panel.submit.get_global_rect()), "Keyboard focus reveals the whole account action in its sole scroll area")
+	assert(Rect2(Vector2.ZERO, Vector2(shell.size) / shell.content_scale_factor).encloses(panel.close_action.get_global_rect()), "Close remains outside the scrolling content")
+	var previous_locale := TranslationServer.get_locale()
+	for locale in AppLocalization.codes():
+		AppLocalization.select(locale)
+		shell.size = Vector2i(396, 520)
+		for frame in 6:
+			await process_frame
+		for index in 3:
+			assert(panel.sections.get_tab_title(index) == tr(["Account", "Cloud saves", "Devices"][index]), "Navigation follows language changes")
+		panel.submit.grab_focus()
+		page.ensure_control_visible(panel.submit)
+		for frame in 4:
+			await process_frame
+		assert(page.get_global_rect().encloses(panel.submit.get_global_rect()), "Account actions remain reachable in a narrow translated form")
+		assert(panel.get_combined_minimum_size().x <= 396, "Translated navigation must fit a narrow window")
+	AppLocalization.select(previous_locale)
+	panel.auth_mode.select(2)
+	panel._show_auth_fields()
+	assert(panel._code_help.visible and not panel._reset_action.visible and not panel.password.visible)
+	panel.auth_mode.select(0)
+	panel._show_auth_fields()
+	service.data.account = {"email": "navigation@example.invalid"}
+	for index in 30:
+		service.data.devices.append({"id": str(index), "name": "Device %d" % index})
+	panel.refresh()
+	assert(not panel.sections.is_tab_disabled(1) and not panel.sections.is_tab_disabled(2))
+	panel.sections.current_tab = 2
+	service.changed.emit()
+	assert(panel.sections.current_tab == 2, "Refresh preserves the selected management page")
+	service.data.account = {}
+	service.data.devices = []
+	panel.refresh()
+	assert(panel.sections.current_tab == 0 and panel.sections.is_tab_disabled(2), "Signing out returns to Account")
+	shell.hide()
+
+
+func _assert_single_scroll(node: Node) -> void:
+	for child in node.get_children():
+		assert(not child is ScrollContainer, "Account pages cannot contain nested scroll containers")
+		_assert_single_scroll(child)
+
+
 func _file_dialogs(service: FakeCloud) -> void:
 	AppPaths._root = OS.get_temp_dir().path_join("cloud-dialog-test-" + Crypto.new().generate_random_bytes(8).hex_encode())
 	service.data.saves = [{"id": "a", "head": "r1", "name": "City A", "deleted_at": null, "metadata": {"year": 1950, "population": 1200}}]
@@ -164,22 +230,39 @@ func _file_dialogs(service: FakeCloud) -> void:
 	await process_frame
 	var local_path := picker.current_path
 	picker.select_source(1)
+	picker.size = Vector2i(390, 520)
+	for frame in 6:
+		await process_frame
 	await process_frame
 	assert(picker.cloud_panel.visible and not picker.get_ok_button().visible)
 	assert(not picker._body.visible and picker.cloud_panel.saves.item_count == 1)
+	assert(picker.cloud_panel.library != null and not picker.cloud_panel.saves.visible, "Cloud uses the same city-table interaction")
+	var cloud_item := picker.cloud_panel.library.get_root().get_first_child()
+	assert(cloud_item.get_button(0, 0).get_image().get_pixel(9, 9).a < 0.1, "An inactive favorite is an outline")
+	picker.cloud_panel.library._star_clicked(cloud_item, 0, 0, MOUSE_BUTTON_LEFT)
+	await process_frame
+	assert(CityFavorites.new(picker.favorites.path).contains(CityFavorites.cloud_key(service, "a")), "Cloud city favorites persist per account")
+	cloud_item = picker.cloud_panel.library.get_root().get_first_child()
+	assert(cloud_item.get_button(0, 0).get_image().get_pixel(9, 9).a > 0.9, "An active favorite has a filled center")
 	assert(picker.cloud_panel.actions.download.get_parent() == picker.cloud_panel.browser_footer,
 		"Load and version selection stay outside the scrollable library")
 	assert(picker.cloud_panel.get_combined_minimum_size().x <= 396, "Embedded Cloud controls fit a narrow touchscreen")
+	assert(picker.get_cancel_button().get_global_rect().end.y <= picker.size.y / picker.content_scale_factor, "Cloud library cannot push Close outside the dialog")
 	picker.cloud_panel.password.text = "clear-on-source-switch"
 	picker.select_source(0)
 	assert(picker.cloud_panel.password.text.is_empty())
 	assert(picker.current_path == local_path and picker.get_ok_button().visible and picker._body.visible)
+	picker.set_scenario_mode(true)
+	picker.select_source(1)
+	assert(not picker.sources.visible and not picker.cloud_panel.visible and picker.get_ok_button().visible,
+		"Scenario selection never enters the Cloud library")
+	assert(picker.save_list.columns == CitySaveList.TITLES.size() - 1, "Scenario table excludes Cloud availability")
+	picker.set_scenario_mode(false)
+	assert(picker.sources.visible and picker.save_list.columns == CitySaveList.TITLES.size())
 	picker.select_source(1)
 	var loaded: Array = []
 	picker.file_selected.connect(func(path: String) -> void: loaded.append(path))
-	picker.cloud_panel.saves.select(0)
-	await picker.cloud_panel._select_save(0)
-	await picker.cloud_panel._choose_download()
+	await picker.cloud_panel._activate_save(0)
 	assert(loaded.size() == 1 and not picker.visible, "Cloud load returns a verified local path through the normal city loader")
 	assert(Sc2File.load_path(loaded[0]).is_valid())
 	assert(str(loaded[0]).begins_with(AppPaths.path("cloud") + "/"), "Cloud downloads stay outside the local city library")
@@ -195,6 +278,9 @@ func _file_dialogs(service: FakeCloud) -> void:
 	for frame in 6:
 		await process_frame
 	assert(save.size.x <= 396 and save.size.y <= 552, "Wrapped Cloud help cannot inflate the save dialog")
+	var layout_bounds := Rect2(Vector2.ZERO, Vector2(save.size) / save.content_scale_factor)
+	for control in [save.manage, save.get_ok_button(), save.cloud_enabled, save.get_cancel_button()]:
+		assert(layout_bounds.encloses(control.get_global_rect()), "Save footer actions remain inside a narrow window: %s" % control.get_global_rect())
 	var layout_height := save.size.y / save.content_scale_factor
 	assert(save.cloud_enabled.get_global_rect().end.y < layout_height,
 		"Cloud controls must fit: %s / %s; body=%s; root=%s; max=%s; embedded=%s; native=%s" % [save.cloud_enabled.get_global_rect(), save.size, save.get_vbox().size, root.size, save.max_size, save.is_embedded(), save.force_native])

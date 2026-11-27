@@ -81,17 +81,25 @@ func adjacent(owner: String, position: Vector2i) -> bool:
 	return false
 
 
+func available_to(owner: String, position: Vector2i) -> bool:
+	return RegionRules.contains(edge, position) and not owners.has(RegionRules.key(position)) and adjacent(owner, position)
+
+
+func neighbors_of(position: Vector2i) -> Dictionary:
+	var neighbors := {}
+	for side in RegionRules.DIRECTIONS.size():
+		var neighbor := RegionRules.key(position + RegionRules.DIRECTIONS[side])
+		if documents.has(neighbor):
+			neighbors[side] = documents[neighbor]
+	return neighbors
+
+
 func offer(position: Vector2i) -> Dictionary:
 	var id := RegionRules.key(position)
 	if not RegionRules.contains(edge, position) or owners.has(id):
 		return failure("This city area is not available.")
 	if not offers.has(id):
-		var neighbors := {}
-		for side in RegionRules.DIRECTIONS.size():
-			var neighbor := RegionRules.key(position + RegionRules.DIRECTIONS[side])
-			if documents.has(neighbor):
-				neighbors[side] = documents[neighbor]
-		var generated := RegionTerrain.generate(template, position, origin, seed_value, neighbors)
+		var generated := RegionTerrain.generate(template, position, origin, seed_value, neighbors_of(position))
 		if not generated.get("ok", false):
 			return generated
 		var document: Sc2File = generated.document
@@ -104,10 +112,6 @@ func offer(position: Vector2i) -> Dictionary:
 			var expanded_error := ExpandedRules.enable(document)
 			if not expanded_error.is_empty():
 				return failure(expanded_error)
-		if QuarterTerrain.enabled(template):
-			var quarter_error:=QuarterTerrain.enable(CityState.from_document(document))
-			if not quarter_error.is_empty():
-				return failure(quarter_error)
 		offers[id] = document
 		revision += 1
 	var report := terrain_price(offers[id])
@@ -166,11 +170,14 @@ func commitments(owner: String) -> int:
 	return total
 
 
-func purchase(owner: String, position: Vector2i, day: int, external_debt := 0) -> Dictionary:
+func purchase(owner: String, position: Vector2i, day: int, external_debt := 0, terrain_candidate: Sc2File = null) -> Dictionary:
 	var id := RegionRules.key(position)
-	if not RegionRules.contains(edge, position) or owners.has(id) or not adjacent(owner, position) or not offers.has(id):
+	if not available_to(owner, position):
 		return failure("Choose an available city area next to your own territory.")
-	var price := int(terrain_price(offers[id]).price)
+	var landscape: Sc2File = offers.get(id) if terrain_candidate == null or multiplayer else terrain_candidate
+	if landscape == null or not landscape.is_valid() or landscape.map_size != template.map_size:
+		return failure("This city area is not available.")
+	var price := int(terrain_price(landscape).price)
 	var check := RegionRules.purchase_check(own_funds(owner), own_debt(owner) + external_debt,
 		commitments(owner), price, own_count(owner))
 	if not check.ok:
@@ -180,7 +187,7 @@ func purchase(owner: String, position: Vector2i, day: int, external_debt := 0) -
 	# metadata, so copy only the generated terrain into a fresh founding template.
 	var terrain := EmptyCityTemplate.create(source.map_size)
 	for chunk_id: String in RegionTerrain.CHUNKS:
-		terrain.find_chunk(chunk_id).set_decoded_payload(offers[id].find_chunk(chunk_id).decoded_payload, true)
+		terrain.find_chunk(chunk_id).set_decoded_payload(landscape.find_chunk(chunk_id).decoded_payload, true)
 	var founded := NewCitySetup.create(terrain, "New City", source.sc2x_metadata.mayor_name,
 		clampi(source.misc_u32(Sc2MiscLayout.DIFFICULTY), 1, 3),
 		int(source.misc_u32(Sc2MiscLayout.START_YEAR)), SimRandom.new(seed_value ^ (position.x * 31 + position.y + 1)))
@@ -298,6 +305,7 @@ static func clear_neighbors(document: Sc2File) -> void:
 
 static func clean_copy(document: Sc2File) -> Sc2File:
 	var copy := document.duplicate_document(true)
+	copy.sc2x_extra_entries.erase(CityAchievementLedger.ENTRY)
 	for entry: String in copy.sc2x_extra_entries.keys():
 		if entry == ENTRY or entry == TEMPLATE_ENTRY or entry == "multiplayer.json" or entry.begins_with(PREFIX):
 			copy.sc2x_extra_entries.erase(entry)

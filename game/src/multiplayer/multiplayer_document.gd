@@ -32,6 +32,7 @@ func capture(document: Sc2File, shared: MultiplayerDocument = null, shared_ids: 
 	# Never expose the private session/reconnect identities as a public extra.
 	extras.sc2x_extra_entries = extras.sc2x_extra_entries.duplicate()
 	extras.sc2x_extra_entries.erase("multiplayer.json")
+	extras.sc2x_extra_entries.erase(CityAchievementLedger.ENTRY)
 	for entry: String in extras.sc2x_extra_entries.keys():
 		if entry == RegionCampaign.ENTRY or entry == RegionCampaign.TEMPLATE_ENTRY or entry.begins_with(RegionCampaign.PREFIX):
 			extras.sc2x_extra_entries.erase(entry)

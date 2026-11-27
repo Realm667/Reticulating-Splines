@@ -32,7 +32,8 @@ func matches(options: NewCityTerrain.Options) -> bool:
 	return preview_document != null and preview_options.same_values(options)
 
 
-func generate_preview(options: NewCityTerrain.Options, advance_seed: bool) -> PreviewResult:
+func generate_preview(options: NewCityTerrain.Options, advance_seed: bool,
+		region_boundaries := PackedInt32Array()) -> PreviewResult:
 	if int(options.size) not in Sc2File.MAP_SIZES:
 		return PreviewResult.failure("Unsupported city size", "size")
 
@@ -66,6 +67,12 @@ func generate_preview(options: NewCityTerrain.Options, advance_seed: bool) -> Pr
 
 	if not generated.ok:
 		return PreviewResult.failure(generated.error, "terrain")
+
+	if not region_boundaries.is_empty():
+		var error := RegionTerrain.constrain(document, region_boundaries,
+			document.misc_u32(Sc2MiscLayout.WATER_LEVEL), preview_process_start)
+		if not error.is_empty():
+			return PreviewResult.failure(error, "terrain")
 
 	var preview_city := CityModel.from_document(document)
 

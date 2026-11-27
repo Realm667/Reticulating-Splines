@@ -31,8 +31,6 @@ var tile_reuses := 0
 var error := ""
 var _layout: Array = []
 var _revision := -1
-var quarter_models := QuarterNetworkModels.new()
-var underground_models := UndergroundModels.new()
 
 
 static func tile_cache_limit() -> int:
@@ -118,16 +116,9 @@ func prepare(city: CityState, palette: Sc2Palette, sprites: Sc2SpriteArchive, vi
 	if city == null or not city.is_valid() or palette == null or not palette.is_valid() or sprites == null or not sprites.is_valid():
 		return "invalid native region assets"
 
-	var model_underground := (sprites.visual_models_enabled or not city.quarter_heights.is_empty()) \
-		and (mode==CityViewMode.Mode.UNDERGROUND or city.visible_altitude_levels<32)
 	var layout := [city.map_size, city.visible_altitude_levels, city.compass_rotation(),
 		view, mode, pipes, subways, water_mains, palette, sprites, pack_atlas, special_overlays, animation_phase, tunnels,
-		with_artwork, hd_effects, sprites.visual_revision]
-	if not city.quarter_heights.is_empty():
-		layout.append(city.document.find_chunk("XQTR").mutation_revision)
-		layout.append(city.document.find_chunk("XBLD").mutation_revision)
-	if model_underground:
-		layout.append(city.mirror_signature(["XUND","ALTM","XTER"]))
+		with_artwork, hd_effects, sprites.visual_revision, sprites.abandoned_percent]
 	var configuration := CityIsometricRenderer.view_configuration(view)
 
 	if configuration == null:
@@ -141,6 +132,8 @@ func prepare(city: CityState, palette: Sc2Palette, sprites: Sc2SpriteArchive, vi
 		for id: int in sprites.entries_by_id:
 			if (id >= configuration.sprite_base and id < configuration.sprite_base + 500) or (id >= ExpandedRules.FIRST_SPRITE and id < ExpandedRules.FIRST_SPRITE + 1500 and (id - ExpandedRules.FIRST_SPRITE) / 500 == view) or (id >= BuildingVariants.FIRST and id % BuildingVariants.SPAN / 500 == view):
 				artwork[id] = CityIsometricRenderer.sprite_image(sprites, palette, images, id, false)
+				if mode == CityViewMode.Mode.UNDERGROUND and id % 500 >= 0x131 and id % 500 <= 0x13e:
+					artwork[id] = CityUndergroundView.clean_wireframe(artwork[id], palette.is_index_encoding)
 		if (sprites.visual_nature_enabled or sprites.visual_terrain_enabled) and mode == CityViewMode.Mode.CITY:
 			for id: int in sprites.visual_nature:
 				var shadow_template := id >= CityNatureArtwork.SHADOW_FIRST and id < CityNatureArtwork.SHADOW_FIRST + 6
@@ -155,6 +148,7 @@ func prepare(city: CityState, palette: Sc2Palette, sprites: Sc2SpriteArchive, vi
 			if id / 500 == view:
 				variants[id] = sprites.building_variants[id]
 		request["building_variants"] = variants
+		request["abandoned_percent"] = sprites.abandoned_percent
 		request["building_mix_seed"] = sprites.building_mix_seed
 		request["building_original_weight"] = sprites.building_original_weight
 		var registrations: Dictionary[int, Vector3i] = {}
@@ -168,23 +162,6 @@ func prepare(city: CityState, palette: Sc2Palette, sprites: Sc2SpriteArchive, vi
 				if artwork.has(id):
 					parcels[id] = sprites.parcel_styles[id]
 		request["parcel_styles"] = parcels
-		var model_heights: Dictionary[int, PackedFloat32Array] = {}
-		if sprites.visual_models_enabled:
-			for id: int in sprites.network_model_heights:
-				if id / 500 == view:
-					model_heights[id] = sprites.network_model_heights[id]
-		request["model_heights"] = model_heights
-		request["terrain_models"] = int(sprites.visual_models_enabled and mode == CityViewMode.Mode.CITY)
-		if model_underground:
-			var design := sprites.network_model_palette if sprites.network_model_palette!=null else palette
-			var underground := underground_models.prepare(city,palette,view,design)
-			artwork.merge(underground.images)
-			request["underground_models"]=underground.replacements
-		if not city.quarter_heights.is_empty() and mode == CityViewMode.Mode.CITY:
-			var prepared:=quarter_models.prepare(city,sprites,palette,view)
-			artwork.merge(prepared.images)
-			_emission.merge(prepared.emission)
-			request["quarter_networks"]=prepared.ids
 
 		# GPU regions and `raster_artwork` draw full-color art
 		if pack_atlas or with_artwork:
@@ -305,7 +282,7 @@ func tile_draw_list(tiles: Array[Vector2i], offset := Vector2i.ZERO) -> CityGpuD
 
 # The foreground commands of draw records, in painter order. Whole-city lists
 # leave the region order unset
-static func foreground_commands(records: PackedInt64Array, region_orders := false, images: Array = []) -> Array[CityStaticCommand]:
+static func foreground_commands(records: PackedInt64Array, region_orders := false) -> Array[CityStaticCommand]:
 	var commands: Array[CityStaticCommand] = []
 
 	for at in range(0, records.size(), RECORD_SIZE):
@@ -313,8 +290,6 @@ static func foreground_commands(records: PackedInt64Array, region_orders := fals
 			continue
 
 		var command := CityStaticCommand.new(records[at + 5], records[at + 6] != 0)
-		if not images.is_empty() and images[records[at+4]].has_meta("quarter_model"):
-			command.model_image=images[records[at+4]]
 		command.position = Vector2i(records[at], records[at + 1])
 		command.size = Vector2i(records[at + 2], records[at + 3])
 		command.depth_order = records[at + 7]
@@ -340,10 +315,8 @@ static func artwork_request(sprites: Sc2SpriteArchive, sprite_base: int, include
 	var rates: Dictionary[int, int] = {}
 
 	for id: int in sprites.high_resolution:
-		if sprites.visual_models_enabled and sprites.network_model_entries.has(id):
-			continue
 		var nature := sprites.visual_nature.has(id) and id % CityNatureArtwork.SPAN / 500 == sprite_base / 500
-		var mixed := id >= BuildingVariants.FIRST and id < BuildingVariants.FIRST + BuildingVariants.SPAN \
+		var mixed := id >= BuildingVariants.FIRST and id < AbandonedArtwork.END \
 			and id % BuildingVariants.SPAN / 500 == sprite_base / 500
 		if nature:
 			if not include_nature:
@@ -385,8 +358,7 @@ static func _snapshot(city: CityState) -> Dictionary:
 	var things := city.document.find_chunk("XTHG")
 
 	return {"edge": city.map_size, "visible": city.visible_altitude_levels, "rotation": city.compass_rotation(),
-		"quarter_terrain": city.document.find_chunk("XQTR").decoded_payload if QuarterTerrain.enabled(city.document) else PackedByteArray(),
-		"expanded": ExpandedRules.render_records(city), "altitude": city.altitude_words, "terrain": city.terrain, "buildings": city.buildings,
+		"abandoned_history": AbandonedHistory.records(city.document), "expanded": ExpandedRules.render_records(city), "altitude": city.altitude_words, "terrain": city.terrain, "buildings": city.buildings,
 		"zones": city.zones, "flags": city.tile_flags, "overlays": city.text_overlays, "underground": city.underground,
 		"ground": city.ground_overrides if city.ground_overrides.size() == cells else PackedInt32Array(),
 		"objects": city.object_altitude_overrides if city.object_altitude_overrides.size() == cells else PackedInt32Array(),

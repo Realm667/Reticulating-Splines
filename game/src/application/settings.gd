@@ -5,6 +5,7 @@ const SettingsStore = preload("res://src/ui/settings/app_settings_store.gd")
 
 var app: CityApplication
 var preferences: AppPreferences
+var _abandoned_mix_timer: Timer
 var _visual_save_timer: Timer
 var _visual_save_pending := false
 var graphics_loading := false
@@ -89,7 +90,6 @@ func open_settings_dialog() -> void:
 	if host_controls_growth:
 		visual_values.tree_growth_enabled = app.visual_environment.remote_weather.get("options", {}).get("tree_growth_enabled", false)
 	app.main_overlays.settings_dialog.visual_tab.show_values(visual_values)
-	app.main_overlays.settings_dialog.visual_tab.terrain_models_panel.sync(app)
 	app.main_overlays.settings_dialog.visual_tab.building_mix_panel.show_values(preferences.building_mix, app.assets.building_variants.notices,
 		BuildingVariants.supports_source(app.asset_state.asset_source))
 	app.main_overlays.settings_dialog.dark_underground_check.button_pressed = preferences.dark_underground
@@ -415,9 +415,21 @@ func _apply_visual_options(values: Dictionary) -> bool:
 				values[key] = preferences.visual_enhancements[key]
 	if preferences.visual_enhancements == values:
 		return false
+	var previous := preferences.visual_enhancements
 	preferences.visual_enhancements = values
+	if previous.abandoned_enabled != values.abandoned_enabled:
+		if _abandoned_mix_timer != null:
+			_abandoned_mix_timer.stop()
+		app.assets.refresh_abandoned_artwork(true)
+	elif values.abandoned_enabled and previous.abandoned_share != values.abandoned_share:
+		if _abandoned_mix_timer == null:
+			_abandoned_mix_timer = Timer.new()
+			_abandoned_mix_timer.one_shot = true
+			_abandoned_mix_timer.process_mode = Node.PROCESS_MODE_ALWAYS
+			_abandoned_mix_timer.timeout.connect(app.assets.refresh_abandoned_artwork.bind(false))
+			app.add_child(_abandoned_mix_timer)
+		_abandoned_mix_timer.start(0.25)
 	app.visual_environment.configure()
-	app.main_overlays.settings_dialog.visual_tab.terrain_models_panel.sync(app)
 	if app.main_menu != null:
 		app.main_menu.city_background.set_visual_options(values)
 	return true

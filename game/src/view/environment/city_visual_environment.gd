@@ -49,7 +49,6 @@ func configure() -> void:
 		_load_custom_lut(options.lut_path)
 	if profiles.atlases.is_empty() or _options.get("lut_folder", "") != options.lut_folder:
 		profiles.reload(options.lut_folder)
-	_configure_models(options)
 	_configure_water(options)
 	_configure_nature(options)
 	_options = options.duplicate()
@@ -93,22 +92,6 @@ func export_luts() -> void:
 	app.main_overlays.settings_dialog.show_visual_message(error if not error.is_empty() else "Editable LUT profiles and neutral template exported to:\n" + folder + "\nExisting files were preserved.")
 
 
-func _configure_models(options: Dictionary, refresh := true) -> void:
-	var changed := false
-	for pair in [[app.asset_state.large_sprites, "large"], [app.asset_state.small_medium_sprites, "small-medium"]]:
-		var archive: Sc2SpriteArchive = pair[0]
-		if CityNetworkModels.configure(archive, app.asset_state.palette, options.models_enabled or QuarterTerrain.enabled(app.document_state.city.document if app.document_state.city != null else null)):
-			CityBrightmaps.load_archive(archive, options.brightmap_folder, pair[1])
-			CityDispatchLights.prepare(archive, app.asset_state.palette)
-			CitySeasonColors.prepare(archive, app.asset_state.palette)
-			archive.visual_seasons.merge(archive.visual_nature_masks, true)
-			changed = true
-	if changed and app.document_state.city != null:
-		app.static_render.invalidate_rendered_city()
-		if refresh:
-			app.map_render.refresh_map()
-
-
 func _configure_water(options: Dictionary, refresh := true) -> void:
 	var indices := CityWaterLayer.blue_indices(app.asset_state.palette)
 	var changed := false
@@ -137,7 +120,6 @@ func reload_brightmaps(refresh := true) -> void:
 	for pair in [[app.asset_state.large_sprites, "large"], [app.asset_state.small_medium_sprites, "small-medium"]]:
 		var archive: Sc2SpriteArchive = pair[0]
 		if archive != null:
-			CityNetworkModels.configure(archive, app.asset_state.palette, app.preferences.visual_enhancements.models_enabled or QuarterTerrain.enabled(app.document_state.city.document if app.document_state.city != null else null))
 			CityBrightmaps.load_archive(archive, app.preferences.visual_enhancements.brightmap_folder, pair[1])
 			if app.asset_state.palette != null:
 				CityDispatchLights.prepare(archive, app.asset_state.palette)
@@ -317,7 +299,9 @@ func process(delta: float) -> void:
 			# Restore or remove moving emission masks even when simulation is paused.
 			app.moving_sprites.refresh_moving_things()
 	# Appearance fades finish in real time, also when the simulation is paused.
-	night_lighting.process(active, night, options, elapsed * factor, maxf(delta, 0.0))
+	var work_budget := app.visual_preparation.work_budget
+	var lighting_budget := mini(2000, work_budget.remaining()) if work_budget.deadline > 0 else 2000
+	night_lighting.process(active, night, options, elapsed * factor, maxf(delta, 0.0), lighting_budget)
 	if clouds.layer != null and clouds.layer.visible:
 		app.map_view.layers._apply_environment(clouds.material)
 	sun_glow.advance_weather(not options.weather_enabled or weather.kind == CityVisualWeather.Kind.SUNNY, delta)

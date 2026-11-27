@@ -165,7 +165,7 @@ impl Builder {
         Ok(out)
     }
 
-    pub(super) fn add(&mut self, draws: &mut Vec<Draw>, id: i32, flip: bool, x: i32, baseline: i32) -> Result<u64, String> {
+    fn add(&mut self, draws: &mut Vec<Draw>, id: i32, flip: bool, x: i32, baseline: i32) -> Result<u64, String> {
         let key = self.sprites.get(id, flip)?;
         let sprite = &self.sprites.images[&key];
         let (left, bottom) = self.sprites.canvas_padding(key);
@@ -228,7 +228,7 @@ impl Builder {
             } else {
                 self.city.land(i)
             }) * c.step();
-        if !self.terrain_models && (x == self.city.edge - 1 || y == self.city.edge - 1) {
+        if x == self.city.edge - 1 || y == self.city.edge - 1 {
             for level in 0..self.city.land(i) {
                 self.add(&mut draws, c.base() + LAND_SIDE_SPRITE, false, sx, flat - level * c.step())?;
             }
@@ -256,10 +256,7 @@ impl Builder {
 
             if (!developed && !composite) || hydro {
                 let ground = self.ground(i, t);
-                if !self.terrain_models
-                    && ground == WATER_SIDE_SPRITE
-                    && (hydro || (c.effects & effects::WATERFALL != 0 && t == terrain::WATERFALL))
-                {
+                if ground == WATER_SIDE_SPRITE && (hydro || (c.effects & effects::WATERFALL != 0 && t == terrain::WATERFALL)) {
                     // The original waterfall omits a few cap-edge pixels. A real
                     // water diamond below it closes pinholes between adjacent falls
                     // without changing imported artwork or extending the curtains.
@@ -267,7 +264,7 @@ impl Builder {
                     // in both modes, including the older coastal waterfall code.
                     self.add(&mut draws, c.base() + WATER_SPRITE, false, sx, base - c.step())?;
                 }
-                self.quarter_ground(&mut draws, self.nature_ground(c.base() + ground), sx, base, i)?;
+                self.add(&mut draws, self.nature_ground(c.base() + ground), false, sx, base)?;
                 let draw = draws.last_mut().expect("the ground draw was added");
 
                 if SHORE_SPRITES.iter().any(|range| range.contains(&ground)) {
@@ -281,6 +278,15 @@ impl Builder {
             let anchor = b <= tiles::HIGHWAY_ONRAMP_4
                 || (tiles::RAIL_SUBWAY_ENTRANCE_1..=tiles::RAIL_SUBWAY_ENTRANCE_4).contains(&b)
                 || self.city.zones[i] & ANCHOR_CORNERS[self.city.rotation] != 0;
+            let former = self
+                .city
+                .former_buildings
+                .get(&i)
+                .and_then(|&site| self.former_sprite(site).map(|sprite| (site, sprite)));
+            let anchor = match former {
+                Some((site, sprite)) if sprite != 0 => (x, y) == (site.x, site.y),
+                _ => anchor,
+            };
             if b != tiles::EMPTY && anchor {
                 if composite && (c.view != 0 || c.redraw_ground) {
                     for (dx, dy, px, py) in [
@@ -294,13 +300,7 @@ impl Builder {
                         if nx >= 0 && ny >= 0 && nx < self.city.edge && ny < self.city.edge {
                             let n = self.city.index(nx, ny);
                             let id = c.base() + terrain_sprite(self.city.terrain[n], self.city.wet(n));
-                            self.quarter_ground(
-                                &mut draws,
-                                id,
-                                sx + px,
-                                base + py + (self.city.land(i) - self.city.land(n)) * c.step(),
-                                n,
-                            )?;
+                            self.add(&mut draws, id, false, sx + px, base + py)?;
                         }
                     }
                 }
@@ -308,7 +308,11 @@ impl Builder {
                 // An odd compass rotation mirrors buildings, not networks.
                 let flip = sprite < crate::nature::FIRST
                     && ((self.city.flags[i] & flags::FLIPPED != 0) ^ (developed && self.city.rotation & 1 != 0));
-                let sprite = self.building_variant(x, y, sprite);
+                let (sprite, flip) = match former {
+                    Some((site, chosen)) if chosen != 0 => (chosen, site.flip ^ (self.city.rotation & 1 != 0)),
+                    Some(_) => (sprite, flip),
+                    None => (self.building_variant(x, y, sprite), flip),
+                };
                 let image = self.sprites.get(sprite, flip)?;
                 let width = self.sprites.footprint_width(image);
                 if developed && c.building_ground && !hydro {
@@ -361,7 +365,7 @@ impl Builder {
                 }
                 self.add(&mut draws, sprite, flip, sx, baseline)?;
                 draws.last_mut().expect("building draw was added").emission_disabled =
-                    developed && self.city.flags[i] & flags::POWERED == 0;
+                    developed && (self.city.flags[i] & flags::POWERED == 0 || crate::variants::weathered_sprite(sprite));
 
                 if let Some((id, traffic_flip)) = self.traffic_sprite(x, y, b) {
                     let traffic = self.sprites.get(id, traffic_flip)?;
@@ -408,7 +412,6 @@ impl Builder {
             self.paint_special(&mut draws, x, y)?;
         }
 
-        self.quarter_objects(i, &mut draws)?;
         let depth = ((x + y) * self.city.edge + y) as i64;
         let mut foreground = 0;
 
@@ -508,17 +511,6 @@ impl Builder {
         Some((self.config.base() + TRAFFIC_SPRITES + variant, flip))
     }
 
-    fn underground_model(&self, i: usize, sprite: i32) -> Option<(i32, i32)> {
-        if self.underground_models.is_empty() {
-            return None;
-        }
-        let heights = crate::underground_models::city_profile(&self.city, i);
-        let divisor = self.config.divisor();
-        self.underground_models
-            .get(&(sprite, heights))
-            .map(|&(id, baseline)| (id, (i32::from(baseline) + divisor - 1) / divisor - (9 + divisor - 1) / divisor))
-    }
-
     fn paint_underground(&mut self, draws: &mut Vec<Draw>, x: i32, y: i32, layers: UndergroundLayers) -> Result<(), String> {
         let UndergroundLayers {
             pipes,
@@ -543,13 +535,13 @@ impl Builder {
                 } else {
                     DEEP_TUNNEL
                 };
-            let bottom = baseline + if levels > 1 { (levels - 1) * c.step() } else { 0 };
-            if let Some((model, padding)) = self.underground_model(i, sprite) {
-                self.add(draws, model, false, sx, bottom + padding)?;
-                draws.last_mut().unwrap().sprite = sprite;
-            } else {
-                self.add(draws, sprite, false, sx, bottom)?;
-            }
+            self.add(
+                draws,
+                sprite,
+                false,
+                sx,
+                baseline + if levels > 1 { (levels - 1) * c.step() } else { 0 },
+            )?;
         }
 
         let mut tile = self.city.underground[i];
@@ -603,14 +595,9 @@ impl Builder {
         }
 
         for id in ids {
-            if let Some((model, padding)) = self.underground_model(i, id) {
-                self.add(draws, model, false, sx, baseline + padding)?;
-                draws.last_mut().unwrap().sprite = id;
-            } else {
-                let key = self.sprites.get(id, false)?;
-                let h = self.sprites.images[&key].h;
-                self.add(draws, id, false, sx, top + h)?;
-            }
+            let key = self.sprites.get(id, false)?;
+            let h = self.sprites.images[&key].h;
+            self.add(draws, id, false, sx, top + h)?;
         }
 
         Ok(())

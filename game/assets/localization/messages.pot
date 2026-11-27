@@ -5205,6 +5205,19 @@ msgstr ""
 msgid "Seasonal water color strength"
 msgstr ""
 
+#. Visual enhancements: abandoned buildings.
+msgid "Weathered variants for abandoned buildings"
+msgstr ""
+
+#. Visual enhancements: abandoned buildings.
+msgid "Share of converted buildings"
+msgstr ""
+
+#. Visual enhancements: abandoned buildings.
+msgid "0% uses standard abandoned buildings. 100% uses converted buildings from the active graphics pack."
+msgstr ""
+
+
 msgid "Weather source"
 msgstr ""
 
@@ -11547,7 +11560,7 @@ msgid "Switch to Expanded"
 msgstr ""
 
 #. EXP supplementary translation; AI-assisted from English feature source.
-msgid "Expanded adds regions, eight metropolis rewards, building upgrades and a ten-year city chronicle. This city cannot return to Classic. Save a separate SC2X copy to keep your Classic city."
+msgid "Expanded adds regions, eight metropolis rewards and building upgrades. This city cannot return to Classic. Save a separate SC2X copy to keep your Classic city."
 msgstr ""
 
 #. EXP supplementary translation; AI-assisted from English feature source.
@@ -11808,98 +11821,973 @@ msgstr ""
 msgid "Upgrade eligible facilities through the building query. Stage 1 requires a population record of 25,000 and the year 1920; stage 2 requires 100,000 and 1950. Construction takes time, keeps the existing service running and increases capacity and, where applicable, upkeep."
 msgstr ""
 
-#. Supplementary SC2000 model presentation, AI-assisted translation.
-msgid "Models"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "City name"
 msgstr ""
 
-#. Supplementary SC2000 model presentation, AI-assisted translation.
-msgid "Enable models"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Remove from favorites"
 msgstr ""
 
-#. Supplementary SC2000 model presentation, AI-assisted translation.
-msgid "Render roads, railways, power lines and bridges from shared geometric models. Keeps the native pixel style. Unsupported graphics use their original sprites."
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Directories & Files:"
 msgstr ""
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Quarter-height terrain"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Path:"
 msgstr ""
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Enable quarter-height terrain"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Upload to Cloud"
 msgstr ""
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Edit height"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Show in file manager"
 msgstr ""
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "¼ level"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Copy path"
 msgstr ""
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "½ level"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Enable Cloud for this copy. A new filename creates a separate Cloud city. Leave unchecked for a local copy."
 msgstr ""
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "1 level"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Saved locally first. Open Cloud to manage versions, connection problems or conflicts."
 msgstr ""
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "2 levels"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Cloud: Choose version"
 msgstr ""
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Maximum slope"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Cloud: Uploading…"
 msgstr ""
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Gentle"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Cloud: Saved offline"
 msgstr ""
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Steep"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Cloud: Waiting to upload"
 msgstr ""
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Vertical cliffs"
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Cloud: Needs attention"
 msgstr ""
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Quarter-height terrain requires Expanded rules."
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Cloud: Up to date"
 msgstr ""
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Quarter-height terrain is saved with the city. Models are required to display it."
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "File:"
 msgstr ""
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Roads, railways and power lines require gentle or normal slopes. Buildings and zones require level ground. Terrain costs follow the height moved."
+#. City library and seamless Cloud saves; supplementary RS text.
+msgid "Filter:"
 msgstr ""
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Invalid quarter-height terrain data."
+
+#. Shared Classic/Expanded terrain feature selection; supplementary RS text.
+msgid "Original city rules, 128 × 128 tiles and the full terrain feature set."
 msgstr ""
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Quarter-height terrain capability is missing."
+#. Shared Classic/Expanded terrain feature selection; supplementary RS text.
+msgid "Classic features plus larger maps, regions, metropolis rewards and building upgrades."
 msgstr ""
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Quarter-height terrain data is missing."
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "site is not clear"
 msgstr ""
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Buildings require level terrain."
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Purchase price"
 msgstr ""
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Terrain is too steep for infrastructure."
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Funds after purchase"
 msgstr ""
 
-#. Supplementary quarter-height terrain, AI-assisted translation.
-msgid "Render terrain, roads, railways, power lines, bridges, vehicles and trains from shared geometric models. Keeps the native pixel style. Unsupported graphics use their original sprites."
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Additional administration"
 msgstr ""
 
-#. Supplementary quarter-terrain slope category.
-msgid "Normal"
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Annual administration after purchase"
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Per year"
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Flat land"
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Slopes"
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Current artwork"
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Saved artwork"
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Saved overlay"
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Changed pixels"
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Loaded %s: %d objects and %d names."
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "the active graphics set"
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Landscape tile"
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Rubble"
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Don't Save"
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Power-line tile"
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Road tile"
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Rail tile"
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Network crossing or bridge tile"
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Building or zone tile"
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Terrain sprite"
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Underground pipe or subway sprite"
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Traffic, moving-object, or effect sprite"
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "City support sprite"
+msgstr ""
+
+#. Supplementary interface translation, QOL review 2026-11-12.
+msgid "Unnamed sprite %d"
+msgstr ""
+
+#. AI-assisted supplementary translation: sun overlay.
+msgid "Sun overlay intensity"
+msgstr ""
+
+#. AI-assisted supplementary translation: sun overlay.
+msgid "Overall strength of the cool sunrise and warm sunset overlays, including soft rays. Protects bright surfaces. 0% disables the overlay."
+msgstr ""
+
+
+#. AI-assisted supplementary translation: QOL beta status follow-up 2026-11-18.
+msgid "Paused"
+msgstr ""
+
+
+#. AI-assisted supplementary translation: QOL beta status follow-up 2026-11-18.
+msgid "Finish the annual budget before saving the city."
+msgstr ""
+
+#: src/application/remote_api.gd
+msgid "Let other programs control the game on a local port: api [port], or api off."
+msgstr ""
+
+#: src/application/remote_api.gd
+msgid "The remote API stopped."
+msgstr ""
+
+#: src/application/remote_api.gd
+msgid "The port must be a number from 0 to 65535."
+msgstr ""
+
+#: src/application/remote_api.gd
+msgid "Use --api-test-profile=NAME for a disposable local API profile."
+msgstr ""
+
+#: src/application/remote_api.gd
+msgid "The local test API is unavailable during multiplayer."
+msgstr ""
+
+#: src/application/remote_api.gd
+msgid "The local test API is unavailable while signed in to Cloud."
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "City achievements"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "City achievement unlocked"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Open city achievements"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "City register of %s"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d achievements"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "City honours"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "A Growing City"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Sound Finances"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Debt Free"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Fully Connected"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Congratulations, Mayor"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Rebuilt"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Beyond the City Limits"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "One City, Two Centres"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Reach 1,000, 10,000, 50,000 or 100,000 residents for the first time."
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Close three consecutive game years with a budget surplus."
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Repay the last outstanding bond in your city."
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "For twelve consecutive months, supply at least 95% of power consumers and 95% of water consumers in a city area with at least 5,000 residents."
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Build the Mayor’s House for the first time."
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "After a disaster damages buildings, restore both the built-up area and population from before the disaster."
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Purchase your first additional city area."
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Reach at least 5,000 residents in each of two city areas you own."
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Already fulfilled"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "%s %d"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "%s residents"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Expanded only"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Tier %d of %d"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d years"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d months"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d areas"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Awarded to this city"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Next population milestone"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Consecutive budget surpluses"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Outstanding bonds: %d"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Consecutive months of coverage"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Power %d%% · Water %d%%"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "No building damage recorded for this area."
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "City areas owned"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Areas with at least 5,000 residents"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "%s · %s"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "%d · %s"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "%s · %s / %s"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Rail Hub"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "City of Learning"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Clean Air"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Silver City Jubilee"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Connect three railway stations to one rail network with a connection to a neighboring city."
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Finish three consecutive years with at least 10,000 residents and an education index of 110 or higher in one city area."
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Reduce annual air pollution in one city area by at least 25% from its first recorded baseline, with at least the same population."
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Complete 25 game years since the city was founded."
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "%d of %d stations"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Stations connected to a neighbor"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Qualifying years in a row"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Last education index: %d"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Waiting for the first annual pollution baseline."
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Air pollution: %s → %s"
+msgstr ""
+
+#. City achievements, supplemental RS interface text.
+msgid "Completed city years"
+msgstr ""
+
+#. Profile-wide city achievements.
+msgid "Across all your cities"
+msgstr ""
+
+#. Profile-wide city achievements.
+msgid "First earned in %s"
+msgstr ""
+
+#. Profile-wide city achievements.
+msgid "Not yet earned"
+msgstr ""
+
+#. Profile-wide city achievements.
+msgid "Already earned in another city"
+msgstr ""
+
+#. Stadterfolge, goal 1.
+msgid "Compact City"
+msgstr ""
+
+#. Stadterfolge, goal 1.
+msgid "Reach 25,000 residents while building on at most 25% of the dry map area."
+msgstr ""
+
+#. Stadterfolge, goal 2.
+msgid "Grow Inward"
+msgstr ""
+
+#. Stadterfolge, goal 2.
+msgid "Gain 5,000 residents in five years while increasing built-up area by at most 2%."
+msgstr ""
+
+#. Stadterfolge, goal 3.
+msgid "Green Between Buildings"
+msgstr ""
+
+#. Stadterfolge, goal 3.
+msgid "At 20,000 residents, use at least 10% of the combined building and park area for parks."
+msgstr ""
+
+#. Stadterfolge, goal 4.
+msgid "Distinct Skyline"
+msgstr ""
+
+#. Stadterfolge, goal 4.
+msgid "Have six different types of large residential or commercial buildings in one city area."
+msgstr ""
+
+#. Stadterfolge, goal 5.
+msgid "From Factory to Neighborhood"
+msgstr ""
+
+#. Stadterfolge, goal 5.
+msgid "Convert 100 formerly developed industrial tiles into developed residential or commercial tiles."
+msgstr ""
+
+#. Stadterfolge, goal 6.
+msgid "Lively Center"
+msgstr ""
+
+#. Stadterfolge, goal 6.
+msgid "Develop 75 residential and 75 commercial tiles within 12 tiles of City Hall."
+msgstr ""
+
+#. Stadterfolge, goal 7.
+msgid "Hillside City"
+msgstr ""
+
+#. Stadterfolge, goal 7.
+msgid "Develop at least ten residential tiles at each of four elevations."
+msgstr ""
+
+#. Stadterfolge, goal 8.
+msgid "Island Gem"
+msgstr ""
+
+#. Stadterfolge, goal 8.
+msgid "Develop 100 residential tiles on an island connected to the mainland by a road bridge."
+msgstr ""
+
+#. Stadterfolge, goal 9.
+msgid "Promenade"
+msgstr ""
+
+#. Stadterfolge, goal 9.
+msgid "Build port structures, a marina and a park along the same stretch of shore."
+msgstr ""
+
+#. Stadterfolge, goal 10.
+msgid "Fill the Gaps"
+msgstr ""
+
+#. Stadterfolge, goal 10.
+msgid "Develop 25 formerly empty residential or commercial tiles bordered by development on three sides."
+msgstr ""
+
+#. Stadterfolge, goal 11.
+msgid "Bus City"
+msgstr ""
+
+#. Stadterfolge, goal 11.
+msgid "Place 75% of developed residential tiles within six tiles of a bus depot."
+msgstr ""
+
+#. Stadterfolge, goal 12.
+msgid "Loop Line"
+msgstr ""
+
+#. Stadterfolge, goal 12.
+msgid "Build a closed subway loop with six connected stations."
+msgstr ""
+
+#. Stadterfolge, goal 13.
+msgid "One Transfer"
+msgstr ""
+
+#. Stadterfolge, goal 13.
+msgid "Place a bus depot, railway station and subway station within four tiles of one another and connect each to its network."
+msgstr ""
+
+#. Stadterfolge, goal 14.
+msgid "Bridge the Gap"
+msgstr ""
+
+#. Stadterfolge, goal 14.
+msgid "Build connected road and rail bridges across the same body of water."
+msgstr ""
+
+#. Stadterfolge, goal 15.
+msgid "Free-Flowing Traffic"
+msgstr ""
+
+#. Stadterfolge, goal 15.
+msgid "Cut the recorded city traffic value by 30% from the previous year while maintaining population."
+msgstr ""
+
+#. Stadterfolge, goal 16.
+msgid "Highway Junction"
+msgstr ""
+
+#. Stadterfolge, goal 16.
+msgid "Connect highway links to two different neighbors through one continuous highway network."
+msgstr ""
+
+#. Stadterfolge, goal 17.
+msgid "At the Quay"
+msgstr ""
+
+#. Stadterfolge, goal 17.
+msgid "Develop three port warehouses along the same shore with access to the road network."
+msgstr ""
+
+#. Stadterfolge, goal 18.
+msgid "Airport Open"
+msgstr ""
+
+#. Stadterfolge, goal 18.
+msgid "Complete a runway and a road-connected terminal in one continuous airport area."
+msgstr ""
+
+#. Stadterfolge, goal 19.
+msgid "Under the Mountain"
+msgstr ""
+
+#. Stadterfolge, goal 19.
+msgid "Connect a road tunnel at least ten tiles long to the road network at both ends."
+msgstr ""
+
+#. Stadterfolge, goal 20.
+msgid "Alternate Route"
+msgstr ""
+
+#. Stadterfolge, goal 20.
+msgid "Connect two residential neighborhoods with two routes that share no road segment between them."
+msgstr ""
+
+#. Stadterfolge, goal 21.
+msgid "Renewable City"
+msgstr ""
+
+#. Stadterfolge, goal 21.
+msgid "At 10,000 residents, fully supply every monthly power check for a year with only wind, solar or hydro plants built."
+msgstr ""
+
+#. Stadterfolge, goal 22.
+msgid "Power Reserve"
+msgstr ""
+
+#. Stadterfolge, goal 22.
+msgid "Supply every power consumer for twelve monthly checks while using at most 75% of capacity."
+msgstr ""
+
+#. Stadterfolge, goal 23.
+msgid "Treatment Capacity"
+msgstr ""
+
+#. Stadterfolge, goal 23.
+msgid "Operate a treatment plant and cover all supplied water consumers with treatment capacity for twelve months."
+msgstr ""
+
+#. Stadterfolge, goal 24.
+msgid "Water Uphill"
+msgstr ""
+
+#. Stadterfolge, goal 24.
+msgid "Supply water to at least 100 developed tiles at each of three elevations."
+msgstr ""
+
+#. Stadterfolge, goal 25.
+msgid "Green Corridor"
+msgstr ""
+
+#. Stadterfolge, goal 25.
+msgid "Connect two residential neighborhoods with at least 50 continuous park or forest tiles."
+msgstr ""
+
+#. Stadterfolge, goal 26.
+msgid "Original Woodland"
+msgstr ""
+
+#. Stadterfolge, goal 26.
+msgid "After 20 years, retain trees on at least 85% of the original woodland and reach 10,000 residents."
+msgstr ""
+
+#. Stadterfolge, goal 27.
+msgid "Cleaner Shores"
+msgstr ""
+
+#. Stadterfolge, goal 27.
+msgid "Cut average pollution along the same developed shoreline by one third from the previous year."
+msgstr ""
+
+#. Stadterfolge, goal 28.
+msgid "Power Plant Switch"
+msgstr ""
+
+#. Stadterfolge, goal 28.
+msgid "Replace a coal plant with a solar plant while fully supplying the power checks directly before and after the switch."
+msgstr ""
+
+#. Stadterfolge, goal 29.
+msgid "Park Around the Corner"
+msgstr ""
+
+#. Stadterfolge, goal 29.
+msgid "Place 80% of developed residential tiles within six tiles of a park."
+msgstr ""
+
+#. Stadterfolge, goal 30.
+msgid "Water from the Sea"
+msgstr ""
+
+#. Stadterfolge, goal 30.
+msgid "At 5,000 residents, fully supply three monthly water checks with only desalination plants built as water sources."
+msgstr ""
+
+#. Stadterfolge, goal 31.
+msgid "Well Funded"
+msgstr ""
+
+#. Stadterfolge, goal 31.
+msgid "End a year with cash equal to twice the operating expenses booked in that year."
+msgstr ""
+
+#. Stadterfolge, goal 32.
+msgid "Broader Tax Base"
+msgstr ""
+
+#. Stadterfolge, goal 32.
+msgid "Increase annual property tax revenue by 10% in three years without exceeding the original property tax rates."
+msgstr ""
+
+#. Stadterfolge, goal 33.
+msgid "Steady Taxes"
+msgstr ""
+
+#. Stadterfolge, goal 33.
+msgid "Close five years with unchanged property tax rates and a balanced or positive year-end result."
+msgstr ""
+
+#. Stadterfolge, goal 34.
+msgid "Jobs Close to Home"
+msgstr ""
+
+#. Stadterfolge, goal 34.
+msgid "At 20,000 residents, keep reported unemployment at or below 5% for three year-end reports."
+msgstr ""
+
+#. Stadterfolge, goal 35.
+msgid "Broad Economy"
+msgstr ""
+
+#. Stadterfolge, goal 35.
+msgid "Have five industries each contribute at least 5% of the combined industry value and keep the largest below 35%."
+msgstr ""
+
+#. Stadterfolge, goal 36.
+msgid "Electronics Hub"
+msgstr ""
+
+#. Stadterfolge, goal 36.
+msgid "Increase electronics' share of combined industry value by ten percentage points within ten years."
+msgstr ""
+
+#. Stadterfolge, goal 37.
+msgid "Healthy Working Lives"
+msgstr ""
+
+#. Stadterfolge, goal 37.
+msgid "Reach a workforce life expectancy of at least 75 years at three consecutive year-end reports."
+msgstr ""
+
+#. Stadterfolge, goal 38.
+msgid "Hospital Network"
+msgstr ""
+
+#. Stadterfolge, goal 38.
+msgid "At 25,000 residents, supply three hospitals with power and water and fully fund health services."
+msgstr ""
+
+#. Stadterfolge, goal 39.
+msgid "Citywide Fire Protection"
+msgstr ""
+
+#. Stadterfolge, goal 39.
+msgid "At 10,000 residents, reach at least medium fire coverage on 85% of developed tiles."
+msgstr ""
+
+#. Stadterfolge, goal 40.
+msgid "Safer Streets"
+msgstr ""
+
+#. Stadterfolge, goal 40.
+msgid "Cut the crime value in the city graph by 25% from the previous year while maintaining population."
+msgstr ""
+
+#. Stadterfolge, goal 41.
+msgid "Crisis Manager"
+msgstr ""
+
+#. Stadterfolge, goal 41.
+msgid "Win three different supplied scenarios."
+msgstr ""
+
+#. Stadterfolge, goal 42.
+msgid "Back on the Grid"
+msgstr ""
+
+#. Stadterfolge, goal 42.
+msgid "After a disaster disrupts service, restore at least 95% power and water coverage within 30 game days."
+msgstr ""
+
+#. Stadterfolge, goal 43.
+msgid "Three Ways to the Neighbor"
+msgstr ""
+
+#. Stadterfolge, goal 43.
+msgid "Connect two areas you own across the same border by road, rail and highway in both directions."
+msgstr ""
+
+#. Stadterfolge, goal 44.
+msgid "An Area Pays Its Way"
+msgstr ""
+
+#. Stadterfolge, goal 44.
+msgid "Own at least three areas and close three years in a purchased area with a surplus after administration costs."
+msgstr ""
+
+#. Stadterfolge, goal 45.
+msgid "City of Landmarks"
+msgstr ""
+
+#. Stadterfolge, goal 45.
+msgid "Have four different reward buildings standing at the same time."
+msgstr ""
+
+#. Stadterfolge, goal 46.
+msgid "Liftoff!"
+msgstr ""
+
+#. Stadterfolge, goal 46.
+msgid "Witness a launch arcology lift off, as confirmed by the simulation."
+msgstr ""
+
+#. Stadterfolge, goal 47.
+msgid "Three Complementary Areas"
+msgstr ""
+
+#. Stadterfolge, goal 47.
+msgid "Develop at least 500 zoned building tiles in each of three owned areas with a different dominant use in each."
+msgstr ""
+
+#. Stadterfolge, goal 48.
+msgid "Historic City Hall"
+msgstr ""
+
+#. Stadterfolge, goal 48.
+msgid "Keep a City Hall you built on the same site for 25 consecutive year-end reports."
+msgstr ""
+
+#. Stadterfolge, goal 49.
+msgid "Classic Revival"
+msgstr ""
+
+#. Stadterfolge, goal 49.
+msgid "Grow a city imported from SimCity Classic by 30% above its population at import."
+msgstr ""
+
+#. Stadterfolge, goal 50.
+msgid "Fire Under Control"
+msgstr ""
+
+#. Stadterfolge, goal 50.
+msgid "Dispatch firefighters when at least ten tiles are burning and extinguish all burning tiles within 30 game days."
+msgstr ""
+
+#: src/ui/shared/city_open_dialog.gd
+msgid "Move the local save file “%s” to the trash?"
+msgstr ""
+
+#: src/ui/shared/city_open_dialog.gd
+msgid "Could not move “%s” to the trash."
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Reset"
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Reset achievements"
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Do you really want to reset all achievements?"
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "This resets the global overview. Achievements stored in your cities are kept."
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not reset achievements."
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "New folder"
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Create folder"
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Enter a valid name."
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "That name is already in use."
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not create the folder."
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not rename the item."
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Could not keep the Cloud link. The name was not changed."
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "The item was renamed, but its Cloud link could not be updated."
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Move the folder “%s” and all its contents to the trash?"
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "site contains a protected tile"
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Sort by"
+msgstr ""
+
+#. Supplementary interface translation, QOL 2026-11-21.
+msgid "Alphabetical"
+msgstr ""
+
+msgid "Design city area terrain"
+msgstr ""
+
+msgid "Design the terrain to see the price before buying."
+msgstr ""
+
+msgid "Terrain continues from neighboring areas along these edges: %s"
+msgstr ""
+
+msgid "North"
+msgstr ""
+
+msgid "East"
+msgstr ""
+
+msgid "South"
+msgstr ""
+
+msgid "West"
+msgstr ""
+
+msgid "Required by the neighboring terrain. This water continues at the matching edge."
 msgstr ""

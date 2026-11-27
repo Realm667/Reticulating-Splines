@@ -5,6 +5,7 @@ extends RefCounted
 @warning_ignore_start("integer_division")
 
 const ENTRY := "annual-review.json"
+const CLASSIC_CHUNK := "RSAR"
 const VERSION := 3
 const YEARS := 10
 const DAYS := CityCalendar.DAYS_PER_YEAR
@@ -50,6 +51,10 @@ func attach(value: CityState) -> void:
 	if city.age_in_days() % DAYS == 0:
 		population_start = city.population()
 	var raw: PackedByteArray = city.document.sc2x_extra_entries.get(ENTRY, PackedByteArray())
+	if raw.is_empty() and not city.document.is_sc2x():
+		var chunk := city.document.find_chunk(CLASSIC_CHUNK)
+		if chunk != null:
+			raw = chunk.decoded_payload
 	if raw.is_empty() or raw.size() > 262144:
 		return
 	var data: Variant = JSON.parse_string(raw.get_string_from_utf8())
@@ -268,9 +273,28 @@ func _valid_statistics(value: Dictionary) -> Dictionary:
 
 
 func _store() -> void:
+	var raw := JSON.stringify({"version": VERSION, "year": year,
+		"start": population_start, "events": events, "latest": latest, "history": history}).to_utf8_buffer()
 	if city.document.is_sc2x():
-		city.document.sc2x_extra_entries[ENTRY] = JSON.stringify({"version": VERSION, "year": year,
-			"start": population_start, "events": events, "latest": latest, "history": history}).to_utf8_buffer()
+		city.document.sc2x_extra_entries[ENTRY] = raw
+		return
+	var chunk := city.document.find_chunk(CLASSIC_CHUNK)
+	if chunk == null:
+		chunk = Sc2Chunk.new()
+		chunk.chunk_id = CLASSIC_CHUNK
+		city.document.chunks.append(chunk)
+		city.document.invalidate_chunk_cache()
+	chunk.set_decoded_payload(raw, true)
+
+
+static func promote(source: Sc2File, converted: Sc2File) -> void:
+	var chunk := source.find_chunk(CLASSIC_CHUNK)
+	if chunk == null:
+		return
+	converted.sc2x_extra_entries[ENTRY] = chunk.decoded_payload
+	for index in range(converted.sc2x_preserved.size() - 1, -1, -1):
+		if converted.sc2x_preserved[index].get("chunk_id") == CLASSIC_CHUNK:
+			converted.sc2x_preserved.remove_at(index)
 
 
 func _valid_events(value: Variant, event_year: int) -> Array[Dictionary]:

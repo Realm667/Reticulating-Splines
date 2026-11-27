@@ -19,12 +19,6 @@ pub fn mirrored_row(row: i32, contact: i32, object_altitude: i32, water_altitude
     2 * (contact + (object_altitude - water_altitude) * step) - row - 1
 }
 
-fn model_contact(draw: &Draw, sprite: &Sprite, heights: &[f32], x: i32, y: i32) -> Option<i32> {
-    let source_x = if draw.flip { sprite.w - 1 - x } else { x };
-    let z = *heights.get((y * sprite.w + source_x) as usize)?;
-    z.is_finite().then(|| 2 * (draw.rect.y + y) + 1 + (2.0 * z).round() as i32)
-}
-
 fn cell(city: &City, depth: i64) -> Option<usize> {
     if depth < 0 {
         return None;
@@ -32,14 +26,6 @@ fn cell(city: &City, depth: i64) -> Option<usize> {
     let y = depth % i64::from(city.edge);
     let x = depth / i64::from(city.edge) - y;
     (x >= 0 && y >= 0 && x < i64::from(city.edge) && y < i64::from(city.edge)).then(|| city.index(x as i32, y as i32))
-}
-
-pub(super) fn terrain_cell(city: &City, depth: i64) -> Option<usize> {
-    cell(city, depth)
-}
-
-fn spatial_water_level(city: &City, i: usize) -> i32 {
-    city.water(i) + i32::from(matches!(city.surface(i as i32 / city.edge, i as i32 % city.edge), 0x2e | 0x3e))
 }
 
 fn horizontal_water(draw: &Draw, city: &City, config: Config) -> Option<usize> {
@@ -314,12 +300,7 @@ impl Builder {
         for draw in self.collect(bounds)? {
             let sprite = &self.sprites.images[&draw.image];
             let footprint = self.sprites.footprint_draw(&draw);
-            let model_mask = self.terrain_water.get(&draw.image);
-            let water = if model_mask.is_some() {
-                cell(&self.city, draw.depth)
-            } else {
-                horizontal_water(&footprint, &self.city, self.config)
-            };
+            let water = horizontal_water(&footprint, &self.city, self.config);
             let axis = water.map_or(0, |i| water_axis(&self.city, i));
             let waterfront = cell(&self.city, draw.depth).filter(|&i| {
                 let b = self.city.buildings[i];
@@ -341,33 +322,17 @@ impl Builder {
                     out.surface[dst..dst + 4].fill(0);
                     let embedded = waterfront
                         .filter(|_| (140..=166).contains(&auxiliary(seasons, &draw, sprite, x - draw.rect.x, y - draw.rect.y)[2]));
-                    let model_water = model_mask.map(|mask| mask[src / 4]);
-                    if let Some(i) = water
-                        .filter(|_| model_water.map_or(water_indices[sprite.rgba[src] as usize] != 0, |kind| matches!(kind, 1 | 2)))
-                        .or(embedded)
-                    {
+                    if let Some(i) = water.filter(|_| water_indices[sprite.rgba[src] as usize] != 0).or(embedded) {
                         let cap = if embedded.is_some() {
                             Some(self.city.water(i))
-                        } else if let Some(kind) = model_water {
-                            (kind == 1).then(|| spatial_water_level(&self.city, i))
                         } else {
                             receiving_level(&footprint, &self.city, self.config, i, x, y)
                         };
-                        let side = model_water == Some(2) || (cap.is_none() && footprint.sprite - self.config.base() == 284);
-                        let Some(level) = cap.or_else(|| {
-                            side.then(|| {
-                                if model_water.is_some() {
-                                    spatial_water_level(&self.city, i)
-                                } else {
-                                    self.city.water(i) + 1
-                                }
-                            })
-                        }) else {
+                        let side = cap.is_none() && footprint.sprite - self.config.base() == 284;
+                        let Some(level) = cap.or_else(|| side.then(|| self.city.water(i) + 1)) else {
                             continue;
                         };
-                        if let Some(present) = levels.get_mut(level as usize) {
-                            *present |= !side;
-                        }
+                        levels[level as usize] |= !side;
                         out.surface[dst..dst + 4].copy_from_slice(&[
                             level as u8 + 1,
                             sprite.rgba[src],
@@ -441,25 +406,14 @@ impl Builder {
                 })
                 .collect();
             let projection = bridge(building).then(|| BridgeProjection::new(draw, &footprint, sprite, seasons, self.config.step()));
-            let model = self.model_heights.get(&draw.sprite).filter(|_| bridge(building));
-            let mut lowest = projection.as_ref().map_or_else(
+            let lowest = projection.as_ref().map_or_else(
                 || contacts.iter().map(|v| v.0.min(v.1)).min().unwrap(),
                 |p| p.columns.iter().map(|c| 2 * c[0].min(c[2])).min().unwrap(),
             );
-            let mut highest = projection.as_ref().map_or_else(
+            let highest = projection.as_ref().map_or_else(
                 || contacts.iter().map(|v| v.0.max(v.1)).max().unwrap(),
                 |p| p.columns.iter().map(|c| 2 * c[1].max(c[2]) + 1).max().unwrap(),
             );
-            if let Some(heights) = model {
-                for y in 0..sprite.h {
-                    for x in 0..sprite.w {
-                        if let Some(contact) = model_contact(draw, sprite, heights, x, y) {
-                            lowest = lowest.min(contact);
-                            highest = highest.max(contact);
-                        }
-                    }
-                }
-            }
             for (level, present) in levels.iter().enumerate() {
                 if !present || altitude < level as i32 {
                     continue;
@@ -486,13 +440,9 @@ impl Builder {
                         if facade_column.is_some_and(|(top, foot, _)| (sy as f32 + 0.5) < top || sy as f32 + 0.5 >= foot) {
                             continue;
                         }
-                        let contact = model
-                            .and_then(|heights| model_contact(draw, sprite, heights, sx, sy))
-                            .unwrap_or_else(|| {
-                                projection
-                                    .as_ref()
-                                    .map_or(if sy >= pier { foot } else { axis }, |p| p.contact(sx, draw.rect.y + sy))
-                            });
+                        let contact = projection
+                            .as_ref()
+                            .map_or(if sy >= pier { foot } else { axis }, |p| p.contact(sx, draw.rect.y + sy));
                         let plane = (contact + lift).div_euclid(2);
                         let src = ((sy * sprite.w + sx) * 4) as usize;
                         if sprite.rgba[src + 3] == 0 || 2 * (draw.rect.y + sy) + 1 >= contact {
@@ -654,7 +604,6 @@ impl Builder {
             }
             let water = horizontal_water(&draw, &self.city, self.config).is_some();
             let sprite = &self.sprites.images[&draw.image];
-            let model_mask = self.terrain_water.get(&draw.image);
             let clipped = draw.rect.clip(area);
             for y in clipped.y..clipped.y + clipped.h {
                 for x in clipped.x..clipped.x + clipped.w {
@@ -663,9 +612,7 @@ impl Builder {
                         continue;
                     }
                     let at = ((y - area.y) * area.w + x - area.x) as usize;
-                    distance[at] = if model_mask.map_or(water && (water_indices[sprite.rgba[src] as usize] != 0 || offset == 270), |mask| {
-                        matches!(mask[src / 4], 1 | 2)
-                    }) {
+                    distance[at] = if water && (water_indices[sprite.rgba[src] as usize] != 0 || offset == 270) {
                         255
                     } else {
                         0
@@ -711,22 +658,6 @@ fn seabed_pixels(out: &mut [u8], bounds: Rect, city: &City, config: Config) {
         altitude: &city.altitude,
         terrain: &city.terrain,
         flags: &city.flags,
-        quarter: &city.quarter,
-    };
-    let polygon_of = |x: usize, y: usize| {
-        let mut polygon = data.surface_polygon(x, y, true);
-        if let Some(corners) = city.quarter.get(x * data.edge + y) {
-            let flat = [
-                512.0 + (x + y) as f32 * 8.0,
-                520.0 + (x + y) as f32 * 8.0,
-                528.0 + (x + y) as f32 * 8.0,
-                520.0 + (x + y) as f32 * 8.0,
-            ];
-            for k in 0..4 {
-                polygon[k][1] = flat[k] - f32::from(corners[k]) * 3.0;
-            }
-        }
-        polygon
     };
     // The seabed exists beneath every cell, even when a multi-tile building
     // suppresses that cell's individual sprite draw. Bound the grid search by
@@ -758,7 +689,7 @@ fn seabed_pixels(out: &mut [u8], bounds: Rect, city: &City, config: Config) {
             }
             // Reuse the height-map's actual seabed polygons, including deep-water
             // slopes and stream banks. These are not random textures or flat tiles.
-            let polygon = polygon_of(x, y);
+            let polygon = data.surface_polygon(x, y, true);
             let flat = [
                 512.0 + (x + y) as f32 * 8.0,
                 520.0 + (x + y) as f32 * 8.0,
@@ -774,7 +705,7 @@ fn seabed_pixels(out: &mut [u8], bounds: Rect, city: &City, config: Config) {
             for (side, nx, ny, near_corners, shade) in [(1, x + 1, y, [0, 3], 170), (2, x, y + 1, [1, 0], 155)] {
                 let mut lower = [flat[side], flat[side + 1]];
                 if nx < data.edge && ny < data.edge && data.visible(nx * data.edge + ny, true) {
-                    let neighbour = polygon_of(nx, ny);
+                    let neighbour = data.surface_polygon(nx, ny, true);
                     lower = near_corners.map(|n| neighbour[n][1]);
                 }
                 let bottom = std::array::from_fn::<_, 2, _>(|n| {
@@ -845,39 +776,6 @@ fn seabed_triangle(out: &mut [u8], bounds: Rect, p: [[f32; 2]; 3], h: [f32; 3], 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn spatial_height_reflects_independent_parts_and_flipped_texels() {
-        for view in 0..3 {
-            let scale = (4 >> view) as f32;
-            let sprite = Sprite {
-                w: 2,
-                h: 3,
-                rgba: vec![255; 24],
-                la: vec![255; 12],
-            };
-            // A high cable and an unrelated pier share a screen column.
-            let heights = vec![24.0 / scale, 12.0 / scale, f32::NAN, 5.5 / scale, 0.0, 1.0 / scale];
-            for flip in [false, true] {
-                let mut draw = Draw::new(0, Rect::new(40, -21, 2, 3));
-                draw.flip = flip;
-                for y in 0..3 {
-                    for x in 0..2 {
-                        let z = heights[(y * 2 + if flip { 1 - x } else { x }) as usize];
-                        let contact = model_contact(&draw, &sprite, &heights, x, y);
-                        if z.is_nan() {
-                            assert_eq!(contact, None);
-                            continue;
-                        }
-                        let row = draw.rect.y + y;
-                        let contact = contact.unwrap();
-                        let reflected = mirrored_row(row, contact.div_euclid(2), 7, 4, 12 >> (2 - view)) + contact.rem_euclid(2);
-                        assert_eq!(reflected, row + (2.0 * z).round() as i32 + 6 * (12 >> (2 - view)));
-                    }
-                }
-            }
-        }
-    }
 
     #[test]
     fn submerged_slopes_and_cliffs_leave_no_depth_holes() {

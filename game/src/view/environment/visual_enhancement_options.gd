@@ -3,7 +3,8 @@ extends RefCounted
 ## Local presentation preferences. No value is written to a city document.
 
 const FIELDS := [
-	["models_enabled", "Enable models", "bool", false],
+	["abandoned_enabled", "Weathered variants for abandoned buildings", "bool", true],
+	["abandoned_share", "Share of converted buildings", "number", 0.5, 0.0, 1.0, 0.01],
 	["tree_growth_enabled", "Tree growth", "bool", false],
 	["artwork_color_enabled", "Natural artwork colors", "bool", false],
 	["artwork_color_strength", "Artwork color reduction", "number", 0.5, 0.0, 1.0, 0.05],
@@ -46,6 +47,7 @@ const FIELDS := [
 	["day_hour", "Fixed hour", "number", 12.0, 0.0, 23.99, 0.25],
 	["day_seconds", "Full cycle (seconds at Turtle)", "number", 600.0, 60.0, 7200.0, 30.0],
 	["day_lut_strength", "Time of day LUT strength", "number", 0.5, 0.0, 1.0, 0.05],
+	["day_glow_intensity", "Sun overlay intensity", "number", 1.0, 0.0, 1.0, 0.01],
 	["sunrise_enabled", "Sunrise glow", "bool", true],
 	["sunrise_strength", "Sunrise brightness", "number", 0.25, 0.0, 1.0, 0.05],
 	["sunset_enabled", "Sunset glow", "bool", true],
@@ -85,7 +87,7 @@ const FIELDS := [
 
 
 const PRESET_NAMES := ["Vanilla SimCity 2000", "Lightweight", "Balanced", "Detailed", "Reticulated Splines Experience"]
-const PRESET_INDEPENDENT := ["models_enabled", "tree_growth_enabled", "idle_saving_enabled", "speed_link", "pause_freezes", "brightmap_folder", "lut_path", "lut_folder"]
+const PRESET_INDEPENDENT := ["tree_growth_enabled", "idle_saving_enabled", "speed_link", "pause_freezes", "brightmap_folder", "lut_path", "lut_folder"]
 
 
 ## Performance tiers enable progressively more rendering work. Simulation and
@@ -144,6 +146,8 @@ static func normalize(source: Variant) -> Dictionary:
 				result[field[0]] = str(value).strip_edges() if value is String else field[3]
 				if field[0] == "brightmap_folder" and not result[field[0]].is_empty():
 					result[field[0]] = AppPaths.stored_path(result[field[0]])
+	if not input.has("abandoned_enabled") and input.has("day_enabled"):
+		result.abandoned_enabled = input.get("day_enabled", false) and input.get("water_reflections", 0) == 1
 	if not input.has("traffic_vehicles_enabled"):
 		# Keep smoothing enabled if any previously separate vehicle option was enabled.
 		var previous := ["traffic_helicopters_enabled", "traffic_planes_enabled", "traffic_ships_enabled", "traffic_trains_enabled"]

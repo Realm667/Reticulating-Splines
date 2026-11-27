@@ -155,12 +155,8 @@ static func connected(city: CityState, tile: Vector2i, direction: int, walking :
 
 static func edge_height(city: CityState, tile: Vector2i, direction: int) -> float:
 	var id := city.building_id(tile.x, tile.y)
-	# The two-tile SC2000 truss deck is two levels above its water datum.
-	if id in [Tiles.HIGHWAY_BRIDGE, Tiles.REINFORCED_HIGHWAY_BRIDGE]:
-		return city.object_altitude(tile.x, tile.y) + 2.0
-	if id in [Tiles.RAIL_BRIDGE,Tiles.RAIL_BRIDGE_PYLON]:
-		return city.water_altitude(tile.x,tile.y) + 1.0
-	if id >= Tiles.SUSPENSION_BRIDGE_1 and id <= Tiles.RAISING_BRIDGE_CLOSED:
+	if (id >= Tiles.SUSPENSION_BRIDGE_1 and id <= Tiles.RAISING_BRIDGE_CLOSED) \
+			or id in [Tiles.HIGHWAY_BRIDGE, Tiles.REINFORCED_HIGHWAY_BRIDGE]:
 		return city.object_altitude(tile.x, tile.y) + 1.0
 	var raised := 0.0
 	if id >= Tiles.HIGHWAY_ONRAMP_1 and id <= Tiles.HIGHWAY_ONRAMP_4:
@@ -174,8 +170,6 @@ static func edge_height(city: CityState, tile: Vector2i, direction: int) -> floa
 				raised = 0.0
 	if raised > 0.0 and city.is_water(tile.x, tile.y):
 		return city.object_altitude(tile.x, tile.y) + raised
-	if not city.quarter_heights.is_empty():
-		return QuarterTerrain.edge_height(city,tile,direction)+raised
 	var shape := city.terrain_id(tile.x, tile.y) & 15
 	var mask: int = IsometricConstants.TERRAIN_SURFACE_CORNER_MASKS[shape] if shape < 15 else 0
 	var corners: Array = EDGE_CORNERS[direction]
@@ -230,13 +224,15 @@ class Segment extends RefCounted:
 	var base: Vector2
 	var low: float
 	var high: float
+	var diagonal: bool
 	var straight: bool
 	var walking: bool
 
 
 	func _init(city: CityState, tile: Vector2i, enter: int, exit: int, is_walking: bool) -> void:
 		walking = is_walking
-		straight = exit == (enter + 2) % 4 or CityLifePaths.diagonal(city, tile)
+		diagonal = CityLifePaths.diagonal(city, tile)
+		straight = exit == (enter + 2) % 4 or diagonal
 		var incoming := -Vector2(DIRECTIONS[enter])
 		var outgoing := Vector2(DIRECTIONS[exit])
 		var lane := 0.39 if walking else 0.13

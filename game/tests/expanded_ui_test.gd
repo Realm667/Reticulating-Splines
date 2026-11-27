@@ -49,7 +49,7 @@ func _run() -> void:
 		confirmation.hide()
 		confirmation.queue_free()
 		var before := original.content_snapshot()
-		assert(app.reports.annual_review.city == null, "Classic does not record a chronicle")
+		assert(app.reports.annual_review.city == app.document_state.city, "Classic records its city awards in the chronicle")
 		app.regions.pending_edge = 2
 		assert(not app.regions.found_region(), "Classic cannot found a region through a stale request")
 		app.regions.pending_edge = 0
@@ -61,6 +61,33 @@ func _run() -> void:
 		assert(app.document_state.current_save_path.is_empty())
 		assert(app.reports.annual_review.city == app.document_state.city)
 	var city := app.document_state.city
+	app.regions.open_overview()
+	app.regions.open_conversion()
+	var conversion: QolDialog
+	for child in app.regions.window.get_children():
+		if child is QolDialog and child.visible:
+			conversion = child
+	assert(conversion != null and conversion.transient and conversion.exclusive,
+		"Region creation is owned by and modal above the overview")
+	assert(conversion.size.x <= app.regions.window.size.x and conversion.size.y <= app.regions.window.size.y,
+		"Region creation fits its actual parent window")
+	var engine := app.simulation_state.simulation_engine
+	engine.pending_interaction = "annual_budget"
+	app.budget.open_budget_dialog(BudgetPhase.funding_values(city), true)
+	var budget := app.city_dialogs.budget_dialog
+	assert(app.simulation_state.annual_budget_pending and not budget.visible,
+		"Annual budget stays pending and waits for the region creation window")
+	assert(not app.regions._convert_local(3) and conversion.visible and app.regions.campaign == null,
+		"The pending annual budget blocks region creation without closing or changing the region")
+	conversion.close_requested.emit()
+	await process_frame
+	await process_frame
+	assert(budget.visible and budget.exclusive and app.simulation_state.annual_budget_pending,
+		"The pending annual budget opens after region creation closes")
+	budget.hide()
+	app.budget.reset_pending_state()
+	engine.pending_interaction = ""
+	app.regions.window.hide()
 	city.set_funds(1000000)
 	city.document.set_misc_u32(Sc2MiscLayout.NORMAL_POPULATION, 4000000)
 	NativeSimulationBridge.run("expanded.unlock", city, null, null, null)
@@ -90,7 +117,74 @@ func _run() -> void:
 	app.regions.pending_edge = 2
 	assert(app.regions.found_region(), "Expanded can found a region")
 	assert(ExpandedRules.enabled(app.regions.campaign.template), "New regional cities inherit Expanded")
+	await _purchased_city_rename(app)
 	app.queue_free()
 	await process_frame
 	print("PASS: founding options, legacy/SC2X conversion, eight UI tools, query and multiplayer authority")
 	quit()
+
+
+func _purchased_city_rename(app: CityApplication) -> void:
+	var regions := app.regions
+	var original := RegionRules.cell(regions.campaign.active_cells[ApplicationRegions.LOCAL_OWNER])
+	var target := Vector2i(-1, -1)
+	for direction in RegionRules.DIRECTIONS:
+		var point: Vector2i = original + direction
+		if point.x >= 0 and point.y >= 0 and point.x < regions.campaign.edge and point.y < regions.campaign.edge:
+			target = point
+			break
+	assert(target.x >= 0)
+	regions.open_overview()
+	regions._select(target)
+	assert(not regions.buy_button.disabled)
+	app.set_process(true)
+	regions.buy_button.pressed.emit()
+	var designer := app.city_dialogs.new_city_dialog
+	assert(designer.visible)
+	var deadline := Time.get_ticks_msec() + 40000
+	while not designer.candidate_valid and Time.get_ticks_msec() < deadline:
+		await process_frame
+	assert(designer.candidate_valid and not designer.done_button.disabled, designer.preview_status.text)
+	designer.build_requested.emit()
+	assert(app.city_dialogs.city_rename_dialog.visible)
+	app.city_dialogs.city_rename_dialog.hide()
+	assert(regions.campaign.own_count(ApplicationRegions.LOCAL_OWNER) == 2)
+	assert(regions.campaign.active_cells[ApplicationRegions.LOCAL_OWNER] == RegionRules.key(target))
+	regions.open_overview()
+	regions.grid.cell_selected.emit(target)
+	app.city_files.open_rename_dialog()
+	regions._sync_navigation()
+	var preview := regions.preview.texture
+	var revision := regions.campaign.revision
+	var quote := regions.quote.duplicate(true)
+	var document := app.document_state.current_document
+	var expected := document.duplicate_document(true)
+	expected.add_city_name_chunk()
+	assert(expected.set_city_name("QOL Island"))
+	var rename := app.city_dialogs.city_rename_dialog
+	rename.name_input.text = "QOL Island"
+	rename.get_ok_button().pressed.emit()
+	assert(regions.selected == target and regions.grid.selected == target, "Rename preserves the purchased-area selection")
+	assert(regions.grid.state.cells.any(func(item: Dictionary) -> bool: return item.cell == [target.x, target.y] and item.name == document.city_name()),
+		"The open overview shows the renamed area without another selection")
+	assert(regions.details.text.begins_with(document.city_name()), "Selected owned-city details show the new name")
+	assert(regions.neighbor_details.text.begins_with(document.city_name()), "Current-city summary follows rename")
+	regions._sync_navigation()
+	assert(regions.mini_grid.state.cells.any(func(item: Dictionary) -> bool: return item.cell == [target.x, target.y] and item.name == document.city_name()),
+		"The sidebar mini-grid follows rename while paused")
+	assert(regions.preview.texture == preview and regions.quote == quote, "Rename retains preview and purchase state")
+	assert(regions.campaign.revision == revision and regions.campaign.owners[RegionRules.key(target)] == ApplicationRegions.LOCAL_OWNER,
+		"Presentation refresh cannot change regional ownership or revision")
+	assert(document.serialize().data == expected.serialize().data, "Only the intended name edit changes saved city data")
+	regions._select(original)
+	var inspected := regions.details.text
+	preview = regions.preview.texture
+	app.city_files.open_rename_dialog()
+	rename.name_input.text = "QOL Island Again"
+	rename.get_ok_button().pressed.emit()
+	assert(regions.selected == original and regions.grid.selected == original, "Renaming the active city preserves an inspected other city")
+	assert(regions.details.text == inspected and regions.preview.texture == preview,
+		"The inspected city's details and preview remain intact")
+	assert(regions.neighbor_details.text.begins_with(document.city_name()))
+	regions.window.hide()
+	await process_frame

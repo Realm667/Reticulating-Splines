@@ -183,6 +183,17 @@ static func is_reference_path(path: String, reference_root: String) -> bool:
 	return normalized == protected_root or normalized.begins_with(protected_root + "/")
 
 
+static func relocated_path(path: String, previous: String, next: String) -> String:
+	if path.is_empty():
+		return path
+	var normalized := path.simplify_path()
+	var comparison := normalized.to_lower() if OS.has_feature("windows") else normalized
+	var base := previous.to_lower() if OS.has_feature("windows") else previous
+	if comparison == base or comparison.begins_with(base + "/"):
+		return next + normalized.substr(previous.length())
+	return path
+
+
 # The checked target and a private copy of the content to write. `snapshot`
 # is the saved-content snapshot of Sc2File.content_snapshot.
 class PreparedSave extends RefCounted:

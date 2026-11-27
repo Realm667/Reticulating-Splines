@@ -27,6 +27,8 @@ func _init(application: CityApplication) -> void:
 
 
 func refresh_after_city_edit(command: EditCommandResult) -> void:
+	if command.command_type == "demolish":
+		app.disaster_effects.collapse.prepare(app.disaster_effects, command.effect_events)
 	app.map_view.presentation.set_upgrade_city(app.document_state.city)
 	app.assets.refresh_scurk_artwork()
 
@@ -35,6 +37,8 @@ func refresh_after_city_edit(command: EditCommandResult) -> void:
 
 	if not _apply_static_edit_patch(command):
 		app.map_render.refresh_map(false)
+	if command is DispatchEditResult:
+		app.moving_sprites.show_dispatch_feedback()
 
 
 func _apply_static_edit_patch(command: EditCommandResult) -> bool:
@@ -153,9 +157,9 @@ static func _collect_changed_tiles(before: PackedByteArray, after: PackedByteArr
 	if before == after:
 		return
 
-	# Chunk strides are powers of two, so a shift replaces the
+	# chunk strides are one or two bytes per tile, so a shift replaces the
 	# per-byte division that maps a byte offset back to a tile
-	var tile_shift := 3 if stride == 8 else (1 if stride == 2 else 0)
+	var tile_shift := 1 if stride == 2 else 0
 	var size := mini(before.size(), after.size())
 	var full_bytes := size - size % 8
 	var word_mask := 0
@@ -218,10 +222,7 @@ static func _collect_payload_changes(old_payloads: Dictionary, new_payloads: Dic
 		if new_bytes.size() != old_bytes.size():
 			continue
 
-		if chunk_id=="XQTR":
-			old_bytes=old_bytes.slice(16)
-			new_bytes=new_bytes.slice(16)
-		var stride := 8 if chunk_id=="XQTR" else (2 if chunk_id == "ALTM" or (chunk_id == "XTXT" and OverlayData.count(old_bytes) != old_bytes.size()) else 1)
+		var stride := 2 if chunk_id == "ALTM" or (chunk_id == "XTXT" and OverlayData.count(old_bytes) != old_bytes.size()) else 1
 
 		if old_bytes.size() != cells * stride:
 			continue
@@ -261,9 +262,6 @@ static func changed_source_rects(city: CityState, old_payloads: Dictionary, spri
 	# for each retained graphics size when no source byte changed.
 	if before == after:
 		return true
-	# Quarter edits can move a surface without changing its coarse ALTM word.
-	if before.get("XQTR",PackedByteArray())!=after.get("XQTR",PackedByteArray()):
-		return false
 
 	var configuration := IsometricRenderer.view_configuration(view_size)
 	var building_sprites := PackedInt32Array()
@@ -309,7 +307,7 @@ static func _edit_dirty_indices(command: EditCommandResult, map_edge: int = 128)
 	var dirty := PackedByteArray()
 	dirty.resize(cells)
 	var indices := PackedInt32Array()
-	_collect_payload_changes(command.old_payloads, command.new_payloads, ["ALTM", "XBLD", "XTER", "XZON", "XBIT", "XTXT", "XQTR"],
+	_collect_payload_changes(command.old_payloads, command.new_payloads, ["ALTM", "XBLD", "XTER", "XZON", "XBIT", "XTXT"],
 		map_edge, dirty, indices)
 
 	# dispatch compares its whole text overlay instead of xtxt payloads
@@ -452,6 +450,7 @@ func poll_static_render() -> void:
 		return
 
 	caches.static_city_image = rendered.index_image
+	app.map_view.presentation.dispatch_feedback.clear()
 	app.moving_sprites.set_static_occlusion_commands(rendered.occlusion_commands, int(rendered.view_size))
 	caches.static_visual_signature = rendered.signature
 	caches.static_render_mode = int(rendered.render_mode) as CityViewMode.Mode
@@ -466,7 +465,7 @@ func poll_static_render() -> void:
 	)
 	app.menus.sync_map_style()
 
-	if app.view_state.overlay_mode in [CityViewMode.Mode.CITY,CityViewMode.Mode.UNDERGROUND]:
+	if app.view_state.overlay_mode == CityViewMode.Mode.CITY:
 		app.moving_sprites.refresh_moving_things(int(rendered.view_size))
 	else:
 		app.map_view.set_dynamic_sprites([])

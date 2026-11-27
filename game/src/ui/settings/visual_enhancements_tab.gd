@@ -9,7 +9,7 @@ signal export_requested
 const SECTIONS := [
 	["Day & Night", "Set the time of day and the appearance of the night.",
 		["day_enabled", "day_mode", "day_hour", "day_seconds", "day_lut_strength", "night_strength",
-		"sunrise_enabled", "sunrise_strength", "sunset_enabled", "sunset_strength", "day_glow_radius", "day_glow_hours"]],
+		"day_glow_intensity", "sunrise_enabled", "sunrise_strength", "sunset_enabled", "sunset_strength", "day_glow_radius", "day_glow_hours"]],
 	["Lighting", "Building, vehicle and street lights. Keep lights on during the day with the daytime override.",
 		["brightmaps", "night_daytime_enabled", "rain_lights_enabled", "rain_light_strength", "night_light_strength", "night_ambient", "night_glow", "night_ground", "detail_lights_min_zoom"]],
 	["Seasons", "Follow the city calendar, run a visual cycle or choose one season.",
@@ -26,10 +26,9 @@ const SECTIONS := [
 		["disaster_blending", "speed_link", "pause_freezes", "idle_saving_enabled"]],
 	["Tilt shift", "Blur the top and bottom of the city view while keeping the center and interface sharp.",
 		["tilt_shift_enabled", "tilt_shift_strength", "tilt_shift_edge", "tilt_shift_transition"]],
-	["Models", "Render terrain, roads, railways, power lines, bridges, vehicles and trains from shared geometric models. Keeps the native pixel style. Unsupported graphics use their original sprites.", ["models_enabled"]],
-	["Tileset Shuffle", "Mix Reticulating Splines and original SC2000 buildings. Apply shuffles the selection again. Runways, piers, hydro and wind power plants always use SC2000 graphics.", []],
+	["Tileset Shuffle", "Mix Reticulating Splines and original SC2000 buildings. Apply shuffles the selection again. Runways, piers, hydro and wind power plants always use SC2000 graphics.", ["abandoned_enabled", "abandoned_share"]],
 ]
-const PERCENT_FIELDS := ["sunrise_strength", "sunset_strength", "day_glow_radius", "artwork_color_strength", "tilt_shift_strength", "tilt_shift_edge", "tilt_shift_transition", "nature_terrain_strength", "day_lut_strength", "night_strength", "season_transition", "season_lut_strength",
+const PERCENT_FIELDS := ["abandoned_share", "day_glow_intensity", "sunrise_strength", "sunset_strength", "day_glow_radius", "artwork_color_strength", "tilt_shift_strength", "tilt_shift_edge", "tilt_shift_transition", "nature_terrain_strength", "day_lut_strength", "night_strength", "season_transition", "season_lut_strength",
 	"season_water_strength", "weather_strength", "weather_lut_strength", "cloud_density", "fog_density", "cloud_shadow_strength",
 	"disaster_strength", "disaster_lights", "disaster_shake"]
 const LABELS := {
@@ -48,6 +47,8 @@ const LABELS := {
 	"lut_path": "Custom color filter (LUT PNG)", "brightmap_folder": "Custom light masks (brightmaps)",
 }
 const HINTS := {
+	"abandoned_share": "0% uses standard abandoned buildings. 100% uses converted buildings from the active graphics pack.",
+	"day_glow_intensity": "Overall strength of the cool sunrise and warm sunset overlays, including soft rays. Protects bright surfaces. 0% disables the overlay.",
 	"sunrise_enabled": "A white and cool blue glow moves from middle left to upper left around 07:00. Fades out during rain, snow and storms over 1.5 seconds.",
 	"sunset_enabled": "A white and warm orange glow moves from upper right to middle right around 19:00. Fades out during rain, snow and storms over 1.5 seconds.",
 	"day_glow_radius": "Radius as a percentage of the shorter side of the city view. Interface elements stay unchanged.",
@@ -101,10 +102,11 @@ const HINTS := {
 	"lut_path": "Optional PNG lookup table (LUT) for custom color grading. Leave empty for standard colors.",
 }
 
-var terrain_models_panel: QuarterTerrainPanel
 var building_mix_panel: BuildingMixPanel
 var controls: Dictionary = {}
 var terrain_strength_slider: HSlider
+var sun_intensity_slider: HSlider
+var abandoned_share_slider: HSlider
 var filling := false
 var host_controls_tree_growth := false
 var pages: Array[VBoxContainer] = []
@@ -173,9 +175,6 @@ func _ready() -> void:
 				subgroup.text = {"weather_enabled": "Weather", "cloud_enabled": "Clouds & Fog"}[key]
 				page.add_child(subgroup)
 			_add_field(page, fields[key])
-		if section[0] == "Models":
-			terrain_models_panel=QuarterTerrainPanel.new()
-			page.add_child(terrain_models_panel)
 		if section[0] == "Tileset Shuffle":
 			building_mix_panel = BuildingMixPanel.new()
 			page.add_child(building_mix_panel)
@@ -267,7 +266,7 @@ func _add_field(page: VBoxContainer, field: Array) -> void:
 		control.custom_minimum_size.x = 155
 	control.tooltip_text = HINTS.get(key, "")
 	row.tooltip_text = control.tooltip_text
-	if key in ["nature_terrain_strength", "artwork_color_strength"]:
+	if key in ["nature_terrain_strength", "artwork_color_strength", "day_glow_intensity", "abandoned_share"]:
 		var spin := control as SpinBox
 		var slider := HSlider.new()
 		slider.min_value = spin.min_value
@@ -278,8 +277,12 @@ func _add_field(page: VBoxContainer, field: Array) -> void:
 		slider.value_changed.connect(func(value: float) -> void: spin.value = value)
 		spin.value_changed.connect(slider.set_value_no_signal)
 		row.add_child(slider)
-		if key == "nature_terrain_strength":
+		if key == "abandoned_share":
+			abandoned_share_slider = slider
+		elif key == "nature_terrain_strength":
 			terrain_strength_slider = slider
+		elif key == "day_glow_intensity":
+			sun_intensity_slider = slider
 		control.custom_minimum_size.x = 90
 	row.add_child(control)
 	controls[key] = control
@@ -381,6 +384,9 @@ func _update_availability() -> void:
 		elif (key.begins_with("cloud_") and key != "cloud_enabled") or key == "fog_density":
 			available = values.cloud_enabled
 		match key:
+			"abandoned_share":
+				available = values.abandoned_enabled
+				abandoned_share_slider.editable = available
 			"sunrise_enabled", "sunset_enabled":
 				available = values.day_enabled
 			"sunrise_strength":
@@ -389,6 +395,9 @@ func _update_availability() -> void:
 				available = values.day_enabled and values.sunset_enabled
 			"day_glow_radius", "day_glow_hours":
 				available = values.day_enabled and (values.sunrise_enabled or values.sunset_enabled)
+			"day_glow_intensity":
+				available = values.day_enabled and (values.sunrise_enabled or values.sunset_enabled)
+				sun_intensity_slider.editable = available
 			"nature_terrain_strength":
 				available = values.nature_terrain_enabled
 				terrain_strength_slider.editable = available
