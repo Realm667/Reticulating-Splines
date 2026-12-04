@@ -307,23 +307,20 @@ static func _shore_pollution(map: CityAchievementMap) -> Dictionary:
 	var raw := map.city.document.find_chunk("XPLT")
 	if raw == null:
 		return {}
+	var buildings := map.city.buildings
+	var flags := map.city.tile_flags
 	for i in map.zoning.size():
-		if not CityAchievementMap.built(map.city.buildings[i]) or map.city.tile_flags[i] & Sc2TileFlags.WATER:
+		if not CityAchievementMap.built(buildings[i]) or not CityAchievementGeography.is_shore(flags, i, map.edge):
 			continue
-		for d in 4:
-			var n := map.neighbor(i, d)
-			if n < 0 or not map.city.tile_flags[n] & Sc2TileFlags.WATER:
-				continue
-			var p := map.point(i)
-			var canonical := map.point(map.canonical(i)) / 16
-			var key := "%d,%d" % [canonical.x, canonical.y]
-			var sample := CityDataGrid.index(raw.decoded_payload, map.edge, p.x, p.y)
-			if sample >= 0:
-				var sample_sum: Array = sums.get(key, [0, 0])
-				sample_sum[0] += int(raw.decoded_payload[sample])
-				sample_sum[1] += 1
-				sums[key] = sample_sum
-			break
+		var p := map.point(i)
+		var canonical := map.point(map.canonical(i)) / 16
+		var key := "%d,%d" % [canonical.x, canonical.y]
+		var sample := CityDataGrid.index(raw.decoded_payload, map.edge, p.x, p.y)
+		if sample >= 0:
+			var sample_sum: Array = sums.get(key, [0, 0])
+			sample_sum[0] += int(raw.decoded_payload[sample])
+			sample_sum[1] += 1
+			sums[key] = sample_sum
 	return sums
 
 

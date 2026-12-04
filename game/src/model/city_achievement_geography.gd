@@ -11,7 +11,6 @@ const SHORE := 5
 
 var map: CityAchievementMap
 var _components: Dictionary = {}
-var _shore := PackedByteArray()
 
 
 func _init(value: CityAchievementMap) -> void:
@@ -21,21 +20,28 @@ func _init(value: CityAchievementMap) -> void:
 func labels(kind: int) -> PackedInt32Array:
 	if _components.has(kind):
 		return _components[kind]
-	if kind == SHORE:
-		_shore.resize(map.zoning.size())
-		for i in _shore.size():
-			if map.city.tile_flags[i] & Sc2TileFlags.WATER:
-				continue
-			for d in 4:
-				var n := map.neighbor(i, d)
-				if n >= 0 and map.city.tile_flags[n] & Sc2TileFlags.WATER:
-					_shore[i] = 1
-					break
 	var result := PackedInt32Array()
 	result.resize(map.zoning.size())
+	# Mark eligible cells once. Negative cells have not yet joined a component.
+	var edge := map.edge
+	var flags := map.city.tile_flags
+	var buildings := map.city.buildings
+	var zoning := map.zoning
+	for i in result.size():
+		match kind:
+			LAND:
+				result[i] = -int(not (flags[i] & Sc2TileFlags.WATER))
+			WATER:
+				result[i] = -int(bool(flags[i] & Sc2TileFlags.WATER))
+			GREEN:
+				result[i] = -int((buildings[i] >= T.TREES_1 and buildings[i] <= T.SMALL_PARK) or buildings[i] == T.BIG_PARK)
+			HOMES:
+				result[i] = -int(zoning[i] == 1)
+			SHORE:
+				result[i] = -int(is_shore(flags, i, edge))
 	var group := 0
 	for i in result.size():
-		if result[i] != 0 or not _matches(i, kind):
+		if result[i] >= 0:
 			continue
 		group += 1
 		var queue := PackedInt32Array([i])
@@ -46,24 +52,21 @@ func labels(kind: int) -> PackedInt32Array:
 			head += 1
 			for d in 4:
 				var n := map.neighbor(at, d)
-				if n >= 0 and result[n] == 0 and _matches(n, kind):
+				if n >= 0 and result[n] < 0:
 					result[n] = group
 					queue.append(n)
 	_components[kind] = result
 	return result
 
 
-func _matches(i: int, kind: int) -> bool:
-	var wet := bool(map.city.tile_flags[i] & Sc2TileFlags.WATER)
-	match kind:
-		LAND: return not wet
-		WATER: return wet
-		GREEN:
-			var id := int(map.city.buildings[i])
-			return id >= T.TREES_1 and id <= T.SMALL_PARK or id == T.BIG_PARK
-		HOMES: return map.zoning[i] == 1
-		SHORE: return _shore[i] != 0
-	return false
+static func is_shore(flags: PackedByteArray, i: int, edge: int) -> bool:
+	if flags[i] & Sc2TileFlags.WATER:
+		return false
+	# Consecutive indices at a column boundary are not neighboring tiles.
+	return ((i >= edge and flags[i - edge] & Sc2TileFlags.WATER)
+		or (i + edge < flags.size() and flags[i + edge] & Sc2TileFlags.WATER)
+		or (i % edge > 0 and flags[i - 1] & Sc2TileFlags.WATER)
+		or (i % edge < edge - 1 and flags[i + 1] & Sc2TileFlags.WATER))
 
 
 func island_homes() -> int:
