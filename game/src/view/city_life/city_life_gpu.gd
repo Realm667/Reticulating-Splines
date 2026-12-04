@@ -165,7 +165,7 @@ func prepare_masks(canvas: CityLifeCanvas, entries: Array[Dictionary], budget_us
 			cropped[key] = cached
 		if cached.version != version:
 			prepared = true
-			var point: Vector2i = canvas._occluder_bounds.get(key, Rect2i(entry.origin, Vector2i.ONE)).position - Vector2i(32, 32)
+			var point: Vector2i = entry.mask_origin if entry.has("mask_origin") else canvas._occluder_bounds.get(key, Rect2i(entry.origin, Vector2i.ONE)).position - Vector2i(32, 32)
 			cached.version = version
 			cached.image = blank_mask
 			if not candidates.is_empty():

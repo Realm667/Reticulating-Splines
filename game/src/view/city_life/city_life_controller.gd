@@ -74,6 +74,7 @@ func process(delta: float) -> void:
 		_resume_published_canvas = false
 		_spawn_cursor = -1
 		if canvas != null:
+			canvas.discard_pending_poses()
 			canvas.hide()
 		return
 	var regions := app.render_caches.region_cache
@@ -316,6 +317,9 @@ func _revalidate_lanes(city: CityState, changed: Variant = null) -> void:
 		elif not figure.position.is_equal_approx(CityLifePaths.point(city, figure.tile, figure.enter,
 				figure.exit, figure.progress, figure.walking)):
 			figure.retiring = true
+		if figure.retiring and canvas != null and canvas.has_pending_poses():
+			# The previously sampled lane no longer matches the road being drawn.
+			canvas.discard_pending_poses()
 
 
 func _fade(elapsed: float) -> void:
@@ -539,6 +543,23 @@ class Figure extends RefCounted:
 
 	func heading() -> int:
 		return CityLifePaths.heading(enter, exit, progress, diagonal)
+
+
+	func copy_render_pose(source: Figure) -> void:
+		id = source.id
+		walking = source.walking
+		vehicle_kind = source.vehicle_kind
+		tile = source.tile
+		enter = source.enter
+		exit = source.exit
+		direction = source.direction
+		progress = source.progress
+		distance = source.distance
+		variant = source.variant
+		position = source.position
+		previous_position = source.previous_position
+		has_previous_position = source.has_previous_position
+		visibility = source.visibility
 
 
 	func opacity() -> float:

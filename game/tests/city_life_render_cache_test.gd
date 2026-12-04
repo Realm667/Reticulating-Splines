@@ -565,6 +565,8 @@ func _check_road_pixels() -> void:
 				tile += CityLifePaths.DIRECTIONS[direction]
 				enter = (direction + 2) % 4
 			assert(surface.image.get_data() == expected.get_data(), "Road blits changed numeric world coordinates or occlusion")
+			var expected_crop := expected.get_used_rect().grow(1).intersection(Rect2i(Vector2i.ZERO, expected.get_size()))
+			assert(surface.draw_rect == expected_crop, "Cached road bounds must match the rasterized receiver")
 
 
 func _check_local_invalidation() -> void:

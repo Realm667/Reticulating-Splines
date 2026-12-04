@@ -12,6 +12,13 @@ var gpu_enabled := DisplayServer.get_name() != "headless"
 var interpolation := 1.0
 var _entries: Array[Dictionary] = []
 var _gpu_entries: Dictionary[CityLifeController.Figure, Dictionary] = {}
+var _pending_poses: Array = []
+var _pose_pool: Array[CityLifeController.Figure] = []
+var _pose_owners: Array[CityLifeController.Figure] = []
+var _fixed_masks := false
+var _pending_view: Array = []
+var _next_pose := 0
+var _pending_receivers: Dictionary[int, Dictionary] = {}
 var _sprite_sizes: Dictionary[Image, Vector2i] = {}
 var image: Image:
 	get: return atlas.image
@@ -57,6 +64,72 @@ func _draw() -> void:
 
 
 func render(app: CityApplication, figures: Array, sprites: CityLifeSprites, preparation_budget_usec := 0) -> bool:
+	if not gpu_enabled or preparation_budget_usec <= 0:
+		discard_pending_poses()
+		return _render_poses(app, figures, sprites, preparation_budget_usec)
+	var city := app.document_state.city
+	var map := app.map_view
+	var options := app.preferences.visual_enhancements
+	var regions := app.render_caches.region_cache
+	var layout: Variant = regions._layout_generation if regions != null else app.render_caches.static_visual_signature
+	var lit := app.visual_environment.night > 0.0 and VisualEnhancementOptions.detail_lights_visible(options, map.zoom_factor)
+	var view := [city.document, city.compass_rotation(), city.visible_altitude_levels, app.static_render_state.epoch,
+		regions, layout, app.static_render.city_view_size(), map.zoom_factor, Rect2i(map.visible_source_rect()),
+		app.asset_state.asset_source, options.life_people_enabled, options.life_cars_enabled,
+		app.view_state.show_vehicles, lit, app.tool_state.last_edit_command]
+	var pending := not _pending_poses.is_empty()
+	if pending and _pending_view != view:
+		discard_pending_poses()
+		pending = false
+	if pending:
+		# The simulation advances and routes actors in live painter order.
+		figures.sort_custom(_back_to_front)
+	if _render_poses(app, _pending_poses if pending else figures, sprites, preparation_budget_usec):
+		for index in _pose_owners.size():
+			var owner := _pose_owners[index]
+			owner.previous_position = _pose_pool[index].previous_position
+			owner.has_previous_position = _pose_pool[index].has_previous_position
+		discard_pending_poses()
+		return true
+	if not pending:
+		# Freeze only after a cold slice. Keep its prepared prefix, including
+		# receivers and world-space mask origins, while live actors advance.
+		_pending_view = view
+		var poses: Dictionary[CityLifeController.Figure, CityLifeController.Figure] = {}
+		for index in figures.size():
+			if index == _pose_pool.size():
+				_pose_pool.append(CityLifeController.Figure.new())
+			var figure: CityLifeController.Figure = figures[index]
+			var pose := _pose_pool[index]
+			pose.copy_render_pose(figure)
+			_pending_poses.append(pose)
+			_pose_owners.append(figure)
+			poses[figure] = pose
+		for index in _entries.size():
+			var entry := _entries[index].duplicate()
+			entry.figure = poses[entry.figure]
+			_entries[index] = entry
+	return false
+
+
+static func _back_to_front(a: CityLifeController.Figure, b: CityLifeController.Figure) -> bool:
+	return a.position.y < b.position.y
+
+
+func has_pending_poses() -> bool:
+	return not _pending_poses.is_empty()
+
+
+func discard_pending_poses() -> void:
+	_next_pose = 0
+	_fixed_masks = false
+	_pending_receivers.clear()
+	_pending_poses.clear()
+	_pose_owners.clear()
+	_pending_view = []
+
+
+func _render_poses(app: CityApplication, figures: Array, sprites: CityLifeSprites, preparation_budget_usec: int) -> bool:
 	var previous_bounds := source_bounds
 	var preparation_usec := 0
 	var source_art := app.asset_state.asset_source.assets.visual_artwork if app.asset_state.asset_source != null else null
@@ -106,8 +179,8 @@ func render(app: CityApplication, figures: Array, sprites: CityLifeSprites, prep
 	lights.sync_geometry(city)
 	_sync_visible_regions(app.render_caches.region_cache)
 	_trim_working_set()
-	figures.sort_custom(func(a: CityLifeController.Figure, b: CityLifeController.Figure) -> bool:
-		return a.position.y < b.position.y)
+	if _next_pose == 0:
+		figures.sort_custom(_back_to_front)
 	road_layer.visible = light_active
 	if _gpu_entries.size() > CityLifeController.MAX_FIGURES + 64:
 		var active: Dictionary[CityLifeController.Figure, bool] = {}
@@ -116,11 +189,18 @@ func render(app: CityApplication, figures: Array, sprites: CityLifeSprites, prep
 		for figure in _gpu_entries.keys():
 			if not active.has(figure):
 				_gpu_entries.erase(figure)
-	_entries.clear()
+	if _next_pose == 0:
+		_entries.clear()
 	var entries := _entries
+	var sliced := gpu_enabled and preparation_budget_usec > 0
 	var receiver_inputs: Dictionary[int, Dictionary] = {}
+	if sliced:
+		receiver_inputs = _pending_receivers
 	var receiver_bytes := 0
-	for figure: CityLifeController.Figure in figures:
+	for index in range(_next_pose, figures.size()):
+		var figure: CityLifeController.Figure = figures[index]
+		if sliced:
+			_next_pose = index + 1
 		var preparation_started := Time.get_ticks_usec()
 		var cold := not _occluders.has(Vector3i(figure.tile.x, figure.tile.y, figure.enter % 2))
 		var receivers := lights.prepared_receivers
@@ -136,8 +216,6 @@ func render(app: CityApplication, figures: Array, sprites: CityLifeSprites, prep
 				receiver_uploaded = headlights.prepare_surface(figure, receiver_inputs[figure.id])
 				if receiver_uploaded:
 					receiver_bytes += CityLifeHeadlights.surface_bytes(receiver_inputs[figure.id])
-				if receiver_bytes >= CityLifeHeadlights.PREPARE_UPLOAD_BYTES:
-					return _pending_frame(app, previous_bounds)
 		var sprite := sprites.sprite(figure.walking, figure.variant, figure.direction, int(figure.distance * 8.0) % 2, figure.vehicle_kind)
 		if not _sprite_sizes.has(sprite):
 			_sprite_sizes[sprite] = sprite.get_size()
@@ -146,7 +224,7 @@ func render(app: CityApplication, figures: Array, sprites: CityLifeSprites, prep
 		if not source_bounds.intersects(Rect2i(origin, size)):
 			if receiver_uploaded or lights.prepared_receivers != receivers:
 				preparation_usec += Time.get_ticks_usec() - preparation_started
-			if preparation_budget_usec > 0 and preparation_usec >= preparation_budget_usec:
+			if preparation_budget_usec > 0 and (preparation_usec >= preparation_budget_usec or receiver_bytes >= CityLifeHeadlights.PREPARE_UPLOAD_BYTES):
 				return _pending_frame(app, previous_bounds)
 			continue
 		var candidates := _candidates(app, figure.tile, figure.enter)
@@ -160,6 +238,7 @@ func render(app: CityApplication, figures: Array, sprites: CityLifeSprites, prep
 			entry.sprite = sprite
 			entry.origin = origin
 			entry.occluders = candidates
+			entry.mask_origin = _occluder_bounds[Vector3i(figure.tile.x, figure.tile.y, figure.enter % 2)].position - Vector2i(32, 32)
 			entry.opacity = opacity
 			entry.shear = shear
 			entries.append(entry)
@@ -169,7 +248,7 @@ func render(app: CityApplication, figures: Array, sprites: CityLifeSprites, prep
 				"master": sprites.master_image(sprite), "master_lamps": sprites.lamp_image(sprite, lights, figure.vehicle_kind, figure.direction, true) if mask != null else null})
 		if cold or receiver_uploaded or lights.prepared_receivers != receivers:
 			preparation_usec += Time.get_ticks_usec() - preparation_started
-		if preparation_budget_usec > 0 and preparation_usec >= preparation_budget_usec:
+		if preparation_budget_usec > 0 and (preparation_usec >= preparation_budget_usec or receiver_bytes >= CityLifeHeadlights.PREPARE_UPLOAD_BYTES):
 			return _pending_frame(app, previous_bounds)
 	# Publish complete batches only; cold inputs and GPU pages are prepared
 	# in bounded steps while the previous draw remains available.
@@ -189,6 +268,21 @@ func render(app: CityApplication, figures: Array, sprites: CityLifeSprites, prep
 			if (road_layer as CityLifeHeadlights).groups.size() * CityLifeHeadlights.GROUP_SIZE < vehicles:
 				(road_layer as CityLifeHeadlights)._add_group()
 				return _pending_frame(app, previous_bounds)
+	if has_pending_poses() and not _fixed_masks:
+		# A region can publish during preparation. The GPU has one layer per
+		# lane, so every user must address the same mask and origin.
+		var lanes: Dictionary[Vector3i, Dictionary] = {}
+		for entry in entries:
+			var pose: CityLifeController.Figure = entry.figure
+			var lane := Vector3i(pose.tile.x, pose.tile.y, pose.enter % 2)
+			if _occluders.has(lane):
+				entry.occluders = _occluders[lane]
+				entry.mask_origin = _occluder_bounds[lane].position - Vector2i(32, 32)
+			elif lanes.has(lane):
+				entry.occluders = lanes[lane].occluders
+				entry.mask_origin = lanes[lane].mask_origin
+			lanes[lane] = entry
+		_fixed_masks = true
 	if preparation_budget_usec > 0 and gpu_enabled and not gpu.prepare_masks(self, entries, 1500):
 		return _pending_frame(app, previous_bounds)
 	if light_active:
@@ -331,18 +425,13 @@ func _candidates(app: CityApplication, tile: Vector2i, enter: int = 0) -> Array:
 	var divisor := IsometricGeometry.view_configuration(view).divisor
 	var depth := (tile.x + tile.y) * city.map_size + tile.y
 	var altitude := minf(CityLifePaths.edge_height(city, tile, enter), CityLifePaths.edge_height(city, tile, (enter + 2) % 4))
-	var supports := PackedInt32Array([depth])
-	for direction in 4:
-		if CityLifePaths.connected(city, tile, direction):
-			var neighbor: Vector2i = tile + CityLifePaths.DIRECTIONS[direction]
-			supports.append((neighbor.x + neighbor.y) * city.map_size + neighbor.y)
-	supports = CitySurfaceOcclusion.with_ground_neighbors(city, supports)
+	var supports := PackedInt32Array()
 	var id := city.building_id(tile.x, tile.y)
 	var tunnel := id in [BuildingTileIds.TUNNEL_ENTRANCE_1, BuildingTileIds.TUNNEL_ENTRANCE_2]
 	var own_structure := tunnel or (id >= BuildingTileIds.SUSPENSION_BRIDGE_1 and id <= BuildingTileIds.RAISING_BRIDGE_CLOSED) \
 		or (id >= BuildingTileIds.HIGHWAY_STRAIGHT_1 and id <= BuildingTileIds.HIGHWAY_POWER_CROSSING_2) \
 		or (id >= BuildingTileIds.HIGHWAY_SLOPE_1 and id <= BuildingTileIds.REINFORCED_HIGHWAY_BRIDGE)
-	var section := CityLifePaths.section_origin(city, tile)
+	var section := CityLifePaths.section_origin(city, tile) if own_structure else tile
 	var lower_crossing := id in [BuildingTileIds.HIGHWAY_ROAD_CROSSING_1, BuildingTileIds.HIGHWAY_ROAD_CROSSING_2] \
 		and CityLifePaths.edge_height(city, tile, enter) < city.land_altitude(tile.x, tile.y) + 1.0
 	var candidates: Array = []
@@ -353,19 +442,30 @@ func _candidates(app: CityApplication, tile: Vector2i, enter: int = 0) -> Array:
 	else:
 		commands = app.moving_sprites.static_occlusion_candidates(bounds)
 	for command in commands:
-		if CitySurfaceOcclusion.below(city, command, altitude, supports):
+		var bridge_id := posmod(command.sprite_id, 500)
+		var bridge := bridge_id >= BuildingTileIds.SUSPENSION_BRIDGE_1 and bridge_id <= BuildingTileIds.RAISING_BRIDGE_CLOSED
+		if command.depth_order <= depth and not own_structure and not bridge:
 			continue
+		var deck_reference := command.train_foreground_reference_sprite_id > 0 and command.train_deck_thickness == 0
+		var below := false
+		if altitude >= 0.0 and (deck_reference or CitySurfaceOcclusion.is_surface(command.sprite_id)):
+			below = CitySurfaceOcclusion.maximum_height(city, command) <= altitude + 0.00001
+			if not below:
+				if supports.is_empty():
+					supports = _ground_supports(city, tile, depth)
+				below = supports.has(command.depth_order)
+			if below and CitySurfaceOcclusion.is_surface(command.sprite_id):
+				continue
 		var command_tile := Vector2i(command.depth_order % city.map_size, 0)
 		command_tile = Vector2i(int(command.depth_order / city.map_size) - command_tile.x, command_tile.x)
 		var own := own_structure and (command_tile == tile or (id >= BuildingTileIds.HIGHWAY_SLOPE_1 \
 			and command.sprite_id % 500 == id and CityLifePaths.section_origin(city, command_tile) == section))
-		var bridge_id := posmod(command.sprite_id, 500)
 		var tower := bridge_id == BuildingTileIds.RAISING_BRIDGE_TOWER
 		var axis := 1 if command.flip else 0
 		# A tower also covers figures on the neighboring deck segment. Tile
 		# painter order alone cannot describe that tall, overhanging silhouette;
 		# the adjoining road surfaces, however, stay beneath those figures.
-		var bridge_lane := bridge_id >= BuildingTileIds.SUSPENSION_BRIDGE_1 and bridge_id <= BuildingTileIds.RAISING_BRIDGE_CLOSED \
+		var bridge_lane := bridge \
 			and enter % 2 == axis \
 			and (command_tile.y == tile.y if command.flip else command_tile.x == tile.x) \
 			and is_equal_approx(CityLifePaths.edge_height(city, command_tile, axis), CityLifePaths.edge_height(city, tile, enter))
@@ -379,9 +479,7 @@ func _candidates(app: CityApplication, tile: Vector2i, enter: int = 0) -> Array:
 		if resource != null:
 			var origin := Vector2i(command.position) * divisor
 			var mask: Image = resource.image
-			var surface_reference := command.train_foreground_reference_sprite_id > 0 and command.train_deck_thickness == 0 \
-				and CitySurfaceOcclusion.at_or_below(city, command, altitude, supports)
-			if surface_reference:
+			if deck_reference and below:
 				mask = app.moving_sprites._dynamic_train_foreground_image(archive, command, divisor, mask)
 			elif own or bridge_lane:
 				if lower_crossing and own:
@@ -410,6 +508,15 @@ func _candidates(app: CityApplication, tile: Vector2i, enter: int = 0) -> Array:
 	var clip := Rect2i(bounds.position - Vector2i(32, 32), Vector2i(128, 128)) if (gpu_enabled and not include_cached_regions) or clip_fixture_masks else Rect2i()
 	_occluders[key] = merged_occluders(candidates, clip)
 	return _occluders[key]
+
+
+static func _ground_supports(city: CityState, tile: Vector2i, depth: int) -> PackedInt32Array:
+	var supports := PackedInt32Array([depth])
+	for direction in 4:
+		if CityLifePaths.connected(city, tile, direction):
+			var neighbor: Vector2i = tile + CityLifePaths.DIRECTIONS[direction]
+			supports.append((neighbor.x + neighbor.y) * city.map_size + neighbor.y)
+	return CitySurfaceOcclusion.with_ground_neighbors(city, supports)
 
 
 func _sync_visible_regions(cache: CityRegionCache) -> void:
@@ -561,12 +668,17 @@ func _light_candidates(app: CityApplication, tile: Vector2i, enter: int) -> Arra
 		return _light_occluders[key]
 	var center := CityLifePaths.point(app.document_state.city, tile, enter, (enter + 2) % 4, 0.5, false)
 	var bounds := Rect2i(Vector2i(center) - Vector2i(32, 32), Vector2i(64, 64))
-	var mask := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	# _candidates has already merged the silhouettes. Only alpha participates
+	# in road masking, so the cropped source can be shared without blending.
+	var candidates: Array = []
 	for candidate: Dictionary in _candidates(app, tile, enter):
-		var part := Rect2i(candidate.origin, candidate.image.get_size()).intersection(bounds)
-		if part.has_area():
-			mask.blend_rect(candidate.image, Rect2i(part.position - candidate.origin, part.size), part.position - bounds.position)
-	var candidates: Array = [{"origin": bounds.position, "image": mask}]
+		var pixels: Image = candidate.image
+		var overlap := bounds.intersection(Rect2i(candidate.origin, pixels.get_size()))
+		if overlap.has_area():
+			if overlap.size != pixels.get_size():
+				pixels = pixels.get_region(Rect2i(overlap.position - candidate.origin, overlap.size))
+			if not pixels.is_invisible():
+				candidates.append({"origin": overlap.position, "image": pixels})
 	_light_occluders[key] = candidates
 	return candidates
 

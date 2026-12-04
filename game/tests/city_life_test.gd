@@ -226,6 +226,7 @@ func _check_application() -> void:
 	assert(app.city_life.canvas.visible, "Rebuilt figures did not publish on the next frame")
 	_check_lazy_occlusion_resource(app)
 	_check_budgeted_preparation(app)
+	_check_moving_preparation(app)
 	_check_running_cache(app)
 	_check_day_emission(app)
 	_check_day_light_budget(app)
@@ -716,6 +717,43 @@ func _check_budgeted_preparation(app: CityApplication) -> void:
 		assert(canvas.image.get_data() == expected, "Cold preparation must preserve the previous complete draw")
 	assert(deferred_frames > 0 and completed, "Budgeted preparation must defer cold work and eventually publish")
 	assert(canvas.image.get_data() == expected, "Budgeting must not remove figures or change their pixels")
+
+
+func _check_moving_preparation(app: CityApplication) -> void:
+	var canvas := CityLifeCanvas.new()
+	canvas.gpu_enabled = true
+	root.add_child(canvas)
+	var saved_night := app.visual_environment.night
+	app.visual_environment.night = 1.0
+	var figures: Array[CityLifeController.Figure] = []
+	var sampled: Dictionary[int, Vector2] = {}
+	for source: CityLifeController.Figure in app.city_life.figures:
+		var figure := CityLifeController.Figure.new()
+		figure.copy_render_pose(source)
+		figures.append(figure)
+		sampled[figure.id] = figure.position
+	assert(not figures.is_empty())
+	var published := false
+	for step in figures.size() * 4 + 64:
+		if canvas.render(app, figures, app.city_life.sprites, 1):
+			published = true
+			break
+		for figure in figures:
+			figure.position.x += 0.25
+	assert(published and not canvas.has_pending_poses(), "Moving actors must finish a cold sample under a one-microsecond budget")
+	assert(not canvas._entries.is_empty())
+	for entry in canvas._entries:
+		assert(entry.figure.position == sampled[entry.figure.id], "One draw mixed input positions from different simulation ticks")
+		var origin: Vector2i = canvas.gpu.cropped[Vector3i(entry.figure.tile.x, entry.figure.tile.y, entry.figure.enter % 2)].origin
+		assert(origin == entry.mask_origin, "A staged silhouette lost its world-space origin")
+	for figure in figures:
+		if not figure.walking:
+			assert((canvas.road_layer as CityLifeHeadlights).slots.has(figure.id), "A prepared car lost its headlight slot")
+	assert(canvas.render(app, figures, app.city_life.sprites))
+	for entry in canvas._entries:
+		assert(entry.figure.position != sampled[entry.figure.id], "A new sample must use the live position")
+	app.visual_environment.night = saved_night
+	canvas.free()
 
 
 func _check_lazy_occlusion_resource(app: CityApplication) -> void:

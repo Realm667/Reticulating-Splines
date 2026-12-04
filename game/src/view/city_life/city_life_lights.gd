@@ -151,6 +151,9 @@ func _visible_road_patches(city: CityState, tile: Vector2i, enter: int, lookup: 
 		return visible_roads[key]
 	var occluders: Array = lookup.call(tile, enter) if lookup.is_valid() else []
 	var patches := _road_patches(city, tile, enter)
+	if occluders.is_empty():
+		visible_roads[key] = patches
+		return patches
 	var bounds := Rect2i()
 	for road: Dictionary in patches:
 		var part := Rect2i(road.origin, road.image.get_size())
@@ -158,12 +161,14 @@ func _visible_road_patches(city: CityState, tile: Vector2i, enter: int, lookup: 
 	occluders = CityLifeCanvas.scaled_occluders(occluders, raster_scale, Rect2i(bounds.position / raster_scale, bounds.size / raster_scale))
 	var result: Array = []
 	for road: Dictionary in patches:
-		var pixels: Image = road.image.duplicate()
+		var pixels: Image = road.image
 		var road_bounds := Rect2i(road.origin, pixels.get_size())
 		for occluder: Dictionary in occluders:
 			var overlap := road_bounds.intersection(Rect2i(occluder.origin, occluder.image.get_size()))
 			if not overlap.has_area():
 				continue
+			if pixels == road.image:
+				pixels = pixels.duplicate()
 			var mask: Image = occluder.image.get_region(Rect2i(overlap.position - occluder.origin, overlap.size))
 			var clear := Image.create(overlap.size.x, overlap.size.y, false, Image.FORMAT_RGBAF)
 			pixels.blit_rect_mask(clear, mask, Rect2i(Vector2i.ZERO, overlap.size), overlap.position - road_bounds.position)
