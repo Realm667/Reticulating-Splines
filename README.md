@@ -4,20 +4,19 @@
 
 [Website](https://rs.realm667.com/) · [Gallery](https://rs.realm667.com/#screenshots) · [FAQ](https://rs.realm667.com/#faq) · [Support the project](https://rs.realm667.com/#support)
 
-Reticulating Splines is developed by **Daniel Gimmer (Realm667)** as an enhanced fork of
-[OpenSC2K](https://github.com/OpenSC2K/OpenSC2K), Nicholas Ochoa's independently
-written, open-source reimplementation of SimCity 2000 using Rust and Godot.
-Enjoy familiar graphics, music and sounds with new lighting, weather, modern
-tools and experimental multiplayer in an OpenSC2K-based engine.
+**Reticulating Splines** is a free, standalone fan remake of SimCity 2000 for
+Windows, macOS, Linux and Android. Reopen an old SimCity 2000 city or start
+fresh, choose Classic or Expanded rules, and build across regions. Give your
+city a new look with optional lighting and weather effects, or build with
+friends in multiplayer, currently in beta.
 
-- **Bring your original game.** Import assets from your own supported SimCity 2000
-  copy and use them with the project's enhancements. Original game files are not included.
-- **No original copy? No problem.** Optional Reticulating Splines graphics, music
-  and sound packs provide an alternative without original assets or previous
-  SimCity experience. Both approaches use the same engine and feature set.
-- **Prefer the classic presentation?** Leave optional visual enhancements and
-  mods off, and play with your imported original artwork and audio. Enable the
-  additions you want when you are ready.
+- **Bring your original game.** Import the graphics, music and sounds from your
+  own supported SimCity 2000 copy and use them with the remake's new features.
+  Original game files are not included.
+- **No original copy? No problem.** Play with the same features using the
+  Reticulating Splines graphics, music and sound packs.
+- **Prefer the classic presentation?** Use your imported original artwork and
+  audio with visual enhancements switched off.
 
 Visual enhancements change presentation without changing the underlying
 single-player simulation rules. Multiplayer adds its own shared-control,
@@ -42,7 +41,7 @@ signature and may require approval in Privacy & Security.
 - Newly abandoned buildings can retain their former shape and orientation with weathered artwork. A slider controls how often that artwork appears.
 - Imported sidebar icons now stay centered at their intended pixel size. Tool flyouts support single click, double click and hold. The annual budget waits until the city-founding dialog closes.
 - Music Box effect volume follows the main settings. Multiplayer fixes cover the exit dialog and the first export of a city copy. Rendering changes reduce repeated work for figures, shadows and vehicle lights.
-- Reviewed OpenSC2K 0.4.0 tools add area PNG export, reports and an opt-in local test API for disposable profiles. See the [scripting guide](docs/scripting.md).
+- Export selected areas as PNGs, generate reports and opt in to a local test API for disposable profiles. See the [scripting guide](docs/scripting.md).
 
 Multiplayer is experimental. The default branch, **`reticulating-splines`**, is
 the development checkout. Use the release tag to build Beta 1 from its exact source.
@@ -254,9 +253,8 @@ Click an image to open the full-resolution screenshot.
 
 ## Run Reticulating Splines
 
-Build this branch from source, or use a package explicitly built from it. The
-[upstream releases](https://github.com/nicholas-ochoa/OpenSC2K/releases) are the
-base game; they do not include this fork's branch-specific additions.
+Get a [Reticulating Splines release](https://github.com/Realm667/Reticulating-Splines/releases)
+or build the development branch from source.
 
 Use **Godot 4.7**, Python 3, and Rust installed through [rustup](https://rustup.rs).
 The repository's `rust-toolchain.toml` selects the Rust version. Native audio also
@@ -280,10 +278,16 @@ For original graphics, sound, music and data, follow [Import SimCity 2000](#impo
 The optional replacement packs are separate sources; original game data is not
 included in the source checkout.
 
-## Upstream project
+<a id="upstream-project"></a>
 
-Based on [nicholas-ochoa/OpenSC2K](https://github.com/nicholas-ochoa/OpenSC2K).
-Join the upstream [Discord community](https://discord.gg/k9S6c3AqcX).
+## Technical origins
+
+[OpenSC2K](https://github.com/OpenSC2K/OpenSC2K), Nicholas Ochoa's independently
+written reimplementation of SimCity 2000 in Rust and Godot, provided the
+technical starting point for Reticulating Splines. Many thanks to Nicholas and
+the OpenSC2K contributors for making this project possible. See the
+[upstream releases](https://github.com/nicholas-ochoa/OpenSC2K/releases) and
+[Discord community](https://discord.gg/k9S6c3AqcX).
 
 ## Base-game features
 
@@ -352,15 +356,11 @@ in `ext/`. See [the golden corpus](docs/golden-corpus.md) and
 ## The person behind the project
 
 Reticulating Splines is a personal project developed and maintained by
-**Daniel Gimmer (Realm667)**, based on **OpenSC2K by Nicholas Ochoa**. Daniel is a
-SimCity 2000 enthusiast with a vision for familiar cities, richer atmosphere and
-new ways to play together. **OpenAI Codex Astra** has assisted Daniel with
-development of the fork's additions, research, documentation, testing and
-debugging. Daniel remains responsible for the project's direction, review and testing.
-
-Heartfelt thanks go to **Nicholas Ochoa and the OpenSC2K contributors** for their
-outstanding work. Without that foundation, Reticulating Splines would not be possible.
-See [AI-POLICY.md](AI-POLICY.md) for the project's AI usage and contribution policy.
+**Daniel Gimmer (Realm667)**, a SimCity 2000 enthusiast with a vision for familiar
+cities, richer atmosphere and new ways to play together. **OpenAI Codex Astra**
+has assisted Daniel with development, research, documentation, testing and
+debugging. Daniel remains responsible for the project's direction, review and
+testing. See [AI-POLICY.md](AI-POLICY.md) for the project's AI usage and contribution policy.
 
 ## Support the project
 
