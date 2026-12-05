@@ -1,11 +1,10 @@
 extends CanvasLayer
-## Keep a lightweight, responsive loading screen before loading the main scene.
+## Show launch progress before loading the main scene and preparing city graphics.
 
 const MAIN_SCENE := "res://main.tscn"
 var overlay: ProgressOverlay
 var logo: TextureRect
 var progress_panel: PanelContainer
-var loading_scene := false
 
 
 func _ready() -> void:
@@ -63,20 +62,13 @@ func _layout_startup() -> void:
 
 
 func _load_application() -> void:
-	var error := ResourceLoader.load_threaded_request(MAIN_SCENE)
-	if error != OK:
-		_failed(error_string(error))
-		return
-	loading_scene = true
-	var progress := []
-	while ResourceLoader.load_threaded_get_status(MAIN_SCENE, progress) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		overlay.show_progress("Reticulating Splines", "Loading…", float(progress[0]) * 0.3 if not progress.is_empty() else 0.0)
-		await get_tree().process_frame
-	if ResourceLoader.load_threaded_get_status(MAIN_SCENE) != ResourceLoader.THREAD_LOAD_LOADED:
+	# Load the GDScript dependency graph on the main thread. The threaded
+	# resource loader can stall in the GDScript cache on cold starts.
+	var scene := ResourceLoader.load(MAIN_SCENE, "PackedScene") as PackedScene
+	if scene == null:
 		_failed(tr("Cannot load the application."))
 		return
-	var scene := ResourceLoader.load_threaded_get(MAIN_SCENE) as PackedScene
-	loading_scene = false
+	overlay.show_progress("Reticulating Splines", "Loading…", 0.3)
 	var application := scene.instantiate()
 	application.set("startup_progress", overlay)
 	application.connect("startup_finished", queue_free)
@@ -86,12 +78,6 @@ func _load_application() -> void:
 
 func _failed(message: String) -> void:
 	overlay.show_progress("Reticulating Splines", message, 0.0)
-
-
-func _exit_tree() -> void:
-	# The window can close while the resource worker is still parsing scripts.
-	if loading_scene:
-		ResourceLoader.load_threaded_get(MAIN_SCENE)
 
 
 func _notification(what: int) -> void:
