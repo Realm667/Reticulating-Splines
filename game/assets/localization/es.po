@@ -32911,3 +32911,115 @@ msgstr "Oeste"
 
 msgid "Required by the neighboring terrain. This water continues at the matching edge."
 msgstr "El terreno vecino requiere esta opción. El agua continúa en el borde compartido."
+
+#. Reticulating Splines in-game feedback.
+msgid "Feedback"
+msgstr "Comentarios"
+
+#. Reticulating Splines in-game feedback.
+msgid "Report a bug"
+msgstr "Informar de un error"
+
+#. Reticulating Splines in-game feedback.
+msgid "Suggest a feature"
+msgstr "Sugerir una función"
+
+#. Reticulating Splines in-game feedback.
+msgid "Short title"
+msgstr "Título breve"
+
+#. Reticulating Splines in-game feedback.
+msgid "What happened?"
+msgstr "¿Qué ocurrió?"
+
+#. Reticulating Splines in-game feedback.
+msgid "What would you like to improve?"
+msgstr "¿Qué te gustaría mejorar?"
+
+#. Reticulating Splines in-game feedback.
+msgid "Steps to reproduce (optional)"
+msgstr "Pasos para reproducirlo (opcional)"
+
+#. Reticulating Splines in-game feedback.
+msgid "Expected result (optional)"
+msgstr "Resultado esperado (opcional)"
+
+#. Reticulating Splines in-game feedback.
+msgid "Include graphics diagnostics"
+msgstr "Incluir diagnóstico gráfico"
+
+#. Reticulating Splines in-game feedback.
+msgid "Include a log excerpt"
+msgstr "Incluir un extracto del registro"
+
+#. Reticulating Splines in-game feedback.
+msgid "Capture screenshot"
+msgstr "Capturar pantalla"
+
+#. Reticulating Splines in-game feedback.
+msgid "Remove screenshot"
+msgstr "Quitar captura"
+
+#. Reticulating Splines in-game feedback.
+msgid "Review your submission"
+msgstr "Revisar el envío"
+
+#. Reticulating Splines in-game feedback.
+msgid "Preview submission"
+msgstr "Ver vista previa"
+
+#. Reticulating Splines in-game feedback.
+msgid "Send feedback"
+msgstr "Enviar comentarios"
+
+#. Reticulating Splines in-game feedback.
+msgid "Game version"
+msgstr "Versión del juego"
+
+#. Reticulating Splines in-game feedback.
+msgid "Platform"
+msgstr "Plataforma"
+
+#. Reticulating Splines in-game feedback.
+msgid "Could not capture a screenshot."
+msgstr "No se pudo capturar la pantalla."
+
+#. Reticulating Splines in-game feedback.
+msgid "Screenshot attached. You can review it before sending."
+msgstr "Captura adjunta. Puedes revisarla antes de enviar."
+
+#. Reticulating Splines in-game feedback.
+msgid "Enter a title and a description."
+msgstr "Introduce un título y una descripción."
+
+#. Reticulating Splines in-game feedback.
+msgid "Some fields are too long. Shorten the description or steps."
+msgstr "Algunos campos son demasiado largos. Acorta la descripción o los pasos."
+
+#. Reticulating Splines in-game feedback.
+msgid "No shareable log lines were found."
+msgstr "No se encontraron líneas del registro aptas para compartir."
+
+#. Reticulating Splines in-game feedback.
+msgid "Could not save your feedback draft."
+msgstr "No se pudo guardar el borrador."
+
+#. Reticulating Splines in-game feedback.
+msgid "Could not send feedback. Your draft is saved. Try again."
+msgstr "No se pudo enviar. El borrador está guardado. Inténtalo de nuevo."
+
+#. Reticulating Splines in-game feedback.
+msgid "Sending feedback…"
+msgstr "Enviando comentarios…"
+
+#. Reticulating Splines in-game feedback.
+msgid "Too many reports. Try again later."
+msgstr "Demasiados informes. Inténtalo más tarde."
+
+#. Reticulating Splines in-game feedback.
+msgid "Report %s received."
+msgstr "Informe %s recibido."
+
+#. Reticulating Splines in-game feedback.
+msgid "Only the Reticulating Splines team can see this submission."
+msgstr "Solo el equipo de Reticulating Splines puede ver este envío."

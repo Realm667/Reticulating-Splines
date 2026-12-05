@@ -438,6 +438,8 @@ func on_help_menu(id: int) -> void:
 		return
 	if id == CityMenuBarView.MENU_CHECK_FOR_UPDATES:
 		app.updates.check_now()
+	elif id == CityMenuBarView.MENU_FEEDBACK:
+		app.interface.open_feedback_dialog()
 	else:
 		app.interface.open_about_dialog()
 

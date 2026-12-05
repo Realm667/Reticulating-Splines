@@ -10,6 +10,7 @@ signal scenario_requested
 signal settings_requested
 signal scurk_requested
 signal about_requested
+signal feedback_requested
 signal multiplayer_requested
 signal achievements_requested
 signal exit_requested
@@ -21,7 +22,7 @@ const BUTTON_LABELS := [
 	"Play Scenario",
 	"SCURK",
 	"Settings",
-	"About OpenSC2K",
+	"Support/AboutOpenSC2K",
 	"Exit",
 	"Multiplayer",
 	"City Achievements",
@@ -51,6 +52,9 @@ func _ready() -> void:
 	import_button.pressed.connect(import_assets_requested.emit)
 	resized.connect(_fit_menu)
 	_fit_menu()
+	var feedback_button: Button = content.get_node("Support/Feedback")
+	feedback_button.pressed.connect(button_clicked.emit)
+	feedback_button.pressed.connect(feedback_requested.emit)
 
 	for index in BUTTON_LABELS.size():
 		var button_name: String = BUTTON_LABELS[index].replace(" ", "")
@@ -127,7 +131,7 @@ func _fit_menu() -> void:
 	content.add_theme_constant_override("separation", 6 if compact else 12)
 	var logo: TextureRect = content.get_node("GameTitle")
 	logo.custom_minimum_size.y = 84 if compact else 140
-	for child in content.get_children():
+	for child in content.get_children() + content.get_node("Support").get_children():
 		if child is Button:
 			child.custom_minimum_size.y = 33 if compact else 42
 

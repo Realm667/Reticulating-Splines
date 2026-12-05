@@ -12461,3 +12461,115 @@ msgstr "서쪽"
 
 msgid "Required by the neighboring terrain. This water continues at the matching edge."
 msgstr "이웃 지형에 따라 결정됩니다. 물이 맞닿은 경계를 따라 이어집니다."
+
+#. Reticulating Splines in-game feedback.
+msgid "Feedback"
+msgstr "의견 보내기"
+
+#. Reticulating Splines in-game feedback.
+msgid "Report a bug"
+msgstr "버그 신고"
+
+#. Reticulating Splines in-game feedback.
+msgid "Suggest a feature"
+msgstr "기능 제안"
+
+#. Reticulating Splines in-game feedback.
+msgid "Short title"
+msgstr "짧은 제목"
+
+#. Reticulating Splines in-game feedback.
+msgid "What happened?"
+msgstr "어떤 일이 있었나요?"
+
+#. Reticulating Splines in-game feedback.
+msgid "What would you like to improve?"
+msgstr "무엇을 개선하면 좋을까요?"
+
+#. Reticulating Splines in-game feedback.
+msgid "Steps to reproduce (optional)"
+msgstr "재현 방법 (선택)"
+
+#. Reticulating Splines in-game feedback.
+msgid "Expected result (optional)"
+msgstr "예상 결과 (선택)"
+
+#. Reticulating Splines in-game feedback.
+msgid "Include graphics diagnostics"
+msgstr "그래픽 진단 정보 포함"
+
+#. Reticulating Splines in-game feedback.
+msgid "Include a log excerpt"
+msgstr "로그 일부 포함"
+
+#. Reticulating Splines in-game feedback.
+msgid "Capture screenshot"
+msgstr "스크린샷 찍기"
+
+#. Reticulating Splines in-game feedback.
+msgid "Remove screenshot"
+msgstr "스크린샷 제거"
+
+#. Reticulating Splines in-game feedback.
+msgid "Review your submission"
+msgstr "보낼 내용 확인"
+
+#. Reticulating Splines in-game feedback.
+msgid "Preview submission"
+msgstr "미리 보기"
+
+#. Reticulating Splines in-game feedback.
+msgid "Send feedback"
+msgstr "의견 보내기"
+
+#. Reticulating Splines in-game feedback.
+msgid "Game version"
+msgstr "게임 버전"
+
+#. Reticulating Splines in-game feedback.
+msgid "Platform"
+msgstr "플랫폼"
+
+#. Reticulating Splines in-game feedback.
+msgid "Could not capture a screenshot."
+msgstr "스크린샷을 찍을 수 없습니다."
+
+#. Reticulating Splines in-game feedback.
+msgid "Screenshot attached. You can review it before sending."
+msgstr "스크린샷을 첨부했습니다. 보내기 전에 확인할 수 있습니다."
+
+#. Reticulating Splines in-game feedback.
+msgid "Enter a title and a description."
+msgstr "제목과 설명을 입력하세요."
+
+#. Reticulating Splines in-game feedback.
+msgid "Some fields are too long. Shorten the description or steps."
+msgstr "입력 내용이 너무 깁니다. 설명이나 재현 방법을 줄여 주세요."
+
+#. Reticulating Splines in-game feedback.
+msgid "No shareable log lines were found."
+msgstr "공유할 수 있는 로그 줄이 없습니다."
+
+#. Reticulating Splines in-game feedback.
+msgid "Could not save your feedback draft."
+msgstr "의견 초안을 저장할 수 없습니다."
+
+#. Reticulating Splines in-game feedback.
+msgid "Could not send feedback. Your draft is saved. Try again."
+msgstr "의견을 보내지 못했습니다. 초안을 저장했습니다. 다시 시도해 주세요."
+
+#. Reticulating Splines in-game feedback.
+msgid "Sending feedback…"
+msgstr "의견 보내는 중…"
+
+#. Reticulating Splines in-game feedback.
+msgid "Too many reports. Try again later."
+msgstr "신고를 너무 많이 보냈습니다. 나중에 다시 시도해 주세요."
+
+#. Reticulating Splines in-game feedback.
+msgid "Report %s received."
+msgstr "신고 %s을(를) 접수했습니다."
+
+#. Reticulating Splines in-game feedback.
+msgid "Only the Reticulating Splines team can see this submission."
+msgstr "이 제출 내용은 Reticulating Splines 팀만 볼 수 있습니다."

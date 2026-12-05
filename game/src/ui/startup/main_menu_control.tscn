@@ -106,11 +106,23 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "Settings"
 
-[node name="AboutOpenSC2K" type="Button" parent="Center/Panel/Content"]
+[node name="Support" type="HBoxContainer" parent="Center/Panel/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="AboutOpenSC2K" type="Button" parent="Center/Panel/Content/Support"]
+size_flags_horizontal = 3
 custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "About Reticulating Splines"
+
+[node name="Feedback" type="Button" parent="Center/Panel/Content/Support"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+text = "Feedback"
 
 [node name="Exit" type="Button" parent="Center/Panel/Content"]
 custom_minimum_size = Vector2(0, 42)

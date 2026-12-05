@@ -9,6 +9,7 @@
     "game/src/application/tool_picker.gd",
     "game/src/ui/settings/music_box_dialog.gd",
     "game/src/ui/shared/qol_dialog.gd",
+    "game/src/ui/shared/player_feedback_dialog.gd",
     "game/src/ui/city_windows/city_achievement*.gd",
     "game/src/ui/shared/window_layout_memory.gd",
     "game/src/audio/music_box_library.gd",
