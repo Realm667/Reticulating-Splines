@@ -43,7 +43,8 @@ func _initialize() -> void:
 	assert(cache.covered() and not cache.ready() and not cache.prefetch_ready())
 	cache.close()
 	_check_worker_sharing()
-	print("PASS: bounded wide-view prefetch, reduced holes, retained return coverage and stale revision detection")
+	_check_viewport_preempts_prefetch()
+	print("PASS: bounded wide-view prefetch, reduced holes, retained return coverage and visible work priority")
 	quit()
 
 
@@ -66,6 +67,27 @@ func _check_worker_sharing() -> void:
 	var second := CityRegionScheduling._claim_gpu_keys(cache, queue, active, 1, 1)
 	assert(second == [Vector2i(9, 1)], "Workers must share gaps without requesting the same region")
 	assert(CityRegionScheduling._claim_gpu_keys(cache, queue, active, 0, 4) == [Vector2i(0, 2)])
+	cache.close()
+
+
+func _check_viewport_preempts_prefetch() -> void:
+	var cache := CityRegionCache.new()
+	cache.gpu_enabled = true
+	cache.region_edge = 256
+	cache.native_size = Vector2i(33000, 17000)
+	cache.update_viewport(Rect2(12000, 6000, 900, 650))
+	var worker := CityRegionCache.RegionWorker.new()
+	worker.layout = cache._layout_generation
+	worker.task = CityRenderTask.new()
+	worker.inbox.assign(cache.wanted.slice(cache.visible.size(), cache.visible.size() + CityGpuRegionBatch.STREAM_QUEUE))
+	worker.keys = worker.inbox.duplicate()
+	assert(worker.inbox.size() == CityGpuRegionBatch.STREAM_QUEUE)
+	cache.gpu_workers.append(worker)
+
+	cache.update_viewport(Rect2(24000, 11500, 900, 650))
+	assert(not cache.covered())
+	assert(worker.inbox.is_empty() and worker.keys.is_empty(), "A camera jump must immediately free the offscreen queue")
+	worker.task = null
 	cache.close()
 
 

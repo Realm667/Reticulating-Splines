@@ -40,11 +40,13 @@ static func update_viewport(cache: CityRegionCache, source_rect: Rect2) -> void:
 	var nearby: Array[Vector2i] = []
 	nearby.assign(plan.nearby)
 
+	var new_visible_gap := false
 	if old_visible != cache.visible:
 		cache._changed = true
 
 		for key in cache.visible:
 			if not old_keys.has(key):
+				new_visible_gap = new_visible_gap or not cache.entries.has(key)
 				cache._visibility_changes.append(Rect2i(key * cache.region_edge * cache.divisor,
 					Vector2i.ONE * cache.region_edge * cache.divisor))
 
@@ -73,6 +75,15 @@ static func update_viewport(cache: CityRegionCache, source_rect: Rect2) -> void:
 				cache.wanted_keys[key] = true
 
 	if cache.gpu_enabled:
+		if new_visible_gap and not cache.background_preparation:
+			# A full prefetch queue must not delay the first paint after a pan.
+			# Keep in-flight work and queued visible regions; reschedule the rest.
+			var keep_visible := func(key: Vector2i) -> bool: return cache.visible_keys.has(key)
+			for worker in cache.gpu_workers:
+				if worker.task != null and worker.layout == cache._layout_generation:
+					for key in worker.prune(keep_visible):
+						worker.keys.erase(key)
+
 		for key in cache.visible:
 			if cache.entries.has(key):
 				cache.entries[key].last_visible = cache._viewport_serial
