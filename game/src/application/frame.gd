@@ -34,11 +34,12 @@ func process(delta: float) -> void:
 	city_ambience.process(delta, preparing)
 
 	if app.audio_controller != null:
+		var city := app.document_state.city
 		app.audio_controller.set_menu_music(
 			app.asset_state.assets_ready and app.main_menu != null and app.main_menu.visible and app.preferences.music_volume > 0.0
-			and (app.document_state.city == null or app.document_state.city.music_enabled())
+			and (city == null or city.music_enabled())
 		)
-		app.audio_controller.advance(delta * 1000.0)
+		app.audio_controller.advance(delta * 1000.0, city != null and city.music_enabled())
 
 	_update_fps(delta)
 	app.debug_tools.process(delta)

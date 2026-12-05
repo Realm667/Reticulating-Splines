@@ -9,6 +9,7 @@ const Music = preload("res://src/audio/music_director.gd")
 const MidiSynth = preload("res://src/audio/midi_synth_player.gd")
 const WaveSounds = preload("res://src/audio/wave_sound_gate.gd")
 const MUSIC_GAP_MSEC := 15000.0
+const CITY_MUSIC_GRACE_MSEC := 2000.0
 const SOUND_EFFECT_GROUP := &"open_sc2k_sound_effects"
 const MUSIC_BUS := &"Music"
 const MUSIC_AMBIENCE_BUS := &"Music and City Ambience"
@@ -38,6 +39,7 @@ var startup_theme_pending := false
 var current_track_id := -1
 var music_paused := false
 var music_gap_remaining_msec := 0.0
+var _city_music_grace_remaining_msec := 0.0
 var queued_music_track := -1
 var queued_choose_shuffle := true
 var focus_paused := false
@@ -104,10 +106,18 @@ func setup(
 	music_player.set_volume_linear(music_volume)
 
 
-func advance(delta_msec: float) -> void:
+func advance(delta_msec: float, continue_city_music := false) -> void:
 	wave_sound_gate.advance(delta_msec)
 	# the siren gives way to a waiting loop after its plays
 	CityAudioEffects.sync_sound_loop(self)
+
+	if _city_music_grace_remaining_msec > 0.0:
+		if not continue_city_music:
+			_city_music_grace_remaining_msec = 0.0
+		elif audio_allowed() and not music_paused and music_volume > 0.0:
+			_city_music_grace_remaining_msec = maxf(0.0, _city_music_grace_remaining_msec - maxf(0.0, delta_msec))
+			if _city_music_grace_remaining_msec == 0.0:
+				play_music_track(music_director.next_general_track())
 
 	if music_gap_remaining_msec > 0.0:
 		if not audio_allowed() or music_paused or music_volume <= 0.0:
@@ -126,6 +136,10 @@ func advance(delta_msec: float) -> void:
 			play_music_track(next_track, choose_shuffle)
 		else:
 			music_activity_changed.emit(false)
+			# Let a simulation music request take precedence. Terrain editing,
+			# paused games and clients can go without a simulation music request.
+			if continue_city_music:
+				_city_music_grace_remaining_msec = CITY_MUSIC_GRACE_MSEC
 
 	if menu_music and audio_allowed() and music_volume > 0.0 and not music_playback_is_active():
 		play_music_track(Music.MAIN_THEME_TRACK)
@@ -396,6 +410,7 @@ func stop_music(clear_gap := true) -> void:
 	if clear_gap:
 		music_gap_remaining_msec = 0.0
 
+	_city_music_grace_remaining_msec = 0.0
 	queued_music_track = -1
 	queued_choose_shuffle = true
 	focus_paused = false

@@ -82,6 +82,21 @@ func _run() -> void:
 	await create_timer(0.08).timeout
 	assert(not audio.recording_player.stream_paused and audio.recording_player.stream == wav)
 	audio.stop_music()
+	# In a paused city the normal simulation music request never arrives.
+	assert(audio.play_music_track(10001))
+	audio._on_music_track_finished(10001)
+	audio.advance(CityAudioController.MUSIC_GAP_MSEC, true)
+	assert(not audio.music_playback_is_active())
+	audio.advance(CityAudioController.CITY_MUSIC_GRACE_MSEC, true)
+	assert(audio.music_playback_is_active())
+	var city_track := audio.current_track_id
+	audio._on_music_track_finished(city_track)
+	audio.advance(CityAudioController.MUSIC_GAP_MSEC, true)
+	assert(audio.play_music_track(10004))
+	audio.advance(CityAudioController.CITY_MUSIC_GRACE_MSEC, true)
+	assert(audio.current_track_id == 10004, "A simulation request takes precedence during the grace period")
+	audio.stop_music()
+
 	# MIDI keeps its synthesized position and sequence during focus pause.
 	audio.set_music_soundfont(SoundFontCatalog.CUSTOM,
 		ProjectSettings.globalize_path("res://tests/fixtures/soundfonts/opensc2k_test_gm.sf2"))
