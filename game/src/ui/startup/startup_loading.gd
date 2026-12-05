@@ -64,7 +64,7 @@ func _layout_startup() -> void:
 func _load_application() -> void:
 	# Load the GDScript dependency graph on the main thread. The threaded
 	# resource loader can stall in the GDScript cache on cold starts.
-	var scene := ResourceLoader.load(MAIN_SCENE, "PackedScene") as PackedScene
+	var scene := ResourceLoader.load(MAIN_SCENE) as PackedScene
 	if scene == null:
 		_failed(tr("Cannot load the application."))
 		return
