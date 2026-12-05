@@ -23,28 +23,18 @@ single-player simulation rules. Multiplayer adds its own shared-control,
 ownership and municipal-account rules. Reticulating Splines does not patch or
 run the original SimCity 2000 executable.
 
-## v1.0.0-beta.1
+## v1.0.0-beta.2
 
-[Download v1.0.0-beta.1 and read the release notes](https://github.com/Realm667/Reticulating-Splines/releases/tag/v1.0.0-beta.1)
+[Download v1.0.0-beta.2 and read the release notes](https://github.com/Realm667/Reticulating-Splines/releases/tag/v1.0.0-beta.2)
 
-v1.0.0-beta.1 is the first public beta of the 1.0 series. Choose the Windows or Linux archive for x64
-or ARM64, the universal macOS disk image for Intel and Apple Silicon, or the
-Android ARM64 APK. Extract the desktop archives into a writable folder. On
-macOS, drag the app into Applications. The macOS preview uses an ad-hoc
-signature and may require approval in Privacy & Security.
+Choose the Windows or Linux archive for your CPU, the Universal macOS package, or the Android ARM64 APK.
 
-### Changes since 0.3.0-rs.9
+- Save terrain drafts in SC2 or SC2X and reopen them in the landscape editor. Expanded regions also support designing terrain when buying an area.
+- City music continues when the simulation is paused. Road, highway and tunnel confirmations use the selected language.
+- The main scene loads on the main thread. Camera pans prioritize newly visible regions, and figures and headlights update more regularly under load.
+- City signs scale with zoom, achievements support sorting, and feedback opens GitHub Issues.
 
-- Choose **Classic** or **Expanded** when founding a city. Expanded adds eight metropolis rewards and facility upgrades. New regions use Expanded rules.
-- Import a **SimCity Classic** city from the open dialog. Save previews show more city details, and favorites are available when browsing local and cloud cities.
-- Read the annual newspaper review, follow the city chronicle, and hear spatial city ambience. Dawn and dusk lighting, demolition dust and subtle zoom blur bring the city view to life.
-- Newly abandoned buildings can retain their former shape and orientation with weathered artwork. A slider controls how often that artwork appears.
-- Imported sidebar icons now stay centered at their intended pixel size. Tool flyouts support single click, double click and hold. The annual budget waits until the city-founding dialog closes.
-- Music Box effect volume follows the main settings. Multiplayer fixes cover the exit dialog and the first export of a city copy. Rendering changes reduce repeated work for figures, shadows and vehicle lights.
-- Export selected areas as PNGs, generate reports and opt in to a local test API for disposable profiles. See the [scripting guide](docs/scripting.md).
-
-Multiplayer is experimental. The default branch, **`reticulating-splines`**, is
-the development checkout. Use the release tag to build Beta 1 from its exact source.
+Multiplayer is experimental. The default branch, **`reticulating-splines`**, is the development checkout. Use the release tag for the exact Beta 2 source.
 
 ## Included features
 
