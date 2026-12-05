@@ -52,6 +52,9 @@ const MAP_SIZES := [16, 32, 64, 128, 256, 384, 512, 640, 1024, 2048, 4096]
 const SCLG_MAX_EDGE := 1024
 # legacy record tables of larger in-memory maps keep the 1024-tile capacities
 const LEGACY_MAX_FACTOR := 64
+const TERRAIN_DRAFT_CHUNK := "RTED"
+const TERRAIN_DRAFT_ENTRY := "rs-terrain-draft.json"
+const TERRAIN_DRAFT_PAYLOAD := '{"version":1}'
 const FULL_MAP_CHUNKS := ["ALTM", "XTER", "XBLD", "XZON", "XUND", "XTXT", "XBIT"]
 # these maps aren't all the same size; traffic uses half, services use a quarter
 const HALF_MAP_CHUNKS := ["XTRF", "XPLT", "XVAL", "XCRM"]
@@ -483,6 +486,35 @@ func add_city_name_chunk() -> Sc2Chunk:
 	rebuild_chunk_cache()
 
 	return chunk
+
+
+## Optional RS metadata, present only until Start City is selected.
+func is_terrain_draft() -> bool:
+	if is_sc2x():
+		return sc2x_extra_entries.get(TERRAIN_DRAFT_ENTRY, PackedByteArray()) == TERRAIN_DRAFT_PAYLOAD.to_utf8_buffer()
+
+	var chunk := find_chunk(TERRAIN_DRAFT_CHUNK)
+	return chunk != null and chunk.decoded_payload == TERRAIN_DRAFT_PAYLOAD.to_utf8_buffer()
+
+
+func set_terrain_draft(enabled: bool) -> void:
+	if is_sc2x():
+		if enabled and not sc2x_extra_entries.has(TERRAIN_DRAFT_ENTRY):
+			sc2x_extra_entries[TERRAIN_DRAFT_ENTRY] = TERRAIN_DRAFT_PAYLOAD.to_utf8_buffer()
+		elif not enabled and is_terrain_draft():
+			sc2x_extra_entries.erase(TERRAIN_DRAFT_ENTRY)
+		return
+
+	var chunk := find_chunk(TERRAIN_DRAFT_CHUNK)
+	if enabled and chunk == null:
+		chunk = Sc2Chunk.new()
+		chunk.chunk_id = TERRAIN_DRAFT_CHUNK
+		chunk.set_decoded_payload(TERRAIN_DRAFT_PAYLOAD.to_utf8_buffer(), true)
+		chunks.append(chunk)
+		invalidate_chunk_cache()
+	elif not enabled and is_terrain_draft():
+		chunks.erase(chunk)
+		invalidate_chunk_cache()
 
 
 func misc_u32(offset: int) -> int:

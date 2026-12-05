@@ -34,6 +34,8 @@ func activate_document(
 
 	app.newspaper_state.founding_pending = false
 	app.newspaper_state.scheduled_pending = false
+	var terrain_draft := (loaded_from_file and loaded_scenario == null
+			and not app.coop.session.active and document.is_terrain_draft())
 	app.tool_state.landscape_editor = false
 	app.city_toolbar.set_landscape_editor(false)
 	app.city_menu_bar.disasters_menu.disabled = false
@@ -127,7 +129,7 @@ func activate_document(
 		Sc2xCheckpoint.restore_random(app.simulation_state.simulation_engine, document.sc2x_metadata)
 
 	# the load-time utility scan is not a player change. keep a repaired city unsaved
-	if loaded_from_file and not saved_state:
+	if loaded_from_file and not saved_state and not terrain_draft:
 		var before_scan := document_state.current_document.content_snapshot()
 		var unchanged := not before_scan.is_empty() and before_scan == document_state.saved_city_snapshot
 
@@ -186,6 +188,9 @@ func activate_document(
 
 	if not facility_repair.ok or facility_repair.linked > 0 or facility_repair.unfilled > 0 or ocean_repaired:
 		app.status_label.text = status_text
+
+	if terrain_draft:
+		app.new_city._enter_landscape_editor()
 
 	app.scripting.on_city_opened()
 

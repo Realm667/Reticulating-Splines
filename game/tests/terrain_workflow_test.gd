@@ -85,8 +85,28 @@ func _run() -> void:
 	assert(main.document_state.city.funds() == funds)
 	assert(main.tool_state.last_edit_command.ok)
 	assert(main.tool_state.last_edit_command.free_mode)
+
+	var draft_path := AppPaths.path("terrain-workflow-%d.SC2" % OS.get_process_id())
+	var terrain_before: PackedByteArray = main.document_state.current_document.find_chunk("ALTM").decoded_payload.duplicate()
+	assert(main.city_files.save_city_as(draft_path))
+	main.city_files._load_city_unchecked(draft_path)
+	assert(main.tool_state.landscape_editor and main.city_toolbar.start_city_button.visible)
+	assert(main.document_state.current_document.find_chunk("ALTM").decoded_payload == terrain_before)
+	assert(not main.city_files.has_unsaved_changes())
+
+	var expanded := Sc2xDocument.create_empty(128)
+	assert(expanded.ok, expanded.error)
+	expanded.document.set_terrain_draft(true)
+	var archive := expanded.document.serialize()
+	var reloaded := Sc2File.new()
+	assert(archive.ok and reloaded.parse(archive.data) and reloaded.is_terrain_draft())
+
 	main.new_city.start_city()
 	assert(not main.tool_state.landscape_editor and not main.city_toolbar.start_city_button.visible)
+	assert(main.city_files.has_unsaved_changes())
+	assert(Sc2File.load_path(draft_path).is_terrain_draft())
+	assert(not main.document_state.current_document.is_terrain_draft())
+	DirAccess.remove_absolute(draft_path)
 	assert(main.city_toolbar.toolbar_buttons[6].visible)
 	main.frame.select_speed(GameSpeedController.Speed.PAUSED)
 	data = main.document_state.current_document.serialize().data
