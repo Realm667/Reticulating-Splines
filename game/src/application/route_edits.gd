@@ -36,10 +36,8 @@ func apply_tunnel_selection(
 		app.tool_state.pending_tunnel_request = ToolState.TunnelRequest.new(
 			start, app.tool_state.selected_group, app.tool_state.selected_subtool
 		)
-		var message := (
-			"Engineers report that tunnel construction costs will be $%s.\n"
-			+ "Do you wish to construct the tunnel?"
-		) % app.interface.format_number(tunnel.cost)
+		var message := tr("Engineers report that tunnel construction costs will be $%s.") % app.interface.format_number(tunnel.cost)
+		message += "\n" + tr("Do you wish to construct the tunnel?")
 		app.city_dialogs.tunnel_dialog.show_message(message)
 
 		return
@@ -144,21 +142,15 @@ func apply_highway_selection(
 		app.tool_state.pending_highway_connection = ToolState.ConnectionRequest.new(
 			start, finish, app.tool_state.selected_group, app.tool_state.selected_subtool, bridge_type, free_mode
 		)
-		var message := (
-			(
-				"Build a highway connection to a neighboring city?\n"
-				+ "The highway and connection are free in Place & Print."
-			)
-			if free_mode
-			else (
-				"Build a highway connection to a neighboring city for $%s?\n"
-				+ "The %d-section highway costs $%s and remains if you cancel."
-			) % [
-				app.interface.format_number(highway.connection_cost),
-				highway.sections.size(),
-				app.interface.format_number(highway.route_cost),
+		var message: String
+		if free_mode:
+			message = tr("Build a highway connection to a neighboring city?")
+			message += "\n" + tr("The highway and connection are free in Place & Print.")
+		else:
+			message = tr("Build a highway connection to a neighboring city for $%s?") % app.interface.format_number(highway.connection_cost)
+			message += "\n" + tr("The %d-section highway costs $%s and remains if you cancel.") % [
+				highway.sections.size(), app.interface.format_number(highway.route_cost),
 			]
-		)
 		app.city_dialogs.highway_connection_dialog.show_message(message)
 
 		return

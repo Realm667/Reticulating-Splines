@@ -12465,3 +12465,71 @@ msgstr "이웃 지형에 따라 결정됩니다. 물이 맞닿은 경계를 따�
 #. Opens the public issue tracker in the browser.
 msgid "Feedback (GitHub)"
 msgstr "의견 보내기 (GitHub)"
+
+#. Construction confirmation dialog.
+msgid "Neighbor Connection"
+msgstr "인접 도시 연결"
+
+#. Construction confirmation dialog.
+msgid "Build Connection"
+msgstr "연결 건설"
+
+#. Construction confirmation dialog.
+msgid "Keep Route"
+msgstr "경로 유지"
+
+#. Construction confirmation dialog.
+msgid "Keep Highway"
+msgstr "고속도로 유지"
+
+#. Construction confirmation dialog.
+msgid "Construct Tunnel"
+msgstr "터널 건설"
+
+#. Construction confirmation dialog.
+msgid "Build a road connection to a neighboring city for $1,000?"
+msgstr "인접 도시와 연결하는 도로를 $1,000에 건설할까요?"
+
+#. Construction confirmation dialog.
+msgid "Build a highway connection to a neighboring city for $1,500?"
+msgstr "인접 도시와 연결하는 고속도로를 $1,500에 건설할까요?"
+
+#. Construction confirmation dialog.
+msgid "Do you wish to construct the tunnel?"
+msgstr "터널을 건설할까요?"
+
+#. Construction confirmation dialog.
+msgid "Engineers report that tunnel construction costs will be $%s."
+msgstr "기술진이 추산한 터널 건설 비용은 $%s입니다."
+
+#. Construction confirmation dialog.
+msgid "Build a highway connection to a neighboring city?"
+msgstr "인접 도시와 연결하는 고속도로를 건설할까요?"
+
+#. Construction confirmation dialog.
+msgid "The highway and connection are free in Place & Print."
+msgstr "배치 및 인쇄에서는 고속도로와 연결을 무료로 건설할 수 있습니다."
+
+#. Construction confirmation dialog.
+msgid "Build a highway connection to a neighboring city for $%s?"
+msgstr "인접 도시와 연결하는 고속도로를 $%s에 건설할까요?"
+
+#. Construction confirmation dialog.
+msgid "The %d-section highway costs $%s and remains if you cancel."
+msgstr "%d구간의 고속도로 비용은 $%s이며, 취소해도 고속도로는 유지됩니다."
+
+#. Construction confirmation dialog.
+msgid "Build a %s connection to a neighboring city?"
+msgstr "인접 도시와 연결할까요(%s)?"
+
+#. Construction confirmation dialog.
+msgid "The route and connection are free in Place & Print."
+msgstr "배치 및 인쇄에서는 경로와 연결을 무료로 건설할 수 있습니다."
+
+#. Construction confirmation dialog.
+msgid "Build a %s connection to a neighboring city for $%s?"
+msgstr "인접 도시와 연결할까요(%s, $%s)?"
+
+#. Construction confirmation dialog.
+msgid "The %d-tile route costs $%s and remains if you cancel."
+msgstr "%d칸의 경로 비용은 $%s이며, 취소해도 경로는 유지됩니다."

@@ -63,22 +63,18 @@ func apply_network_selection(
 		app.tool_state.pending_network_connection = ToolState.ConnectionRequest.new(
 			start, finish, group_index, subtool_index, bridge_type, free_mode
 		)
-		var message := (
-			(
-				"Build a %s connection to a neighboring city?\n"
-				+ "The route and connection are free in Place & Print."
-			) % tr(tool_name).to_lower()
-			if free_mode
-			else (
-				"Build a %s connection to a neighboring city for $%s?\n"
-				+ "The %d-tile route costs $%s and remains if you cancel."
-			) % [
-				tr(tool_name).to_lower(),
-				app.interface.format_number(network.connection_cost),
-				network.dry_points.size(),
-				app.interface.format_number(network.dry_cost),
+		var route_type := tr(tool_name).to_lower()
+		var message: String
+		if free_mode:
+			message = tr("Build a %s connection to a neighboring city?") % route_type
+			message += "\n" + tr("The route and connection are free in Place & Print.")
+		else:
+			message = tr("Build a %s connection to a neighboring city for $%s?") % [
+				route_type, app.interface.format_number(network.connection_cost),
 			]
-		)
+			message += "\n" + tr("The %d-tile route costs $%s and remains if you cancel.") % [
+				network.dry_points.size(), app.interface.format_number(network.dry_cost),
+			]
 		app.city_dialogs.network_connection_dialog.show_message(message, tr("Keep %s") % tr(tool_name))
 
 		return

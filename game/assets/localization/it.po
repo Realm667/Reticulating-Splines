@@ -42590,3 +42590,71 @@ msgstr "Richiesto dal terreno vicino. L’acqua continua lungo il bordo condivis
 #. Opens the public issue tracker in the browser.
 msgid "Feedback (GitHub)"
 msgstr "Feedback (GitHub)"
+
+#. Construction confirmation dialog.
+msgid "Neighbor Connection"
+msgstr "Collegamento con una città vicina"
+
+#. Construction confirmation dialog.
+msgid "Build Connection"
+msgstr "Costruisci collegamento"
+
+#. Construction confirmation dialog.
+msgid "Keep Route"
+msgstr "Mantieni il tracciato"
+
+#. Construction confirmation dialog.
+msgid "Keep Highway"
+msgstr "Mantieni l’autostrada"
+
+#. Construction confirmation dialog.
+msgid "Construct Tunnel"
+msgstr "Costruisci galleria"
+
+#. Construction confirmation dialog.
+msgid "Build a road connection to a neighboring city for $1,000?"
+msgstr "Costruire un collegamento stradale con una città vicina per 1.000 $?"
+
+#. Construction confirmation dialog.
+msgid "Build a highway connection to a neighboring city for $1,500?"
+msgstr "Costruire un collegamento autostradale con una città vicina per 1.500 $?"
+
+#. Construction confirmation dialog.
+msgid "Do you wish to construct the tunnel?"
+msgstr "Vuoi costruire la galleria?"
+
+#. Construction confirmation dialog.
+msgid "Engineers report that tunnel construction costs will be $%s."
+msgstr "Secondo gli ingegneri, la costruzione della galleria costerà %s $."
+
+#. Construction confirmation dialog.
+msgid "Build a highway connection to a neighboring city?"
+msgstr "Costruire un collegamento autostradale con una città vicina?"
+
+#. Construction confirmation dialog.
+msgid "The highway and connection are free in Place & Print."
+msgstr "L’autostrada e il collegamento sono gratuiti in Posiziona e stampa."
+
+#. Construction confirmation dialog.
+msgid "Build a highway connection to a neighboring city for $%s?"
+msgstr "Costruire un collegamento autostradale con una città vicina per %s $?"
+
+#. Construction confirmation dialog.
+msgid "The %d-section highway costs $%s and remains if you cancel."
+msgstr "L’autostrada di %d tratti costa %s $ e rimane se annulli."
+
+#. Construction confirmation dialog.
+msgid "Build a %s connection to a neighboring city?"
+msgstr "Costruire un collegamento con una città vicina (%s)?"
+
+#. Construction confirmation dialog.
+msgid "The route and connection are free in Place & Print."
+msgstr "Il tracciato e il collegamento sono gratuiti in Posiziona e stampa."
+
+#. Construction confirmation dialog.
+msgid "Build a %s connection to a neighboring city for $%s?"
+msgstr "Costruire un collegamento con una città vicina (%s) per %s $?"
+
+#. Construction confirmation dialog.
+msgid "The %d-tile route costs $%s and remains if you cancel."
+msgstr "Il tracciato di %d caselle costa %s $ e rimane se annulli."

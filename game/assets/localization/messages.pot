@@ -12795,3 +12795,71 @@ msgstr ""
 #. Opens the public issue tracker in the browser.
 msgid "Feedback (GitHub)"
 msgstr ""
+
+#. Construction confirmation dialog.
+msgid "Neighbor Connection"
+msgstr ""
+
+#. Construction confirmation dialog.
+msgid "Build Connection"
+msgstr ""
+
+#. Construction confirmation dialog.
+msgid "Keep Route"
+msgstr ""
+
+#. Construction confirmation dialog.
+msgid "Keep Highway"
+msgstr ""
+
+#. Construction confirmation dialog.
+msgid "Construct Tunnel"
+msgstr ""
+
+#. Construction confirmation dialog.
+msgid "Build a road connection to a neighboring city for $1,000?"
+msgstr ""
+
+#. Construction confirmation dialog.
+msgid "Build a highway connection to a neighboring city for $1,500?"
+msgstr ""
+
+#. Construction confirmation dialog.
+msgid "Do you wish to construct the tunnel?"
+msgstr ""
+
+#. Construction confirmation dialog.
+msgid "Engineers report that tunnel construction costs will be $%s."
+msgstr ""
+
+#. Construction confirmation dialog.
+msgid "Build a highway connection to a neighboring city?"
+msgstr ""
+
+#. Construction confirmation dialog.
+msgid "The highway and connection are free in Place & Print."
+msgstr ""
+
+#. Construction confirmation dialog.
+msgid "Build a highway connection to a neighboring city for $%s?"
+msgstr ""
+
+#. Construction confirmation dialog.
+msgid "The %d-section highway costs $%s and remains if you cancel."
+msgstr ""
+
+#. Construction confirmation dialog.
+msgid "Build a %s connection to a neighboring city?"
+msgstr ""
+
+#. Construction confirmation dialog.
+msgid "The route and connection are free in Place & Print."
+msgstr ""
+
+#. Construction confirmation dialog.
+msgid "Build a %s connection to a neighboring city for $%s?"
+msgstr ""
+
+#. Construction confirmation dialog.
+msgid "The %d-tile route costs $%s and remains if you cancel."
+msgstr ""
