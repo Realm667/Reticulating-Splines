@@ -8,7 +8,6 @@ const RciAftermath = preload("res://src/simulation/growth/rci_aftermath_phase.gd
 const Music = preload("res://src/audio/music_director.gd")
 
 var app: CityApplication
-var feedback_dialog: PlayerFeedbackDialog
 
 
 func _init(application: CityApplication) -> void:
@@ -191,7 +190,7 @@ func _build_main_menu() -> void:
 	app.main_menu.import_assets_requested.connect(app.settings.open_import_settings)
 	app.main_menu.scurk_requested.connect(app.scurk_workspace.open_scurk_dialog)
 	app.main_menu.about_requested.connect(open_about_dialog)
-	app.main_menu.feedback_requested.connect(open_feedback_dialog)
+	app.main_menu.feedback_requested.connect(open_feedback_page)
 	app.main_menu.exit_requested.connect(app.city_files.request_city_exit.bind("quit"))
 
 	app.main_overlays.settings_dialog.button_clicked.connect(play_toolbar_click)
@@ -273,14 +272,8 @@ func hide_main_menu() -> void:
 		app.status_label.text = "City ready."
 
 
-func open_feedback_dialog() -> void:
-	if feedback_dialog == null:
-		feedback_dialog = PlayerFeedbackDialog.new()
-		feedback_dialog.app = app
-		feedback_dialog.exclusive = true
-		feedback_dialog.transient = true
-		app.add_child(feedback_dialog)
-	feedback_dialog.open()
+func open_feedback_page() -> void:
+	OS.shell_open("https://github.com/Realm667/Reticulating-Splines/issues")
 
 
 func open_about_dialog() -> void:

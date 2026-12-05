@@ -122,7 +122,7 @@ custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 16
-text = "Feedback"
+text = "Feedback (GitHub)"
 
 [node name="Exit" type="Button" parent="Center/Panel/Content"]
 custom_minimum_size = Vector2(0, 42)

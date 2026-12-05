@@ -1143,12 +1143,6 @@
     "lane": "product"
   },
   {
-    "id": "player_feedback_test",
-    "script": "tests/player_feedback_test.gd",
-    "domain": "ui",
-    "lane": "product"
-  },
-  {
     "id": "localization_test",
     "script": "tests/localization_test.gd",
     "domain": "ui",
