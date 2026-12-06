@@ -289,36 +289,43 @@ static func _sample_indices(source: IndexedImageResult, size: Vector2i, divisor:
 	pixels.resize(size.x * size.y)
 	# Keep the bottom baseline, including the extra shared diamond edge. Do not
 	# quantize colors: reserved/animated indices must keep their exact meaning.
+	var step := divisor * scale
+	var width := source.width
+	var height := source.height
+	var indices := source.pixels
+	var counts: Dictionary[int, int] = {}
 	for y in size.y:
-		var sy := maxi(0, source.height - 1 - (size.y - 1 - y) * divisor * scale)
+		var sy := maxi(0, height - 1 - (size.y - 1 - y) * step)
+		var row := sy * width
+		var first_y := maxi(0, sy - step + 1)
+		var out_row := y * size.x
 		for x in size.x:
-			var sx := mini(source.width - 1, x * divisor * scale + divisor * scale / 2)
-			var index := source.pixels[sy * source.width + sx]
+			var left := x * step
+			var index := indices[row + mini(width - 1, left + step / 2)]
 			if index < 0:
-				# A point sample can miss an entire cable or wireframe. Retain
-				# supported thin details from this pixel's own bottom-aligned cell.
-				var step := divisor * scale
-				index = _covered_index(source, x * step, mini(source.width, (x + 1) * step),
-					maxi(0, sy - step + 1), sy + 1)
-			pixels[y * size.x + x] = index
+				index = _covered_index(indices, width, left, mini(width, left + step), first_y, sy + 1, counts)
+			pixels[out_row + x] = index
 	return pixels
 
 
-static func _covered_index(source: IndexedImageResult, x0: int, x1: int, y0: int, y1: int) -> int:
-	var counts: Dictionary[int, int] = {}
+static func _covered_index(indices: PackedInt32Array, width: int, x0: int, x1: int, y0: int, y1: int, counts: Dictionary[int, int]) -> int:
 	var visible := 0
 	var best := -1
 	var best_count := 0
 	for y in range(y0, y1):
-		for x in range(x0, x1):
-			var index := source.pixels[y * source.width + x]
+		var row := y * width
+		for offset in range(row + x0, row + x1):
+			var index := indices[offset]
 			if index < 0:
 				continue
+			if visible == 0:
+				counts.clear()
 			visible += 1
-			counts[index] = counts.get(index, 0) + 1
-			if counts[index] > best_count:
+			var count: int = counts.get(index, 0) + 1
+			counts[index] = count
+			if count > best_count:
 				best = index
-				best_count = counts[index]
+				best_count = count
 	# Suppress isolated source specks, but retain a two-pixel cable in a 16x16
 	# overview cell. The selected index is always an existing palette entry.
 	return best if visible * 16 >= (x1 - x0) * (y1 - y0) else -1
