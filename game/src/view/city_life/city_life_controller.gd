@@ -299,7 +299,7 @@ func _spawn(city: CityState, options: Dictionary, tile_limit := 0) -> bool:
 			_serial += 1
 			figure.id = _serial
 			figures.append(figure)
-			_bucket_add(figure)
+			_add_to_bucket(figure, _bucket(figure.position))
 			counts[key] = count + 1
 	if _spawn_cursor >= tiles.size():
 		_spawn_cursor = -1
@@ -433,7 +433,7 @@ func _advance(city: CityState, elapsed: float, prepare := true) -> void:
 			if removed >= 64:
 				break
 	if prepare:
-		_rebuild_buckets()
+		_rebuild_buckets(true)
 	for figure in figures:
 		figure.age += elapsed
 		if figure.age >= figure.lifetime:
@@ -454,11 +454,14 @@ func _advance(city: CityState, elapsed: float, prepare := true) -> void:
 			continue
 		figure.distance += progress - figure.progress
 		figure.progress = progress
-		var old_bucket := _bucket(figure.position)
+		# Only cars query spacing during motion. Spawning rebuilds both kinds.
+		if not figure.walking:
+			var old_bucket := _bucket(figure.position)
+			var next_bucket := _bucket(position)
+			if old_bucket != next_bucket:
+				_buckets[old_bucket].erase(figure)
+				_add_to_bucket(figure, next_bucket)
 		figure.position = position
-		if old_bucket != _bucket(position):
-			_buckets[old_bucket].erase(figure)
-			_bucket_add(figure)
 		figure.diagonal = path.diagonal
 		figure.direction = figure.heading()
 		if progress < 1.0:
@@ -521,18 +524,18 @@ static func _bucket(position: Vector2) -> Vector2i:
 	return Vector2i(floori(position.x / 16.0), floori(position.y / 16.0))
 
 
-func _bucket_add(figure: Figure) -> void:
-	var key := _bucket(figure.position)
+func _add_to_bucket(figure: Figure, key: Vector2i) -> void:
 	if not _buckets.has(key):
 		_buckets[key] = []
 	_buckets[key].append(figure)
 
 
-func _rebuild_buckets() -> void:
+func _rebuild_buckets(vehicles_only := false) -> void:
 	for bucket: Array in _buckets.values():
 		bucket.clear()
 	for figure in figures:
-		_bucket_add(figure)
+		if not vehicles_only or not figure.walking:
+			_add_to_bucket(figure, _bucket(figure.position))
 	if _buckets.size() > 1024:
 		for key in _buckets.keys():
 			if _buckets[key].is_empty():
