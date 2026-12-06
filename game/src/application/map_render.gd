@@ -403,20 +403,33 @@ func _invalidate_region_foregrounds(changes: Array[Rect2i], occluder_changes: Ar
 	if app.visual_environment != null:
 		app.visual_environment.night_lighting.invalidate_regions(occluder_changes if lighting_changes == null else lighting_changes)
 
+	# Camera-only publications carry no changed pixels. A cold or missing
+	# cached visual can still be discarded, without visiting every live sprite.
+	if changes.is_empty() and occluder_changes.is_empty():
+		var empty: Variant = caches.dynamic_visual_cache.find_key(null)
+		while empty != null:
+			caches.dynamic_visual_cache.erase(empty)
+			empty = caches.dynamic_visual_cache.find_key(null)
+		return invalidated
+
+	var removed: Array[StringName] = []
 	if not occluder_changes.is_empty():
-		for key in caches.dynamic_occluder_cache.keys():
+		for key in caches.dynamic_occluder_cache:
 			var bounds := caches.dynamic_occluder_cache[key].bounds
 
 			for changed in occluder_changes:
 				if bounds.intersects(changed):
-					caches.dynamic_occluder_cache.erase(key)
+					removed.append(key)
 					break
+		for key in removed:
+			caches.dynamic_occluder_cache.erase(key)
+		removed.clear()
 
-	for key in caches.dynamic_visual_cache.keys():
+	for key in caches.dynamic_visual_cache:
 		var visual: CityDynamicVisual = caches.dynamic_visual_cache[key]
 
 		if visual == null:
-			caches.dynamic_visual_cache.erase(key)
+			removed.append(key)
 			continue
 
 		var affected := changes if visual.samples_static else occluder_changes
@@ -427,12 +440,14 @@ func _invalidate_region_foregrounds(changes: Array[Rect2i], occluder_changes: Ar
 
 		for changed in affected:
 			if bounds.intersects(changed):
-				caches.dynamic_visual_cache.erase(key)
+				removed.append(key)
 				# Old positions stay cached for reuse. Evicting one does not
 				# require rebuilding the moving objects currently on screen.
 				invalidated = invalidated or caches.dynamic_active_keys.has(key)
 				break
 
+	for key in removed:
+		caches.dynamic_visual_cache.erase(key)
 	return invalidated
 
 

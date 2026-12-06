@@ -133,7 +133,7 @@ func refresh_moving_things(view_size := -1) -> void:
 		var warm_cloud := cloud_style == 2
 		var light_allowed := detail_lights or not vehicle
 		var surface_altitude := traffic_motion.aircraft_altitude(command.record, app.document_state.city) if not command.shadow else -1.0
-		var visual_cache_key := var_to_str([view_size, factor, sprite_archive.visual_revision, transparent_shadow, toxic_cloud, warm_cloud, light_allowed, position, command.value_signature(), floori(surface_altitude + 0.00001)])
+		var visual_cache_key := StringName(var_to_str([view_size, factor, sprite_archive.visual_revision, transparent_shadow, toxic_cloud, warm_cloud, light_allowed, position, command.value_signature(), floori(surface_altitude + 0.00001)]))
 		# Include fully hidden shadows: a static change can make them visible.
 		caches.dynamic_active_keys[visual_cache_key] = true
 
@@ -365,7 +365,7 @@ func _dynamic_occluder_image(
 		# Ships retain position-dependent waterline clipping below.
 		position = Vector2i(floori(position.x / 32.0), floori(position.y / 32.0)) * 32
 		size += Vector2i(31, 31)
-	var cache_key := "%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d" % [
+	var cache_key: StringName = "%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d:%d" % [
 		position.x, position.y, size.x, size.y, draw_order, int(is_train),
 		app.static_render_state.epoch, texture_factor,
 		floating.get_instance_id() if floating != null else 0, floating_altitude,

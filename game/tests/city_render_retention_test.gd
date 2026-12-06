@@ -55,12 +55,20 @@ func _run() -> void:
 		"near": RenderCaches.OccluderMask.new(Rect2i(0, 0, 20, 20), null),
 		"far": RenderCaches.OccluderMask.new(Rect2i(100, 100, 20, 20), null),
 	})
+	# Publishing the same pixels removes failed entries while preserving visible ones.
+	var unchanged_areas: Array[Rect2i] = []
+	assert(not main.map_render._invalidate_region_foregrounds(unchanged_areas, unchanged_areas))
+	assert(not main.render_caches.dynamic_visual_cache.has("empty"))
+	assert(main.render_caches.dynamic_visual_cache.has("near"))
+	main.render_caches.dynamic_visual_cache["empty"] = null
 	# the region pixels changed, but its silhouettes changed only near the origin
 	var near: Array[Rect2i] = [Rect2i(0, 0, 256, 256)]
 	var near_silhouettes: Array[Rect2i] = [Rect2i(0, 0, 64, 64)]
 	main.map_render._invalidate_region_foregrounds(near, near_silhouettes)
-	assert(main.render_caches.dynamic_visual_cache.keys() == ["far", "unoccluded"])
-	assert(main.render_caches.dynamic_occluder_cache.keys() == ["far"])
+	var expected_visuals: Array[StringName] = [&"far", &"unoccluded"]
+	var expected_occluders: Array[StringName] = [&"far"]
+	assert(main.render_caches.dynamic_visual_cache.keys() == expected_visuals, str(main.render_caches.dynamic_visual_cache.keys()))
+	assert(main.render_caches.dynamic_occluder_cache.keys() == expected_occluders, str(main.render_caches.dynamic_occluder_cache.keys()))
 	var whole: Array[Rect2i] = [Rect2i(0, 0, 1024, 1024)]
 	main.map_render._invalidate_region_foregrounds(whole, whole)
 	assert(main.render_caches.dynamic_visual_cache.is_empty() and main.render_caches.dynamic_occluder_cache.is_empty())
