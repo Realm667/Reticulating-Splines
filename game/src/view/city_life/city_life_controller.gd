@@ -34,6 +34,8 @@ var _bus_signature: Array = []
 var _bus_tiles: Dictionary[Vector2i, bool] = {}
 var _path_geometry := CityLifeGeometry.new()
 var _paths: Dictionary[Vector3i, CityLifePaths.Segment] = {}
+# Two four-bit masks per lane: queried directions, then established connections.
+var _connections: Dictionary[Vector3i, int] = {}
 var _tile_cache := CityLifeTiles.new()
 var _tile_caches: Dictionary[int, CityLifeTiles] = {}
 var _spawn_counts: Dictionary[Vector3i, int] = {}
@@ -242,6 +244,7 @@ func _spawn(city: CityState, options: Dictionary, tile_limit := 0) -> bool:
 	if figures.size() >= MAX_FIGURES:
 		_spawn_cursor = -1
 		return true
+	_sync_path_geometry(city)
 	_rebuild_buckets()
 	_spawn_counts.clear()
 	var counts := _spawn_counts
@@ -271,7 +274,7 @@ func _spawn(city: CityState, options: Dictionary, tile_limit := 0) -> bool:
 			_spawn_entries.clear()
 			var entries := _spawn_entries
 			for direction in 4:
-				if CityLifePaths.connected(city, tile, direction, walking):
+				if _connected(city, tile, direction, walking):
 					entries.append(direction)
 			if entries.is_empty():
 				continue
@@ -344,7 +347,7 @@ func _exit(city: CityState, figure: Figure) -> int:
 	var choices: Array[int] = []
 	for direction in 4:
 		if direction != figure.enter and CityLifePaths.can_turn(city, figure.tile, figure.enter, direction) \
-				and CityLifePaths.connected(city, figure.tile, direction, figure.walking):
+				and _connected(city, figure.tile, direction, figure.walking):
 			if figure.vehicle_kind == CityLifeSprites.Vehicle.BUS and not _bus_tiles.has(figure.tile + CityLifePaths.DIRECTIONS[direction]):
 				continue
 			choices.append(direction)
@@ -388,11 +391,29 @@ func _sync_path_geometry(city: CityState) -> Dictionary[Vector2i, bool]:
 	var changed := _path_geometry.sync(city)
 	if _path_geometry.reset:
 		_paths.clear()
+		_connections.clear()
 	elif not changed.is_empty():
+		for tile in changed:
+			_connections.erase(Vector3i(tile.x, tile.y, 0))
+			_connections.erase(Vector3i(tile.x, tile.y, 1))
 		for key in _paths.keys():
 			if changed.has(Vector2i(key.x, key.y)):
 				_paths.erase(key)
 	return changed
+
+
+func _connected(city: CityState, tile: Vector2i, direction: int, walking: bool) -> bool:
+	var key := Vector3i(tile.x, tile.y, int(walking))
+	var mask: int = _connections.get(key, 0)
+	var bit := 1 << direction
+	if not (mask & bit):
+		if _connections.size() >= 8192:
+			_connections.clear()
+		mask |= bit
+		if CityLifePaths.connected(city, tile, direction, walking):
+			mask |= bit << 4
+		_connections[key] = mask
+	return (mask & (bit << 4)) != 0
 
 
 func _advance(city: CityState, elapsed: float, prepare := true) -> void:
@@ -443,7 +464,7 @@ func _advance(city: CityState, elapsed: float, prepare := true) -> void:
 		if progress < 1.0:
 			continue
 		var next: Vector2i = figure.tile + CityLifePaths.DIRECTIONS[figure.exit]
-		if not CityLifePaths.connected(city, figure.tile, figure.exit, figure.walking) or not _viewport.has_point(Vector2i(position)):
+		if not _connected(city, figure.tile, figure.exit, figure.walking) or not _viewport.has_point(Vector2i(position)):
 			figure.retiring = true
 			continue
 		figure.enter = (figure.exit + 2) % 4

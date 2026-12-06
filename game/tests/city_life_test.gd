@@ -9,6 +9,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var city := fixture()
+	_check_cached_connections(city)
 	_check_paths(city)
 	_check_network_sections()
 	_check_density(city)
@@ -411,6 +412,19 @@ static func fixture() -> CityState:
 	city.document.find_chunk("XTRF").decoded_payload.fill(200)
 	city.document.find_chunk("XPOP").decoded_payload.fill(160)
 	return city
+
+
+static func _check_cached_connections(city: CityState) -> void:
+	var app := CityApplication.new()
+	var life := app.city_life
+	var tile := Vector2i(64, 64)
+	# Editing the far end of an edge must invalidate both cached lane types.
+	for road in [0x1d, 0x1e, 0x1d]:
+		city.set_building_id(64, 63, road)
+		life._advance(city, 0.08)
+		for walking in [false, true]:
+			assert(life._connected(city, tile, 0, walking) == (road == 0x1d))
+	app.free()
 
 
 static func _check_paths(city: CityState) -> void:
