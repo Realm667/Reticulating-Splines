@@ -42,11 +42,32 @@ func _initialize() -> void:
 	cache.generation += 1
 	assert(cache.covered() and not cache.ready() and not cache.prefetch_ready())
 	cache.close()
+	_check_published_coverage()
 	_check_resident_camera_window()
 	_check_worker_sharing()
 	_check_viewport_preempts_prefetch()
 	print("PASS: bounded wide-view prefetch, reduced holes, retained return coverage and visible work priority")
 	quit()
+
+
+func _check_published_coverage() -> void:
+	var cache := CityRegionCache.new()
+	cache.gpu_enabled = true
+	cache.native_size = Vector2i(1024, 1024)
+	cache.region_edge = 128
+	cache.divisor = 2
+	var view := Rect2(16, 16, 128, 128)
+	cache.update_viewport(view)
+	_fill(cache)
+	cache.texture()
+	assert(cache.published_view_covers(Rect2(-8, -8, 264, 264)))
+	var crossing := Rect2(16, 16, 240.25, 128)
+	assert(cache.entries.has(Vector2i.RIGHT) and not cache.published_view_covers(crossing))
+	cache.update_viewport(crossing)
+	assert(not cache.published_view_covers(crossing))
+	cache.texture()
+	assert(cache.published_view_covers(crossing))
+	cache.close()
 
 
 func _check_resident_camera_window() -> void:

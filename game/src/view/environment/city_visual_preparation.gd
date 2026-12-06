@@ -104,9 +104,12 @@ func _layout() -> Array:
 
 func required_variants() -> Array[int]:
 	var result: Array[int] = []
+	var show_cars: bool = app.preferences.visual_enhancements.life_cars_enabled and app.view_state.surface_visibility.networks
+	var sizes := app.preferences.effective_zoom_graphics()
+	var overview := app.preferences.effective_overview_graphics()
 	for zoom: float in CityMapConstants.ZOOM_LEVELS:
-		var view := AppSettingsStore.graphics_size_at_zoom(app.preferences.effective_zoom_graphics(), roundi(zoom * 100), app.preferences.effective_overview_graphics())
-		var traffic := int(zoom >= 0.5 and app.preferences.visual_enhancements.life_cars_enabled and app.view_state.surface_visibility.networks)
+		var view := AppSettingsStore.graphics_size_at_zoom(sizes, roundi(zoom * 100), overview)
+		var traffic := int(zoom >= 0.5 and show_cars)
 		var index := mini(view, 2) * 2 + traffic
 		if index not in result:
 			result.append(index)
@@ -120,10 +123,12 @@ func required_light_views() -> Array[int]:
 	var visibility := app.view_state.surface_visibility
 	if options.night_ground <= 0.0 or not visibility.networks or not visibility.buildings:
 		return result
+	var sizes := app.preferences.effective_zoom_graphics()
+	var overview := app.preferences.effective_overview_graphics()
 	for zoom: float in CityMapConstants.ZOOM_LEVELS:
 		if not VisualEnhancementOptions.detail_lights_visible(options, zoom):
 			continue
-		var view := mini(2, AppSettingsStore.graphics_size_at_zoom(app.preferences.effective_zoom_graphics(), roundi(zoom * 100), app.preferences.effective_overview_graphics()))
+		var view := mini(2, AppSettingsStore.graphics_size_at_zoom(sizes, roundi(zoom * 100), overview))
 		if view not in result:
 			result.append(view)
 	result.sort()
@@ -202,10 +207,10 @@ func begin() -> void:
 func select_direction() -> void:
 	# Called before any map refresh can configure the old direction with rotated
 	# tiles. Each bank keeps its owned before-image and native atlas context.
-	if app.document_state.city == null or archives.size() != VARIANTS or layout != _layout():
+	if app.document_state.city == null or archives.size() != VARIANTS:
 		return
 	var next := app.document_state.city.compass_rotation()
-	if next == direction:
+	if next == direction or layout != _layout():
 		return
 	if owns(app.render_caches.region_cache):
 		app.render_caches.region_cache = null

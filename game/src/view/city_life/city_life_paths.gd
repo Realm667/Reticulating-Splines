@@ -10,28 +10,46 @@ const DIAGONAL_FORWARD := [Vector2(1, -1) * 0.7071067811865476, Vector2(1, 1) * 
 const ROAD_PORTS := [5, 10, 10, 5, 10, 5, 3, 6, 12, 9, 11, 7, 14, 13, 15]
 const EDGE_CORNERS := [[0, 1], [1, 2], [2, 3], [3, 0]]
 
+static var _candidate_mask := _road_candidate_mask()
+
+
+static func _road_candidate_mask() -> PackedByteArray:
+	var mask := PackedByteArray()
+	mask.resize(256)
+	for bounds: Vector2i in [Vector2i(Tiles.ROAD_STRAIGHT_1, Tiles.ROAD_CROSSROADS),
+			Vector2i(Tiles.TUNNEL_ENTRANCE_1, Tiles.TUNNEL_ENTRANCE_2),
+			Vector2i(Tiles.ROAD_POWER_CROSSING_1, Tiles.ROAD_RAIL_CROSSING_2),
+			Vector2i(Tiles.HIGHWAY_STRAIGHT_1, Tiles.RAISING_BRIDGE_CLOSED),
+			Vector2i(Tiles.HIGHWAY_ONRAMP_1, Tiles.REINFORCED_HIGHWAY_BRIDGE)]:
+		for id in range(bounds.x, bounds.y + 1):
+			mask[id] = 1
+	return mask
+
 
 static func candidate_indices(city: CityState, first: Vector2i, last: Vector2i) -> PackedInt32Array:
+	var edge := city.map_size
+	first = first.max(Vector2i.ZERO)
+	last = last.min(Vector2i.ONE * (edge - 1))
 	if first.x > last.x or first.y > last.y:
 		return PackedInt32Array()
-	# Search only rows that can reach the viewport. Exclude rail/power-only ids
-	# before GDScript examines individual tiles; ports() still decides topology.
-	var ids := PackedInt32Array(range(Tiles.ROAD_STRAIGHT_1, Tiles.ROAD_CROSSROADS + 1))
-	ids.append_array(PackedInt32Array([Tiles.TUNNEL_ENTRANCE_1, Tiles.TUNNEL_ENTRANCE_2]))
-	ids.append_array(PackedInt32Array(range(Tiles.ROAD_POWER_CROSSING_1, Tiles.ROAD_RAIL_CROSSING_2 + 1)))
-	ids.append_array(PackedInt32Array(range(Tiles.HIGHWAY_STRAIGHT_1, Tiles.RAISING_BRIDGE_CLOSED + 1)))
-	ids.append_array(PackedInt32Array(range(Tiles.HIGHWAY_ONRAMP_1, Tiles.REINFORCED_HIGHWAY_BRIDGE + 1)))
-	var start := first.x * city.map_size + first.y
-	var plane := city.buildings.slice(start, last.x * city.map_size + last.y + 1)
+	var buildings := city.buildings
+	var mask := _candidate_mask
+	if first == Vector2i.ZERO and last == Vector2i.ONE * (edge - 1):
+		# A complete discovery can search the packed city array directly.
+		var ids := PackedInt32Array()
+		var id := mask.find(1)
+		while id >= 0:
+			ids.append(id)
+			id = mask.find(1, id + 1)
+		return city.building_indices(ids)
 	var result := PackedInt32Array()
-	for id in ids:
-		var index := plane.find(id)
-		while index >= 0:
-			var y := (start + index) % city.map_size
-			if y >= first.y and y <= last.y:
-				result.append(start + index)
-			index = plane.find(id, index + 1)
-	result.sort()
+	# Visit only the requested rectangle, in the same index order as the
+	# complete city. ports() checks the network connections for each match.
+	for x in range(first.x, last.x + 1):
+		var row := x * edge
+		for i in range(row + first.y, mini(row + last.y + 1, buildings.size())):
+			if mask[buildings[i]]:
+				result.append(i)
 	return result
 
 

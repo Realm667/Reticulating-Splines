@@ -158,9 +158,7 @@ func center_on_tiles(first: Vector2i, last: Vector2i) -> bool:
 func _defer_jump(previous_center: Vector2) -> bool:
 	if not defer_cold_jump.is_valid() or _zoom_elapsed >= 0.0:
 		return false
-	var distance := (map.source_center - previous_center).abs() * _view_scale()
-	var half_view := _camera_rect().size * 0.5
-	if distance.x <= half_view.x and distance.y <= half_view.y:
+	if map.source_center == previous_center:
 		return false
 	if not defer_cold_jump.call(map.source_center, visible_source_rect(), navigation_revision):
 		return false

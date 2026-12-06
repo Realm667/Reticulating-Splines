@@ -329,15 +329,13 @@ func _defer_cold_jump(center: Vector2, rect: Rect2, revision: int) -> bool:
 	var cache := caches.region_cache
 	if cache == null or not cache.gpu_enabled or not cache.resident or not app.visual_preparation.ready or app.map_view.city_source != cache._published_source:
 		return false
-	var start := Vector2i(rect.position.floor())
-	for key in cache._keys_for_bounds(Rect2i(start, Vector2i(rect.end.ceil()) - start)):
-		if not cache.entries.has(key):
-			_jump_cache = cache
-			_jump_center = center
-			_jump_rect = rect
-			_jump_revision = revision
-			return true
-	return false
+	if cache.published_view_covers(rect):
+		return false
+	_jump_cache = cache
+	_jump_center = center
+	_jump_rect = rect
+	_jump_revision = revision
+	return true
 
 
 func _jump_pending() -> bool:

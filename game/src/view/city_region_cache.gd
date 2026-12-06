@@ -67,6 +67,7 @@ var _prepared := false
 var _published_source: CityMapSource
 var transition_source: CityMapSource
 var _published_viewport := -1
+var _published_bounds := Rect2i()
 var _published_indices: Dictionary[Vector2i, int] = {}
 var _source_updates: Dictionary[Vector2i, bool] = {}
 var _task: CityRenderTask
@@ -474,6 +475,14 @@ func texture() -> CityMapSource:
 			output.tiles.append(CityMapSource.TileEntry.new(position, size, entry.texture, overlay))
 
 	_source_updates.clear()
+	# A complete GPU plan covers the entire native viewport. This rectangle
+	# belongs to the published source until its mesh list is replaced.
+	_published_bounds = Rect2i()
+	if gpu_enabled and not visible.is_empty() and _published_indices.size() == visible.size():
+		var first := viewport_rect.position / region_edge
+		var last := (viewport_rect.end - Vector2i.ONE) / region_edge
+		var span := region_edge * divisor
+		_published_bounds = Rect2i(first * span, (last - first + Vector2i.ONE) * span)
 	_published_viewport = _viewport_serial
 	_published_source = output
 	return output
@@ -552,6 +561,20 @@ func occlusion_candidates(bounds: Rect2i, include_cached := false) -> Array[City
 		result.append(found[order])
 
 	return result
+
+
+func published_view_covers(rect: Rect2) -> bool:
+	var first := Vector2i(rect.position.floor())
+	var bounds := Rect2i(first, Vector2i(rect.end.ceil()) - first)
+	bounds = bounds.intersection(Rect2i(Vector2i.ZERO, native_size * divisor))
+	if not bounds.has_area() or _published_bounds.encloses(bounds):
+		return true
+	# Meshes extend to whole region boundaries, even when the viewport only
+	# used part of a region. A resident entry may still await publication.
+	for key in _keys_for_bounds(bounds):
+		if not _published_indices.has(key):
+			return false
+	return true
 
 
 func _keys_for_bounds(bounds: Rect2i) -> Array[Vector2i]:
