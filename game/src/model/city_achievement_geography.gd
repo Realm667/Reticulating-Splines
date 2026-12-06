@@ -27,24 +27,31 @@ func labels(kind: int) -> PackedInt32Array:
 	var flags := map.city.tile_flags
 	var buildings := map.city.buildings
 	var zoning := map.zoning
-	for i in result.size():
-		match kind:
-			LAND:
+	match kind:
+		LAND:
+			for i in result.size():
 				result[i] = -int(not (flags[i] & Sc2TileFlags.WATER))
-			WATER:
+		WATER:
+			for i in result.size():
 				result[i] = -int(bool(flags[i] & Sc2TileFlags.WATER))
-			GREEN:
-				result[i] = -int((buildings[i] >= T.TREES_1 and buildings[i] <= T.SMALL_PARK) or buildings[i] == T.BIG_PARK)
-			HOMES:
-				result[i] = -int(zoning[i] == 1)
-			SHORE:
+		GREEN:
+			for i in result.size():
+				var id := buildings[i]
+				result[i] = -int((id >= T.TREES_1 and id <= T.SMALL_PARK) or id == T.BIG_PARK)
+		HOMES:
+			var home := zoning.find(1)
+			while home >= 0:
+				result[home] = -1
+				home = zoning.find(1, home + 1)
+		SHORE:
+			for i in result.size():
 				result[i] = -int(is_shore(flags, i, edge))
 	var group := 0
-	for i in result.size():
-		if result[i] >= 0:
-			continue
+	var seed := result.find(-1)
+	while seed >= 0:
 		group += 1
-		_fill_component(result, i, edge, group)
+		_fill_component(result, seed, edge, group)
+		seed = result.find(-1, seed + 1)
 	_components[kind] = result
 	return result
 
