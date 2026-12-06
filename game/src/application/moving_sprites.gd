@@ -89,6 +89,11 @@ func refresh_moving_things(view_size := -1) -> void:
 	var visible_bounds := app.map_view.visible_source_rect().grow(256 * divisor)
 	var command_extent := Vector2(256, 256) * divisor
 
+	var things := app.document_state.city.document.find_chunk("XTHG")
+	var data := things.decoded_payload if things != null else PackedByteArray()
+	var record_count := ThingData.count(data)
+	var detail_lights := VisualEnhancementOptions.detail_lights_visible(app.preferences.visual_enhancements, app.map_view.zoom_factor)
+
 	for source_command in commands:
 		if app.disaster_effects.observe_command(source_command):
 			continue
@@ -102,19 +107,20 @@ func refresh_moving_things(view_size := -1) -> void:
 		var display_position := Vector2(source_command.position * divisor) + traffic_motion.display_offset(source_command, divisor)
 		var position := Vector2i(display_position.round())
 		var factor := _artwork_texture_factor(sprite_archive, command.sprite_id, divisor) if not command.shadow else 1
-		if not app.view_state.show_vehicles and command.record >= 0 and _is_vehicle(int(command.record)):
+		# The type always lives in the low record plane, including extended cities.
+		var type := int(data[command.record * ThingData.RECORD_SIZE + ThingData.Field.TYPE]) if command.record >= 0 and command.record < record_count else -1
+		var vehicle := type in CityViewFilter.VEHICLE_THING_TYPES
+		if not app.view_state.show_vehicles and vehicle:
 			continue
 
-		var aircraft_shadow: bool = command.shadow and command.record >= 0 \
-			and app.document_state.city.thing(command.record).type in [1, 2]
-		var monster_shadow: bool = command.shadow and command.record >= 0 \
-			and app.document_state.city.thing(command.record).type == Sc2ThingLayout.Type.MONSTER
+		var aircraft_shadow: bool = command.shadow and type in [1, 2]
+		var monster_shadow: bool = command.shadow and type == Sc2ThingLayout.Type.MONSTER
 		var transparent_shadow: bool = monster_shadow or (aircraft_shadow and app.preferences.visual_enhancements.traffic_shadows_enabled)
 		var hazard := hazard_animation.observe(command, sprite_archive, view_size)
 		if hazard != null:
 			visuals.append(hazard)
 			continue
-		if command.record >= 0 and app.document_state.city.thing(command.record).type == 15 \
+		if type == Sc2ThingLayout.Type.TORNADO \
 				and app.disaster_effects.active():
 			var tornado_resource := dynamic_sprite_resource(sprite_archive, command.sprite_id, command.flip, divisor, factor)
 			if tornado_resource != null:
@@ -125,8 +131,7 @@ func refresh_moving_things(view_size := -1) -> void:
 			cloud_style = app.disaster_effects.cloud_style(IsometricFloatingOcclusion.depth_tile(command.depth_order, app.document_state.city.map_size))
 		var toxic_cloud := cloud_style == 1
 		var warm_cloud := cloud_style == 2
-		var light_allowed := VisualEnhancementOptions.detail_lights_visible(app.preferences.visual_enhancements, app.map_view.zoom_factor) \
-			or not (command.record >= 0 and _is_vehicle(int(command.record)))
+		var light_allowed := detail_lights or not vehicle
 		var surface_altitude := traffic_motion.aircraft_altitude(command.record, app.document_state.city) if not command.shadow else -1.0
 		var visual_cache_key := var_to_str([view_size, factor, sprite_archive.visual_revision, transparent_shadow, toxic_cloud, warm_cloud, light_allowed, position, command.value_signature(), floori(surface_altitude + 0.00001)])
 		# Include fully hidden shadows: a static change can make them visible.
@@ -207,7 +212,7 @@ func refresh_moving_things(view_size := -1) -> void:
 				index_texture = null if literal_artwork else texture
 
 		var visual := CityDynamicVisual.new()
-		visual.vehicle_light = command.record >= 0 and _is_vehicle(int(command.record))
+		visual.vehicle_light = vehicle
 		visual.samples_static = samples_static
 		visual.texture = texture
 		visual.index_texture = index_texture
@@ -264,12 +269,6 @@ func _at_position(visual: CityDynamicVisual, position: Vector2) -> CityDynamicVi
 	var result := visual.copy()
 	result.position = position
 	return result
-
-
-func _is_vehicle(record: int) -> bool:
-	var thing := app.document_state.city.thing(record)
-
-	return thing != null and thing.type in CityViewFilter.VEHICLE_THING_TYPES
 
 
 func show_dispatch_feedback() -> void:

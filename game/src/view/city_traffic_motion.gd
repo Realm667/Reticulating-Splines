@@ -32,14 +32,21 @@ func observe(city: CityState, options: Dictionary, vehicles_visible := true) -> 
 		tracks.clear()
 		_signature = signature
 	var seen: Dictionary[int, bool] = {}
-	for record in city.thing_count():
-		var thing := city.thing(record)
-		if thing == null or not OPTION_BY_TYPE.has(thing.type) or not options[OPTION_BY_TYPE[thing.type]]:
+	var things := city.document.find_chunk("XTHG")
+	if things == null:
+		tracks.clear()
+		return
+	var data := things.decoded_payload
+	for record in ThingData.count(data):
+		var offset := record * ThingData.RECORD_SIZE
+		var type := int(data[offset + ThingData.Field.TYPE])
+		if not OPTION_BY_TYPE.has(type) or not options[OPTION_BY_TYPE[type]]:
 			continue
-		if not vehicles_visible and thing.type not in [15, 16]:
+		if not vehicles_visible and type not in [15, 16]:
 			continue
-		if thing.type == 15 and not options.disaster_enabled:
+		if type == 15 and not options.disaster_enabled:
 			continue
+		var thing := ThingRecord.read(data, offset)
 		# Type 9 with a state is Nessie, not a sailboat.
 		if (thing.type == 9 and thing.state != 0) or city.index_of(thing.x, thing.y) < 0 \
 				or city.text_overlay_id(thing.x, thing.y) != OverlayData.thing_id(record):
