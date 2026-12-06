@@ -74,6 +74,8 @@ var artwork_animation_seconds := 0.0
 var dark_underground_palette_texture: Texture2D
 var dark_underground := false:
 	set(value):
+		if dark_underground == value:
+			return
 		dark_underground = value
 		layers._sync_base_material()
 var base_palette_lookup_all := false

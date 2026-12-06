@@ -28,6 +28,7 @@ var _palette_shader: Shader
 var compact_tables := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 var _shader_tables := CityMapShaderTables.new()
 var _palette_tables: Texture2D
+var _palette_bindings: Array = []
 var _foreground_palette_material: ShaderMaterial
 var _retained_data_mesh: ArrayMesh
 var _retained_data_signature: Array = []
@@ -300,6 +301,7 @@ func _ensure_base_layer() -> void:
 	dynamic_canvas.show_behind_parent = true
 	_dynamic_material = _new_palette_material()
 	dynamic_canvas.material = _dynamic_material
+	set_environment(environment_parameters)
 	map.add_child(dynamic_canvas)
 	overlay_layer = Control.new()
 	overlay_layer.name = "SelectionOverlayLayer"
@@ -315,6 +317,22 @@ func _ensure_base_layer() -> void:
 
 func _sync_base_layer() -> void:
 	_sync_base_nodes()
+
+
+func pan_layers() -> void:
+	# All region meshes, including water, are in map coordinates. Panning a
+	# published regional source moves their parents without rebinding materials.
+	var scale := map.camera._view_scale()
+	if (map.city_source == null or _tiled_source != map.city_source or map.city_source.meshes.is_empty()
+			or not map.city_source.tiles.is_empty() or water_layer.whole_source_id == map.city_source.get_instance_id()
+			or map.data_view_mode != CityViewMode.Mode.NONE or not is_equal_approx(scale, _mesh_view_scale)):
+		_sync_base_layer()
+		return
+	var offset := map.camera._draw_offset(scale)
+	base_layer.position = offset
+	tree_fade.position = offset
+	water_layer.position = offset
+	dynamic_canvas.set_view_transform(scale, offset)
 
 
 func _sync_base_nodes() -> void:
@@ -362,7 +380,8 @@ func _sync_base_nodes() -> void:
 		return
 
 	var scale := map.camera._view_scale()
-	if _tiled_source != map.city_source:
+	var source_changed := _tiled_source != map.city_source
+	if source_changed:
 		tree_fade.capture(_tiled_source, map.city_source, self)
 
 	if _tiled_source != map.city_source and not _update_region_meshes(scale):
@@ -447,7 +466,8 @@ func _sync_base_nodes() -> void:
 	base_layer.size = Vector2(map.city_source.size) * scale
 	base_layer.show()
 	water_layer.sync(map.city_source, scale, map.camera._draw_offset(scale), map.animated_palette_texture, map.visible_source_rect())
-	_prune_visual_materials()
+	if source_changed:
+		_prune_visual_materials()
 	_sync_base_material()
 	_sync_dynamic_canvas()
 
@@ -529,11 +549,17 @@ func set_palette_tables(texture: Texture2D) -> void:
 
 
 func _sync_base_material() -> void:
-	if _foreground_palette_material != null:
-		_foreground_palette_material.set_shader_parameter("foreground_palette", map.animated_palette_texture)
-
 	if _base_material == null:
 		return
+	# All region materials copy the base bindings when created. Palette cycles
+	# can update texture contents in place without changing these bindings.
+	var bindings := [map.dark_underground, map.dark_underground_palette_texture,
+		map.palette_index_texture, map.animated_palette_texture, map.base_palette_lookup_all]
+	if bindings == _palette_bindings:
+		return
+	_palette_bindings = bindings
+	if _foreground_palette_material != null:
+		_foreground_palette_material.set_shader_parameter("foreground_palette", map.animated_palette_texture)
 
 	if compact_tables and _palette_tables == null and map.animated_palette_texture != null:
 		set_palette_tables(ImageTexture.create_from_image(CityMapShaderTables.palette_image(
@@ -560,7 +586,10 @@ func _sync_base_material() -> void:
 	for material: ShaderMaterial in _visual_materials.values():
 		for key in ["dark_underground", "dark_underground_palette", "palette_indices", "animated_palette", "palette_cycle_enabled", "palette_lookup_all", "artwork_animation_seconds"]:
 			material.set_shader_parameter(key, _base_material.get_shader_parameter(key))
-	set_environment(environment_parameters)
+	# New materials inherit the current environment. Camera and palette
+	# updates do not change it; initialize freshly created base materials here.
+	_apply_environment(_base_material)
+	_apply_environment(_dynamic_material)
 
 
 func _sync_dynamic_canvas() -> void:

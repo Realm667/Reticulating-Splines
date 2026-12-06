@@ -22,6 +22,12 @@ func _init(application: CityApplication) -> void:
 	text_resources = application.original_text_resources
 
 
+func adopt_startup_load(worker: GraphicsSourceLoad) -> void:
+	_startup_load = worker
+	if worker != null:
+		app.tree_exiting.connect(_finish_startup_worker, CONNECT_ONE_SHOT)
+
+
 func initialize_runtime() -> void:
 	if app.asset_state.runtime_initialized:
 		return
@@ -36,14 +42,15 @@ func initialize_runtime() -> void:
 			app.asset_state.reference_root, mode, app.preferences.graphics_folder, OS.get_environment("OPENSC2K_GRAPHICS_PACK")
 		)
 	else:
-		var folder := OS.get_environment("OPENSC2K_GRAPHICS_PACK")
-		if not folder.is_empty():
-			mode = "folder"
-		else:
-			folder = app.preferences.graphics_folder
-		_startup_load = GraphicsSourceLoad.new()
-		app.tree_exiting.connect(_finish_startup_worker, CONNECT_ONE_SHOT)
-		var error := _startup_load.start(app.asset_state.reference_root, mode, folder)
+		var selection := GraphicsSourceLoad.select_startup(app.preferences.graphics_source, app.preferences.graphics_folder)
+		if _startup_load != null and _startup_load.startup_selection != selection:
+			_finish_startup_worker()
+		var error := OK
+		if _startup_load == null:
+			_startup_load = GraphicsSourceLoad.new()
+			error = _startup_load.start(app.asset_state.reference_root, selection[0], selection[1])
+		if not app.tree_exiting.is_connected(_finish_startup_worker):
+			app.tree_exiting.connect(_finish_startup_worker, CONNECT_ONE_SHOT)
 		if error == OK:
 			while _startup_load != null and _startup_load.thread.is_alive():
 				app.startup_progress.show_progress("Reticulating Splines", "Preparing city graphics…", 0.3 + _startup_load.fraction() * 0.5)

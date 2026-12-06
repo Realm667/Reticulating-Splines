@@ -77,6 +77,8 @@ static func read_members(path: String, limits: Dictionary) -> Dictionary:
 		cursor = next
 	if not sizes.has(Sc2xDocument.METADATA_ENTRY):
 		return {}
+	if allowed.is_empty():
+		return {"sizes": sizes, "data": {}}
 	var reader := ZIPReader.new()
 	if reader.open(path) != OK:
 		return {}

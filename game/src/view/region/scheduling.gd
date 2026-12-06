@@ -13,6 +13,28 @@ static func update_viewport(cache: CityRegionCache, source_rect: Rect2) -> void:
 	)
 	rect = rect.intersection(Rect2i(Vector2i.ZERO, cache.native_size))
 
+	# Keep a small painted margin around the live camera. The camera transform
+	# still moves every frame. Replan before it reaches the prepared edge.
+	if cache.gpu_enabled and cache.resident and not cache.background_preparation and rect.has_area():
+		if cache.display_city != null and cache.display_city.map_size <= CityVisualPreparation.FULL_CITY_PREPARATION_EDGE:
+			# These cities already prepare all areas. Keep only the regions that
+			# intersect the camera on screen, especially with moving night lights.
+			var last := cache._camera_window
+			var edge := cache.region_edge
+			if (cache._viewport_valid and last.has_area() and last.size == rect.size
+					and last.position / edge == rect.position / edge
+					and (last.end - Vector2i.ONE) / edge == (rect.end - Vector2i.ONE) / edge):
+				return
+			cache._camera_window = rect
+		else:
+			var margin := maxi(2, cache.region_edge / 2)
+			if cache._viewport_valid and cache._camera_window.size == rect.size and cache._camera_window.grow(margin / 2).encloses(rect):
+				return
+			cache._camera_window = rect
+			rect = rect.grow(margin).intersection(Rect2i(Vector2i.ZERO, cache.native_size))
+	else:
+		cache._camera_window = Rect2i()
+
 	if cache._viewport_valid and rect == cache.viewport_rect:
 		return
 
@@ -318,7 +340,8 @@ static func _tick_gpu(cache: CityRegionCache) -> bool:
 
 	# reserve some work for missing look-ahead regions even when simulation
 	# changes keep the visible regions continuously out of date
-	if cache.covered() and cache.gpu_schedule_serial % 3 == 0:
+	var covered := cache.covered()
+	if covered and cache.gpu_schedule_serial % 3 == 0:
 		var missing_prefetch: Array[Vector2i] = []
 
 		for key in cache.wanted.slice(cache.visible.size()):
@@ -333,6 +356,7 @@ static func _tick_gpu(cache: CityRegionCache) -> bool:
 		if cache.visible_keys.has(key):
 			urgent.append(key)
 	queue = urgent + queue
+	var background_only := covered and urgent.is_empty()
 	cache._gpu_has_work = false
 
 	for worker_index in cache.gpu_workers.size():
@@ -347,7 +371,7 @@ static func _tick_gpu(cache: CityRegionCache) -> bool:
 			if not _streams_current(cache, worker) or room <= 0:
 				continue
 
-			var more := _claim_gpu_keys(cache, queue, active, worker_index, room)
+			var more := _claim_gpu_keys(cache, queue, active, worker_index, room, background_only)
 
 			if more.is_empty():
 				continue
@@ -362,7 +386,8 @@ static func _tick_gpu(cache: CityRegionCache) -> bool:
 
 			continue
 
-		var keys := _claim_gpu_keys(cache, queue, active, worker_index, 8 if cache.background_preparation else CityGpuRegionBatch.STREAM_QUEUE)
+		var limit := 8 if cache.background_preparation else CityGpuRegionBatch.STREAM_QUEUE
+		var keys := _claim_gpu_keys(cache, queue, active, worker_index, limit, background_only)
 
 		if keys.is_empty():
 			continue
@@ -455,7 +480,7 @@ static func _publish_region(cache: CityRegionCache, worker: CityRegionCache.Regi
 
 
 static func _claim_gpu_keys(cache: CityRegionCache, queue: Array[Vector2i], active: Dictionary,
-		worker_index: int, limit: int) -> Array[Vector2i]:
+		worker_index: int, limit: int, background_only := false) -> Array[Vector2i]:
 	var visible: Array[Vector2i] = []
 	var shared: Array[Vector2i] = []
 	var background: Array[Vector2i] = []
@@ -463,7 +488,7 @@ static func _claim_gpu_keys(cache: CityRegionCache, queue: Array[Vector2i], acti
 
 	for key in queue:
 		# the lists after these keys cannot contribute
-		if visible.size() + shared.size() >= limit:
+		if visible.size() + shared.size() >= limit or (background_only and background.size() >= limit):
 			break
 
 		if seen.has(key) or active.has(key) or (cache.entries.has(key) and cache.entries[key].generation == cache.generation):

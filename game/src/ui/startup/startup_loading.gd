@@ -5,6 +5,7 @@ const MAIN_SCENE := "res://main.tscn"
 var overlay: ProgressOverlay
 var logo: TextureRect
 var progress_panel: PanelContainer
+var _graphics_load
 
 
 func _ready() -> void:
@@ -44,6 +45,12 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw
 	var settings := ConfigFile.new()
 	settings.load(AppPaths.path("settings.cfg"))
+	# Start the independent pack decoder after the first visible frame. The main
+	# scene's GDScript and UI resources still load synchronously on this thread.
+	_graphics_load = load("res://src/assets/graphics_source_load.gd").new()
+	if _graphics_load.start_startup(str(settings.get_value("graphics", "source", "auto")),
+			AppPaths.loaded_path(str(settings.get_value("graphics", "folder", "")))) != OK:
+		_graphics_load = null
 	AppLocalization.select(str(settings.get_value("general", "ui_language", AppLocalization.DEFAULT)))
 	await _load_application()
 
@@ -71,6 +78,8 @@ func _load_application() -> void:
 	overlay.show_progress("Reticulating Splines", "Loading…", 0.3)
 	var application := scene.instantiate()
 	application.set("startup_progress", overlay)
+	application.get("assets").adopt_startup_load(_graphics_load)
+	_graphics_load = null
 	application.connect("startup_finished", queue_free)
 	get_tree().root.add_child(application)
 	get_tree().current_scene = application
@@ -78,6 +87,11 @@ func _load_application() -> void:
 
 func _failed(message: String) -> void:
 	overlay.show_progress("Reticulating Splines", message, 0.0)
+
+
+func _exit_tree() -> void:
+	if _graphics_load != null:
+		_graphics_load.finish()
 
 
 func _notification(what: int) -> void:

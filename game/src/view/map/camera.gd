@@ -2,6 +2,8 @@ class_name CityMapCamera
 extends CityMapConstants
 
 var map: CityMapControl
+var defer_cold_jump: Callable
+var navigation_revision := 0
 var _next_wheel_zoom_msec := 0
 var _last_wheel_zoom_msec := 0
 const ZOOM_TRANSITION_SECONDS := 0.16
@@ -99,14 +101,17 @@ func pan_screen(displacement: Vector2) -> void:
 		return
 
 	var previous_center := map.source_center
+	navigation_revision += 1
 	map.source_center += displacement / _view_scale()
 	_clamp_source_center()
+	if _defer_jump(previous_center):
+		return
 	if _zoom_elapsed >= 0.0 and map.city_source != null:
 		_zoom_source_fraction += (map.source_center - previous_center) / Vector2(map.city_source.size)
 	map.selection._hide_placement_error()
 	var pointer := map.get_local_mouse_position()
 	map.hover_tile = _tile_at(pointer) if Rect2(Vector2.ZERO, map.size).has_point(pointer) else Vector2i(-1, -1)
-	map.layers._sync_base_layer()
+	map.layers.pan_layers()
 	map.queue_redraw()
 	map.viewport_changed.emit()
 
@@ -137,12 +142,29 @@ func center_on_tiles(first: Vector2i, last: Vector2i) -> bool:
 
 		center += (polygon[0] + polygon[1] + polygon[2] + polygon[3]) * 0.125
 
+	var previous_center := map.source_center
+	navigation_revision += 1
 	map.source_center = center
 	_clamp_source_center()
+	if _defer_jump(previous_center):
+		return true
 	map.layers._sync_base_layer()
 	map.queue_redraw()
 	map.viewport_changed.emit()
 
+	return true
+
+
+func _defer_jump(previous_center: Vector2) -> bool:
+	if not defer_cold_jump.is_valid() or _zoom_elapsed >= 0.0:
+		return false
+	var distance := (map.source_center - previous_center).abs() * _view_scale()
+	var half_view := _camera_rect().size * 0.5
+	if distance.x <= half_view.x and distance.y <= half_view.y:
+		return false
+	if not defer_cold_jump.call(map.source_center, visible_source_rect(), navigation_revision):
+		return false
+	map.source_center = previous_center
 	return true
 
 
@@ -228,8 +250,11 @@ func set_scroll_value(axis: int, value: float) -> bool:
 	offset[axis] = value
 	var page: Vector2 = state.page
 	var previous_center := map.source_center
+	navigation_revision += 1
 	map.source_center = _camera_source_bounds().position + offset + page * 0.5
 	_clamp_source_center()
+	if _defer_jump(previous_center):
+		return true
 	if _zoom_elapsed >= 0.0:
 		_zoom_source_fraction += (map.source_center - previous_center) / Vector2(map.city_source.size)
 	map.layers._sync_base_layer()
@@ -253,6 +278,7 @@ func _change_zoom(direction: int, local_point: Vector2) -> bool:
 
 	if new_index == old_index:
 		return false
+	navigation_revision += 1
 
 	var anchor := local_point
 
@@ -400,6 +426,7 @@ func set_pixel_scales(screen_pixels: float, map_pixels: int) -> void:
 
 
 func _on_resized() -> void:
+	navigation_revision += 1
 	_clamp_source_center()
 	map.layers._sync_base_layer()
 	map.queue_redraw()

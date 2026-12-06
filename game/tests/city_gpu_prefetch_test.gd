@@ -42,10 +42,49 @@ func _initialize() -> void:
 	cache.generation += 1
 	assert(cache.covered() and not cache.ready() and not cache.prefetch_ready())
 	cache.close()
+	_check_resident_camera_window()
 	_check_worker_sharing()
 	_check_viewport_preempts_prefetch()
 	print("PASS: bounded wide-view prefetch, reduced holes, retained return coverage and visible work priority")
 	quit()
+
+
+func _check_resident_camera_window() -> void:
+	var cache := CityRegionCache.new()
+	cache.gpu_enabled = true
+	cache.resident = true
+	cache.region_edge = 256
+	cache.native_size = Vector2i(8192, 8192)
+	var view := Rect2(1100, 1300, 900, 600)
+	cache.update_viewport(view)
+	var serial := cache._viewport_serial
+	view.position += Vector2(32, -32)
+	cache.update_viewport(view)
+	assert(cache._viewport_serial == serial)
+	assert(cache.viewport_rect.encloses(Rect2i(view)))
+	view.position.x += 128
+	cache.update_viewport(view)
+	assert(cache._viewport_serial > serial and cache.viewport_rect.encloses(Rect2i(view)))
+	view = Rect2(4000, 4000, 1800, 1200)
+	cache.update_viewport(view)
+	assert(cache.viewport_rect.encloses(Rect2i(view)))
+	cache.background_preparation = true
+	cache.update_viewport(view)
+	assert(cache._camera_window == Rect2i() and cache.viewport_rect.position == Vector2i(view.position))
+	cache.background_preparation = false
+	cache.display_city = CityState.new()
+	cache.display_city.map_size = 128
+	view = Rect2(1350, 1150, 350, 300)
+	cache.update_viewport(view)
+	serial = cache._viewport_serial
+	assert(cache.viewport_rect.position == Vector2i(view.position))
+	view.position.x += 8
+	cache.update_viewport(view)
+	assert(cache._viewport_serial == serial)
+	view.position.x += 160
+	cache.update_viewport(view)
+	assert(cache._viewport_serial > serial and cache.viewport_rect.position == Vector2i(view.position))
+	cache.close()
 
 
 func _check_worker_sharing() -> void:

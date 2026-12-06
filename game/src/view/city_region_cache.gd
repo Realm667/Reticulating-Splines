@@ -82,6 +82,7 @@ var _layout_generation := 0
 var _job_layout := 0
 var _changed := false
 var viewport_rect := Rect2i()
+var _camera_window := Rect2i()
 var _viewport_valid := false
 var foreground_changes: Array[Rect2i] = []
 # the parts of `foreground_changes` where the static foreground silhouettes changed

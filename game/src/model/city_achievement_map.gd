@@ -32,11 +32,16 @@ func _init(value: CityState, details := true) -> void:
 	zoning.resize(city.buildings.size())
 	var fire := city.document.find_chunk("XFIR")
 	var coverage := fire.decoded_payload if fire != null else PackedByteArray()
-	for i in city.buildings.size():
-		var id := int(city.buildings[i])
+	var coverage_edge := CityDataGrid.edge(coverage, edge)
+	var coverage_scale := edge / maxi(1, coverage_edge)
+	var buildings := city.buildings
+	var tile_flags := city.tile_flags
+	var zones := city.zones
+	var altitudes := city.altitude_words
+	for i in buildings.size():
+		var id := int(buildings[i])
 		counts[id] += 1
-		var flags := int(city.tile_flags[i])
-		var height := int(city.altitude_words[i]) & Sc2AltitudeLayout.LAND_MASK
+		var flags := int(tile_flags[i])
 		if not flags & Sc2TileFlags.WATER:
 			dry += 1
 		if id == T.SMALL_PARK or id == T.BIG_PARK:
@@ -48,24 +53,25 @@ func _init(value: CityState, details := true) -> void:
 		if not built(id):
 			continue
 		developed += 1
-		var zone := usage(id, city.zones[i])
+		var zone := usage(id, zones[i])
 		zoning[i] = zone
 		if zone > 0:
 			zone_counts[zone - 1] += 1
 		if not details:
 			continue
+		var height := int(altitudes[i]) & Sc2AltitudeLayout.LAND_MASK
 		if zone == 1:
 			homes.append(i)
 			heights[height] = int(heights.get(height, 0)) + 1
 		if flags & Sc2TileFlags.WATERED:
 			wet_heights[height] = int(wet_heights.get(height, 0)) + 1
-		var cell := CityDataGrid.index(coverage, edge, i / edge, i % edge)
-		if cell >= 0 and coverage[cell] >= 128:
-			covered += 1
+		if coverage_edge > 0:
+			var cell := (i / edge / coverage_scale) * coverage_edge + (i % edge) / coverage_scale
+			covered += int(coverage[cell] >= 128)
 
 
 static func built(id: int) -> bool:
-	return id >= T.DEVELOPED_FIRST and id not in [T.SMALL_PARK, T.BIG_PARK]
+	return id >= T.DEVELOPED_FIRST and id != T.SMALL_PARK and id != T.BIG_PARK
 
 
 static func usage(id: int, zone_byte: int) -> int:

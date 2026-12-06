@@ -97,12 +97,9 @@ func load_records(records: Variant, read_png: Callable, palette: Sc2Palette, rea
 		decoded_bytes += decoded.width * decoded.height * 8
 		if decoded_bytes > MAX_DECODED_BYTES:
 			return _fail("Unsupported graphics pack format or version")
-		var master := Sc2SpriteArchive.entry_from_indices(id, decoded.width, decoded.height, decoded.pixels)
-		var rendered := master.create_image(palette)
-		if not rendered.ok:
-			return _fail(rendered.error)
-		if decoded.image != null:
-			rendered.image = decoded.image
+		var master_image := _art_image(decoded, palette)
+		if master_image == null:
+			return _fail("Invalid PNG pixels or palette")
 		if record.has("artwork_rgba"):
 			if not read_rgba.is_valid():
 				return _fail("Unsupported graphics pack format or version")
@@ -112,7 +109,7 @@ func load_records(records: Variant, read_png: Callable, palette: Sc2Palette, rea
 			decoded_bytes += full_color.get_width() * full_color.get_height() * 4
 			if decoded_bytes > MAX_DECODED_BYTES:
 				return _fail("Unsupported graphics pack format or version")
-			rendered.image = full_color
+			master_image = full_color
 		var emission: Image
 		if record.has("lightmap"):
 			var light: IndexedImageResult = read_png.call(record.lightmap)
@@ -128,12 +125,10 @@ func load_records(records: Variant, read_png: Callable, palette: Sc2Palette, rea
 			decoded_bytes += light.width * light.height * 8
 			if decoded_bytes > MAX_DECODED_BYTES:
 				return _fail("Unsupported graphics pack format or version")
-			var light_entry := Sc2SpriteArchive.entry_from_indices(id, light.width, light.height, light.pixels)
-			var light_rendered := light_entry.create_image(light.palette)
-			if not light_rendered.ok:
-				return _fail(light_rendered.error)
-			emission = light.render_image()
-		var animation := _load_animation(record, decoded, read_png, palette, emission, MAX_DECODED_BYTES - decoded_bytes, read_rgba, rendered.image)
+			emission = _art_image(light, light.palette)
+			if emission == null:
+				return _fail("Invalid PNG pixels or palette")
+		var animation := _load_animation(record, decoded, read_png, palette, emission, MAX_DECODED_BYTES - decoded_bytes, read_rgba, master_image)
 		if not error.is_empty():
 			return false
 		var traffic_mask: IndexedImageResult
@@ -175,7 +170,7 @@ func load_records(records: Variant, read_png: Callable, palette: Sc2Palette, rea
 			if record.has("visual_registration") or centered:
 				archive.visual_registration[view_id] = Vector3i(registration.x / divisor, registration.y / divisor, registration.z / divisor)
 			var artwork := HdSprite.new()
-			artwork.image = rendered.image
+			artwork.image = master_image
 			artwork.height = view_size.y
 			artwork.emission = emission
 			if not animation.is_empty():
@@ -276,7 +271,20 @@ func _load_animation(record: Dictionary, master: IndexedImageResult, read_png: C
 	return {"art": strip, "light": lights, "frames": paths.size(), "fps": int(rate)}
 
 
+static func _art_image(source: IndexedImageResult, palette: Sc2Palette) -> Image:
+	if palette == null or not palette.is_valid() or source.pixels.size() != source.width * source.height:
+		return null
+	if source.image != null:
+		return source.image if NativeSpriteCodec.valid_indices(source.pixels) else null
+	var entry := Sc2SpriteArchive.entry_from_indices(0, source.width, source.height, source.pixels)
+	return entry.create_image(palette).image if entry != null else null
+
+
 static func _sample_indices(source: IndexedImageResult, size: Vector2i, divisor: int, scale: int = SCALE) -> PackedInt32Array:
+	# At native size the point and its coverage cell are the same pixel.
+	# The traffic overlay can change the result, so give it its own buffer.
+	if divisor * scale == 1:
+		return source.pixels.duplicate()
 	var pixels := PackedInt32Array()
 	pixels.resize(size.x * size.y)
 	# Keep the bottom baseline, including the extra shared diamond edge. Do not

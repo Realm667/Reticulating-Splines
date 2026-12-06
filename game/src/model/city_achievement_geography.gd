@@ -44,19 +44,37 @@ func labels(kind: int) -> PackedInt32Array:
 		if result[i] >= 0:
 			continue
 		group += 1
-		var queue := PackedInt32Array([i])
-		result[i] = group
-		var head := 0
-		while head < queue.size():
-			var at := int(queue[head])
-			head += 1
-			for d in 4:
-				var n := map.neighbor(at, d)
-				if n >= 0 and result[n] < 0:
-					result[n] = group
-					queue.append(n)
+		_fill_component(result, i, edge, group)
 	_components[kind] = result
 	return result
+
+
+static func _fill_component(labels_by_tile: PackedInt32Array, first: int, edge: int, group: int) -> void:
+	var seeds := PackedInt32Array([first])
+	var head := 0
+	while head < seeds.size():
+		var at := seeds[head]
+		head += 1
+		if labels_by_tile[at] >= 0:
+			continue
+		# Fill one contiguous span. Queue one seed per touching span on either
+		# neighboring row, preserving four-way connectivity at the city edges.
+		var row_start := at - at % edge
+		while at > row_start and labels_by_tile[at - 1] < 0:
+			at -= 1
+		var above_open := false
+		var below_open := false
+		while at < row_start + edge and labels_by_tile[at] < 0:
+			labels_by_tile[at] = group
+			var above := at >= edge and labels_by_tile[at - edge] < 0
+			var below := at + edge < labels_by_tile.size() and labels_by_tile[at + edge] < 0
+			if above and not above_open:
+				seeds.append(at - edge)
+			if below and not below_open:
+				seeds.append(at + edge)
+			above_open = above
+			below_open = below
+			at += 1
 
 
 static func is_shore(flags: PackedByteArray, i: int, edge: int) -> bool:
@@ -183,11 +201,15 @@ func promenade() -> bool:
 	var port := map.sites([T.SEAPORT_WAREHOUSE])
 	var marina := map.sites([T.MARINA])
 	for i in marina:
-		var shore := _shore_near(i)
-		if shore == 0:
-			continue
+		var shore := -1
 		for j in port:
-			if _shore_near(j) != shore or distance(i, j) > 12:
+			if distance(i, j) > 12:
+				continue
+			if shore == -1:
+				shore = _shore_near(i)
+			if shore == 0:
+				break
+			if _shore_near(j) != shore:
 				continue
 			for park in map.parks:
 				if distance(park, i) <= 12 and _shore_near(park) == shore:

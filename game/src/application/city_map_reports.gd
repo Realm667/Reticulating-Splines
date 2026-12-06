@@ -44,5 +44,5 @@ func viewport_outline() -> PackedVector2Array:
 
 
 func refresh_viewport() -> void:
-	if app.city_dialogs.city_map_window != null:
+	if app.city_dialogs.city_map_window != null and app.city_dialogs.city_map_window.visible:
 		app.city_dialogs.city_map_window.refresh_viewport(viewport_outline())

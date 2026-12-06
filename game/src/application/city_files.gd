@@ -365,7 +365,6 @@ func _continue_pending_city_exit() -> void:
 
 func load_city(path: String) -> void:
 	if not app.coop.active() and not SimCityClassicImport.matches(path):
-		var multiplayer_document := Sc2File.new()
 		if path.to_lower().ends_with(".sc2mp"):
 			app.coop.open()
 			app.coop.city_picker.select(1)
@@ -374,10 +373,28 @@ func load_city(path: String) -> void:
 			app.coop.selected_city_path = path
 			app.coop.city_file.current_path = path
 			return
-		if multiplayer_document.parse(FileAccess.get_file_as_bytes(path)) and multiplayer_document.sc2x_extra_entries.has("multiplayer.json"):
-			MultiplayerCopyDialog.choose(app, multiplayer_document, path)
-			return
+		if _may_have_multiplayer_entry(path):
+			var multiplayer_document := Sc2File.new()
+			if multiplayer_document.parse(FileAccess.get_file_as_bytes(path)) and multiplayer_document.sc2x_extra_entries.has(CityPreviewInfo.MULTIPLAYER_ENTRY):
+				MultiplayerCopyDialog.choose(app, multiplayer_document, path)
+				return
 	request_city_exit("load_city", path)
+
+
+static func _may_have_multiplayer_entry(path: String) -> bool:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() < 4:
+		return false
+	var signature := file.get_buffer(4)
+	if signature == "FORM".to_ascii_buffer():
+		return false
+	if signature == PackedByteArray([80, 75, 3, 4]):
+		# Normal SC2X saves only need their directory inspected on the UI
+		# thread. Keep the full parser as a fallback for other layouts.
+		var directory := CityPreviewStore.read_members(path, {})
+		if directory.has("sizes"):
+			return directory.sizes.has(CityPreviewInfo.MULTIPLAYER_ENTRY)
+	return true
 
 
 func _load_city_unchecked(path: String) -> void:
@@ -398,14 +415,16 @@ func _load_city_in_background(path: String) -> void:
 	load_in_progress = true
 	load_serial += 1
 	var serial := load_serial
-	var preview_job := CityPreviewJob.for_assets(app.asset_state)
+	var preview_job: CityPreviewJob
+	if loading_preview == null and DirAccess.dir_exists_absolute(CityPreviewStore.cache_root()):
+		preview_job = CityPreviewJob.for_assets(app.asset_state)
 	app.get_tree().create_timer(BUSY_DELAY_SEC).timeout.connect(func() -> void:
 		if load_in_progress and load_serial == serial:
 			app.main_overlays.busy_overlay.show_city(path.get_file().get_basename(), loading_preview))
 	load_task_id = WorkerThreadPool.add_task(func() -> void:
 		var read := _read_city(path)
 		read.preview = CityPreviewStore.embedded(path) if loading_preview == null else loading_preview
-		if read.preview == null:
+		if read.preview == null and preview_job != null:
 			preview_job.prepare_graphics_key()
 			read.preview = CityPreviewStore.cached(FileAccess.get_sha256(path), preview_job.graphics_key)
 		_finish_background_load.call_deferred(read))

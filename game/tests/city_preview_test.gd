@@ -281,6 +281,7 @@ func _check_save_list() -> void:
 			}).to_utf8_buffer()
 		var path := directory.path_join(kind + ".sc2x")
 		assert(CityFileStore.write_verified(path, document.serialize().data).ok)
+		assert(ApplicationCityFiles._may_have_multiplayer_entry(path) == (kind == "multiplayer"))
 		paths.append(path)
 	var cloud := CloudSync.new()
 	root.add_child(cloud)

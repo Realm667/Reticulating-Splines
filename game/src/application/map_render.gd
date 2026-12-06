@@ -11,6 +11,10 @@ const ViewFilter = preload("res://src/view/city_view_filter.gd")
 
 var app: CityApplication
 var caches: RenderCaches
+var _jump_cache: CityRegionCache
+var _jump_center := Vector2.ZERO
+var _jump_rect := Rect2()
+var _jump_revision := -1
 
 
 func _init(application: CityApplication) -> void:
@@ -211,6 +215,7 @@ func _clear_dynamic_sprites() -> void:
 
 
 func close_region_cache() -> void:
+	_jump_cache = null
 	app.static_render.clear_dynamic_composition_cache()
 	caches.foreground_complete = false
 
@@ -298,6 +303,9 @@ func refresh_region_map(force: bool, dirty := Rect2i()) -> void:
 
 	caches.static_visual_signature = signature
 	caches.static_render_mode = app.view_state.overlay_mode
+	app.map_view.camera.defer_cold_jump = _defer_cold_jump
+	if _jump_pending():
+		return
 	caches.static_display_city = caches.region_cache.display_city
 	var source := caches.region_cache.texture()
 	app.map_view.set_city_view(caches.static_display_city, source, null, true, true, caches.region_cache.sign_layout_token)
@@ -317,16 +325,41 @@ func _tree_growth_enabled() -> bool:
 	return enabled
 
 
+func _defer_cold_jump(center: Vector2, rect: Rect2, revision: int) -> bool:
+	var cache := caches.region_cache
+	if cache == null or not cache.gpu_enabled or not cache.resident or not app.visual_preparation.ready or app.map_view.city_source != cache._published_source:
+		return false
+	var start := Vector2i(rect.position.floor())
+	for key in cache._keys_for_bounds(Rect2i(start, Vector2i(rect.end.ceil()) - start)):
+		if not cache.entries.has(key):
+			_jump_cache = cache
+			_jump_center = center
+			_jump_rect = rect
+			_jump_revision = revision
+			return true
+	return false
+
+
+func _jump_pending() -> bool:
+	if _jump_cache != null and (_jump_cache != caches.region_cache or _jump_revision != app.map_view.camera.navigation_revision):
+		if _jump_cache == caches.region_cache:
+			_jump_cache.update_viewport(app.map_view.visible_source_rect())
+		_jump_cache = null
+	return _jump_cache != null
+
+
 func poll_region_cache() -> void:
 	if caches.region_cache == null or app.document_state.city == null:
 		return
 
-	caches.region_cache.update_viewport(app.map_view.visible_source_rect())
+	var jumping := _jump_pending()
+	caches.region_cache.update_viewport(_jump_rect if jumping else app.map_view.visible_source_rect())
 
-	if not caches.region_cache.tick():
+	if not caches.region_cache.tick() and not (jumping and caches.region_cache.covered()):
 		return
 
 	if not caches.region_cache.last_error.is_empty():
+		_jump_cache = null
 		app.interface.show_error(caches.region_cache.last_error)
 
 		return
@@ -337,6 +370,17 @@ func poll_region_cache() -> void:
 	var foreground_changed := _invalidate_region_foregrounds(caches.region_cache.foreground_changes,
 		caches.region_cache.occluder_changes,
 		caches.region_cache.lighting_changes if caches.region_cache.resident else caches.region_cache.occluder_changes)
+	if jumping:
+		if not caches.region_cache.covered():
+			return
+		# Commit camera, selection coordinates and the complete source in the
+		# same frame. Until this point input still refers to the displayed city.
+		app.map_view.source_center = _jump_center
+		_jump_cache = null
+		caches.foreground_complete = false
+		var pointer := app.map_view.get_local_mouse_position()
+		app.map_view.hover_tile = app.map_view.camera._tile_at(pointer) if Rect2(Vector2.ZERO, app.map_view.size).has_point(pointer) else Vector2i(-1, -1)
+		app.map_view.queue_redraw()
 	var source := caches.region_cache.texture()
 	app.map_view.set_city_view(caches.static_display_city, source, null, true, true, caches.region_cache.sign_layout_token)
 	app.menus.sync_map_style()
