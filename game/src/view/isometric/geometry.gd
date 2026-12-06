@@ -266,6 +266,18 @@ static func screen_to_tile(city: CityState, point: Vector2, land_surface := fals
 		if not visible or order <= result_order:
 			continue
 
+		# Flat diamonds have a known vertical extent. Keep the polygon test at
+		# both edges and for every slope, including folded shoreline shapes.
+		var terrain := city.terrain_id(x, y)
+		var flat_water := not land_surface and terrain >= TerrainTileIds.DEEP_WATER_FIRST
+		if terrain == TerrainTileIds.FLAT or flat_water:
+			var word := city.altitude_words[index]
+			var altitude := ((word >> Sc2AltitudeLayout.WATER_SHIFT) & Sc2AltitudeLayout.LEVEL_MASK
+				if flat_water else word & Sc2AltitudeLayout.LAND_MASK)
+			var top := TOP_MARGIN + (x + y) * HALF_HEIGHT - altitude * ALTITUDE_STEP
+			if point.y < top - 1 or point.y > top + TILE_HEIGHT:
+				continue
+
 		var polygon := terrain_surface_polygon(city, x, y, land_surface)
 
 		if Geometry2D.is_point_in_polygon(point, polygon):
