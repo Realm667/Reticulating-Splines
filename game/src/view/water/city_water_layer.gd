@@ -8,6 +8,7 @@ var nodes: Dictionary = {}
 var environment: Dictionary = {}
 var clock := 0.0
 var moving: Array[WaterReflectionSprite] = []
+var _palette: Texture2D
 var whole_context: CityGpuBuildContext
 var whole_sprites: Sc2SpriteArchive
 var whole_divisor := 1
@@ -78,6 +79,8 @@ func _whole_entries(source: CityMapSource, visible_area: Rect2) -> Array[CityMap
 func sync(source: CityMapSource, view_scale: float, offset: Vector2, palette: Texture2D, visible_area := Rect2()) -> void:
 	position = offset
 	scale = Vector2.ONE * view_scale
+	var palette_changed := palette != _palette
+	_palette = palette
 	var retained := {}
 	if source != null:
 		for entry in source.tiles + source.meshes + _whole_entries(source, visible_area):
@@ -96,15 +99,17 @@ func sync(source: CityMapSource, view_scale: float, offset: Vector2, palette: Te
 				material.set_shader_parameter("water_clock", clock)
 				add_child(node)
 				nodes[key] = node
-			if not node.has_meta("region") or node.get_meta("region") != region:
+			var region_changed: bool = not node.has_meta("region") or node.get_meta("region") != region
+			if region_changed:
 				region.prepare(node.material as ShaderMaterial)
 				node.texture = region.textures.reflected
 				node.position = region.bounds.position * region.divisor
 				node.scale = Vector2.ONE * region.divisor
 				node.set_meta("region", region)
-			(node.material as ShaderMaterial).set_shader_parameter("animated_palette", palette)
-			_apply_moving(node, region)
-			_apply(node.material as ShaderMaterial)
+				_apply_moving(node, region)
+				_apply(node.material as ShaderMaterial)
+			if region_changed or palette_changed:
+				(node.material as ShaderMaterial).set_shader_parameter("animated_palette", palette)
 	for key in nodes.keys():
 		if not retained.has(key):
 			var region: WaterReflectionRegion = (nodes[key] as Sprite2D).get_meta("region")

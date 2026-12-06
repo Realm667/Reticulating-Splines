@@ -589,6 +589,11 @@ func _check_resident_water_uploads() -> void:
 			source.tiles.append(entry)
 		layer.sync(source, 1.0, Vector2(-first * 32, 0), ImageTexture.create_from_image(palette))
 		await RenderingServer.frame_post_draw
+		# A replacement palette must reach retained regions even without a new mesh.
+		var replacement := ImageTexture.create_from_image(palette)
+		layer.sync(source, 1.0, Vector2(-first * 32, 0), replacement)
+		for node: Sprite2D in layer.nodes.values():
+			assert((node.material as ShaderMaterial).get_shader_parameter("animated_palette") == replacement)
 		var uploads := 0
 		for result: CityGpuRegionResult in cache.entries.values():
 			uploads += int(not result.water.textures.is_empty())
