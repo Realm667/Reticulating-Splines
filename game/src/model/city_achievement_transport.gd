@@ -26,21 +26,22 @@ static func ports(map_value: CityAchievementMap, index: int, mode: String) -> in
 		if under == U.SUBWAY_ENTRANCE:
 			return 15
 		return 0
-	var point := map_value.point(index)
 	if mode == "rail":
-		return AchievementRailNetwork._ports(map_value.city, point)
-	var road := CityLifePaths.ports(map_value.city, point)
-	if id in [T.HIGHWAY_ROAD_CROSSING_1, T.HIGHWAY_ROAD_CROSSING_2]:
+		return AchievementRailNetwork._ports(map_value.city, map_value.point(index))
+	if id == T.HIGHWAY_ROAD_CROSSING_1 or id == T.HIGHWAY_ROAD_CROSSING_2:
 		var highway := 5 if id == T.HIGHWAY_ROAD_CROSSING_1 else 10
 		return highway if mode == "highway" else 15 ^ highway
 	if mode == "highway":
 		if id >= T.HIGHWAY_STRAIGHT_1 and id <= T.HIGHWAY_POWER_CROSSING_2 \
 				or id >= T.HIGHWAY_SLOPE_1 and id <= T.REINFORCED_HIGHWAY_BRIDGE:
-			return road
+			return CityLifePaths.ports(map_value.city, map_value.point(index))
 		return 0
 	if id == T.RAISING_BRIDGE_OPEN:
+		var point := map_value.point(index)
 		return 10 if map_value.city.is_flipped(point.x, point.y) else 5
-	return road if NetworkTileMembership.surface_road(id) else 0
+	if not NetworkTileMembership.surface_road(id):
+		return 0
+	return CityLifePaths.ports(map_value.city, map_value.point(index))
 
 
 func joined(a: int, b: int, direction: int, mode: String) -> bool:
