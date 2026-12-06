@@ -69,7 +69,7 @@ void fragment() {
 	vec2 mask_pixel = world_pixel - sprite_pixel + raster_pixel;
 	mask_pixel.y += road_shear * (raster_pixel.x - sprite_pixel.x);
 	vec2 mask_uv = (mask_pixel - mask_origin + vec2(0.5)) / 128.0;
-	if (all(greaterThanEqual(mask_uv, vec2(0.0))) && all(lessThan(mask_uv, vec2(1.0))) && mask_coverage(mask_uv) > 0.0) discard;
+	if (mask_layer >= 0.0 && all(greaterThanEqual(mask_uv, vec2(0.0))) && all(lessThan(mask_uv, vec2(1.0))) && mask_coverage(mask_uv) > 0.0) discard;
 	vec4 light = texture(lamps, source_uv);
 	if (emission_only) {
 		// Preserve the original emission pass: unlit opaque art covers rear lights.

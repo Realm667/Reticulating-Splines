@@ -122,10 +122,13 @@ func sync(source: CityMapSource, view_scale: float, offset: Vector2, palette: Te
 
 
 func set_moving(visuals: Array[CityDynamicVisual]) -> void:
-	moving.clear()
+	var next: Array[WaterReflectionSprite] = []
 	for visual in visuals:
 		if visual.water_reflection != null:
-			moving.append(visual.water_reflection)
+			next.append(visual.water_reflection)
+	if next == moving:
+		return
+	moving = next
 	for node: Sprite2D in nodes.values():
 		_apply_moving(node, node.get_meta("region") as WaterReflectionRegion)
 

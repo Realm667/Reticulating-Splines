@@ -29,6 +29,11 @@ var _serial := 0
 var _render_elapsed := 1.0
 var _deferred_render := false
 var _resume_published_canvas := false
+var _choices_by_tile: Dictionary[Vector2i, Dictionary] = {}
+var _bus_choices: Dictionary[Vector2i, Dictionary] = {}
+var _presentation_period := UPDATE_SECONDS
+var _occupancy_current := false
+var _walker_buckets: Dictionary[Vector2i, Array] = {}
 var _buckets: Dictionary[Vector2i, Array] = {}
 var _bus_signature: Array = []
 var _bus_tiles: Dictionary[Vector2i, bool] = {}
@@ -97,6 +102,7 @@ func process(delta: float) -> void:
 	if city.document.get_instance_id() != _city_id:
 		_spawn_cursor = -1
 		_city_id = city.document.get_instance_id()
+		_occupancy_current = false
 		figures.clear()
 		_tile_caches.clear()
 		_geometry_signature.clear()
@@ -144,7 +150,9 @@ func process(delta: float) -> void:
 			if options.life_people_enabled if figure.walking else options.life_cars_enabled and app.view_state.show_vehicles:
 				figures[kept] = figure
 				kept += 1
-		figures.resize(kept)
+		if kept != figures.size():
+			figures.resize(kept)
+			_occupancy_current = false
 	var elapsed := maxf(delta, 0.0)
 	var speed := app.simulation_state.speed_controller.speed if app.simulation_state.speed_controller != null else 1
 	if options.pause_freezes and (speed == 1 or app.frame._simulation_suspended()):
@@ -156,7 +164,7 @@ func process(delta: float) -> void:
 	if not _tile_cache.collecting and (_spawn_cursor >= 0 or _spawn_elapsed >= 0.8):
 		if _spawn_cursor < 0:
 			_spawn_elapsed = 0.0
-		_spawn(city, options, SPAWN_TILES_PER_FRAME)
+		_spawn(city, options, SPAWN_TILES_PER_FRAME, true)
 	var advanced := false
 	if _elapsed >= UPDATE_SECONDS:
 		advanced = true
@@ -165,7 +173,7 @@ func process(delta: float) -> void:
 		var prepare := true
 		while remaining > 0.0:
 			var step := minf(remaining, UPDATE_SECONDS)
-			_advance(city, step, prepare)
+			_advance(city, step, prepare, true)
 			prepare = false
 			remaining -= step
 		_elapsed = 0.0
@@ -179,8 +187,13 @@ func process(delta: float) -> void:
 	# Publish prepared lamps on the first available non-movement frame at dusk.
 	var first_light := not canvas._emission_active and app.visual_environment.night > 0.0 \
 		and VisualEnhancementOptions.detail_lights_visible(options, map.zoom_factor)
-	if (_render_elapsed >= UPDATE_SECONDS or first_light or canvas.texture == null) and ((not advanced and not rebuilt_view) or canvas.texture == null or _deferred_render):
+	# Once the view is initialized, avoid adding a whole movement tick of
+	# presentation latency when simulation and drawing become due together.
+	var ready := not canvas._ready_view.is_empty()
+	var interval := 0.075 if ready else UPDATE_SECONDS
+	if (_render_elapsed >= interval or first_light or canvas.texture == null) and (ready or (not advanced and not rebuilt_view) or canvas.texture == null or _deferred_render):
 		_deferred_render = false
+		_presentation_period = clampf(_render_elapsed, 0.016, 0.1) if ready else UPDATE_SECONDS
 		_render_elapsed = 0.0
 		canvas.interpolation = 0.0 if elapsed > 0.0 else 1.0
 		if not canvas.render(app, figures, sprites, 3000):
@@ -188,7 +201,7 @@ func process(delta: float) -> void:
 	else:
 		# At very low frame rates, defer at most once: rendering must progress.
 		_deferred_render = _render_elapsed >= UPDATE_SECONDS
-		canvas.interpolation = clampf(_render_elapsed / UPDATE_SECONDS, 0.0, 1.0) if elapsed > 0.0 else 1.0
+		canvas.interpolation = clampf(_render_elapsed / _presentation_period, 0.0, 1.0) if elapsed > 0.0 else 1.0
 		canvas.sync_view(app)
 	# Moving cars can reach new receivers faster than idle-only preparation.
 	# Use remaining CPU headroom after either movement or body publication,
@@ -221,6 +234,7 @@ func _sync_traffic(enhanced: bool) -> void:
 
 
 func _collect_tiles(city: CityState, budget_usec := 0) -> void:
+	_occupancy_current = false
 	# Keep projected roads in each of the four coordinate spaces. The owned
 	# geometry snapshot still detects edits made while a direction was hidden.
 	var direction := city.compass_rotation()
@@ -231,7 +245,7 @@ func _collect_tiles(city: CityState, budget_usec := 0) -> void:
 	figures = figures.filter(func(f: Figure) -> bool: return _viewport.has_point(Vector2i(f.position)))
 
 
-func _spawn(city: CityState, options: Dictionary, tile_limit := 0) -> bool:
+func _spawn(city: CityState, options: Dictionary, tile_limit := 0, reuse_occupancy := false) -> bool:
 	_refresh_bus_area(city)
 	if tiles.is_empty():
 		_spawn_cursor = -1
@@ -245,12 +259,9 @@ func _spawn(city: CityState, options: Dictionary, tile_limit := 0) -> bool:
 		_spawn_cursor = -1
 		return true
 	_sync_path_geometry(city)
-	_rebuild_buckets()
-	_spawn_counts.clear()
+	if not reuse_occupancy or not _occupancy_current:
+		_rebuild_buckets()
 	var counts := _spawn_counts
-	for figure in figures:
-		var key := Vector3i(figure.tile.x, figure.tile.y, int(figure.walking))
-		counts[key] = counts.get(key, 0) + 1
 	# Keep the same traversal and RNG stream across portions. The controller
 	# cancels it when geometry, viewport or population options change.
 	var end := mini(tiles.size(), _spawn_cursor + tile_limit) if tile_limit > 0 else tiles.size()
@@ -333,6 +344,9 @@ func _fade(elapsed: float) -> void:
 		if figure.retiring:
 			figure.visibility = move_toward(figure.visibility, 0.0, elapsed / FADE_OUT_SECONDS)
 			if figure.visibility <= 0.0:
+				if _occupancy_current:
+					_remove_from_bucket(figure, _bucket(figure.position))
+					_leave_tile(figure)
 				continue
 		elif figure.visibility != 1.0:
 			figure.visibility = move_toward(figure.visibility, 1.0, elapsed / FADE_IN_SECONDS)
@@ -344,13 +358,24 @@ func _fade(elapsed: float) -> void:
 
 
 func _exit(city: CityState, figure: Figure) -> int:
-	var choices: Array[int] = []
-	for direction in 4:
-		if direction != figure.enter and CityLifePaths.can_turn(city, figure.tile, figure.enter, direction) \
-				and _connected(city, figure.tile, direction, figure.walking):
-			if figure.vehicle_kind == CityLifeSprites.Vehicle.BUS and not _bus_tiles.has(figure.tile + CityLifePaths.DIRECTIONS[direction]):
-				continue
-			choices.append(direction)
+	var bus := figure.vehicle_kind == CityLifeSprites.Vehicle.BUS
+	var tiles_for_kind := _bus_choices if bus else _choices_by_tile
+	var approach := figure.enter * 2 + int(figure.walking)
+	if not tiles_for_kind.has(figure.tile):
+		tiles_for_kind[figure.tile] = {}
+	var approaches := tiles_for_kind[figure.tile]
+	var choices: Array[int]
+	if approaches.has(approach):
+		choices = approaches[approach]
+	else:
+		choices = []
+		for direction in 4:
+			if direction != figure.enter and CityLifePaths.can_turn(city, figure.tile, figure.enter, direction) \
+					and _connected(city, figure.tile, direction, figure.walking):
+				if bus and not _bus_tiles.has(figure.tile + CityLifePaths.DIRECTIONS[direction]):
+					continue
+				choices.append(direction)
+		approaches[approach] = choices
 	if choices.is_empty():
 		if city.building_id(figure.tile.x, figure.tile.y) in [BuildingTileIds.TUNNEL_ENTRANCE_1, BuildingTileIds.TUNNEL_ENTRANCE_2]:
 			# Finish the visible lane inside the portal, then retire; do not simulate a tunnel route.
@@ -367,6 +392,7 @@ func _refresh_bus_area(city: CityState) -> void:
 	if signature == _bus_signature:
 		return
 	_bus_signature = signature
+	_bus_choices.clear()
 	_bus_tiles.clear()
 	# Station proximity is a display rule, independent of simulated bus service.
 	for index in city.building_indices(PackedInt32Array([BuildingTileIds.BUS_DEPOT])):
@@ -392,8 +418,12 @@ func _sync_path_geometry(city: CityState) -> Dictionary[Vector2i, bool]:
 	if _path_geometry.reset:
 		_paths.clear()
 		_connections.clear()
+		_choices_by_tile.clear()
+		_bus_choices.clear()
 	elif not changed.is_empty():
 		for tile in changed:
+			_choices_by_tile.erase(tile)
+			_bus_choices.erase(tile)
 			_connections.erase(Vector3i(tile.x, tile.y, 0))
 			_connections.erase(Vector3i(tile.x, tile.y, 1))
 		for key in _paths.keys():
@@ -416,7 +446,7 @@ func _connected(city: CityState, tile: Vector2i, direction: int, walking: bool) 
 	return (mask & (bit << 4)) != 0
 
 
-func _advance(city: CityState, elapsed: float, prepare := true) -> void:
+func _advance(city: CityState, elapsed: float, prepare := true, reuse_occupancy := false) -> void:
 	# Substeps share geometry and the incrementally maintained spatial buckets.
 	if prepare:
 		_sync_path_geometry(city)
@@ -432,8 +462,8 @@ func _advance(city: CityState, elapsed: float, prepare := true) -> void:
 			removed += 1
 			if removed >= 64:
 				break
-	if prepare:
-		_rebuild_buckets(true)
+	if prepare and (not reuse_occupancy or not _occupancy_current):
+		_rebuild_buckets()
 	for figure in figures:
 		figure.age += elapsed
 		if figure.age >= figure.lifetime:
@@ -454,13 +484,11 @@ func _advance(city: CityState, elapsed: float, prepare := true) -> void:
 			continue
 		figure.distance += progress - figure.progress
 		figure.progress = progress
-		# Only cars query spacing during motion. Spawning rebuilds both kinds.
-		if not figure.walking:
-			var old_bucket := _bucket(figure.position)
-			var next_bucket := _bucket(position)
-			if old_bucket != next_bucket:
-				_buckets[old_bucket].erase(figure)
-				_add_to_bucket(figure, next_bucket)
+		var old_bucket := _bucket(figure.position)
+		var next_bucket := _bucket(position)
+		if old_bucket != next_bucket:
+			_remove_from_bucket(figure, old_bucket)
+			_add_to_bucket(figure, next_bucket)
 		figure.position = position
 		figure.diagonal = path.diagonal
 		figure.direction = figure.heading()
@@ -471,7 +499,10 @@ func _advance(city: CityState, elapsed: float, prepare := true) -> void:
 			figure.retiring = true
 			continue
 		figure.enter = (figure.exit + 2) % 4
+		_leave_tile(figure)
 		figure.tile = next
+		var destination := Vector3i(next.x, next.y, int(figure.walking))
+		_spawn_counts[destination] = _spawn_counts.get(destination, 0) + 1
 		figure.exit = _exit(city, figure)
 		figure.progress = 0.0
 		figure.diagonal = CityLifePaths.diagonal(city, figure.tile)
@@ -484,9 +515,6 @@ func _advance(city: CityState, elapsed: float, prepare := true) -> void:
 
 
 func _crowded(figure: Figure, position: Vector2, spawning: bool = true) -> bool:
-	var direction := figure.heading()
-	var world := CityLifePaths.forward(direction)
-	var forward := Vector2((world.x - world.y) * 16, (world.x + world.y) * 8)
 	var base_spacing := 3.0 if spawning or figure.walking else 5.0
 	if not figure.walking:
 		base_spacing += figure.extra_spacing()
@@ -496,9 +524,10 @@ func _crowded(figure: Figure, position: Vector2, spawning: bool = true) -> bool:
 	var reach := base_spacing + (1.5 if not figure.walking else 0.0)
 	var first := _bucket(position - Vector2.ONE * reach)
 	var last := _bucket(position + Vector2.ONE * reach)
+	var buckets := _walker_buckets if figure.walking else _buckets
 	for x in range(first.x, last.x + 1):
 		for y in range(first.y, last.y + 1):
-			for other: Figure in _buckets.get(Vector2i(x, y), EMPTY_BUCKET):
+			for other: Figure in buckets.get(Vector2i(x, y), EMPTY_BUCKET):
 				if other == figure or other.walking != figure.walking or other.age >= other.lifetime:
 					continue
 				var separation := other.position - position
@@ -509,11 +538,15 @@ func _crowded(figure: Figure, position: Vector2, spawning: bool = true) -> bool:
 					continue
 				if not spawning:
 					# Opposite lanes pass independently; following cars yield ahead.
+					var direction := figure.heading()
 					var other_direction := other.heading()
 					if CityLifePaths.opposite(direction) == other_direction:
 						continue
-					if direction == other_direction and separation.dot(forward) <= 0.0:
-						continue
+					if direction == other_direction:
+						var world := CityLifePaths.forward(direction)
+						var forward := Vector2((world.x - world.y) * 16, (world.x + world.y) * 8)
+						if separation.dot(forward) <= 0.0:
+							continue
 					if direction != other_direction and figure.id < other.id:
 						continue
 				return true
@@ -525,21 +558,39 @@ static func _bucket(position: Vector2) -> Vector2i:
 
 
 func _add_to_bucket(figure: Figure, key: Vector2i) -> void:
-	if not _buckets.has(key):
-		_buckets[key] = []
-	_buckets[key].append(figure)
+	var buckets := _walker_buckets if figure.walking else _buckets
+	if not buckets.has(key):
+		buckets[key] = []
+	buckets[key].append(figure)
+
+
+func _remove_from_bucket(figure: Figure, key: Vector2i) -> void:
+	var buckets := _walker_buckets if figure.walking else _buckets
+	var occupants := buckets[key]
+	occupants.erase(figure)
+	if occupants.is_empty():
+		buckets.erase(key)
+
+
+func _leave_tile(figure: Figure) -> void:
+	var key := Vector3i(figure.tile.x, figure.tile.y, int(figure.walking))
+	var remaining := _spawn_counts[key] - 1
+	if remaining > 0:
+		_spawn_counts[key] = remaining
+	else:
+		_spawn_counts.erase(key)
 
 
 func _rebuild_buckets(vehicles_only := false) -> void:
-	for bucket: Array in _buckets.values():
-		bucket.clear()
+	_buckets.clear()
+	_walker_buckets.clear()
+	_spawn_counts.clear()
 	for figure in figures:
 		if not vehicles_only or not figure.walking:
 			_add_to_bucket(figure, _bucket(figure.position))
-	if _buckets.size() > 1024:
-		for key in _buckets.keys():
-			if _buckets[key].is_empty():
-				_buckets.erase(key)
+		var key := Vector3i(figure.tile.x, figure.tile.y, int(figure.walking))
+		_spawn_counts[key] = _spawn_counts.get(key, 0) + 1
+	_occupancy_current = not vehicles_only
 
 
 class Figure extends RefCounted:

@@ -592,12 +592,12 @@ func invalidate_view_render() -> void:
 	caches.static_view_cache.clear()
 	caches.static_occlusion_commands.clear()
 	caches.static_occlusion_grid = null
-	caches.dynamic_occluder_cache.clear()
+	caches.clear_dynamic_occluders()
 
 
 func clear_dynamic_composition_cache() -> void:
 	caches.dynamic_sprite_cache.clear()
 	caches.dynamic_foreground_cache.clear()
-	caches.dynamic_occluder_cache.clear()
-	caches.dynamic_visual_cache.clear()
+	caches.clear_dynamic_occluders()
+	caches.clear_dynamic_visuals()
 	caches.dynamic_special_batch_cache.clear()

@@ -9,6 +9,7 @@ const DynamicSpriteCanvas = preload("res://src/view/city_dynamic_sprite_canvas.g
 
 var app: CityApplication
 var caches: RenderCaches
+var interpolation_refresh_pending := false
 var traffic_motion := CityTrafficMotion.new()
 var moving_lights := CityMovingLights.new()
 var tornado_renderer: CityTornadoRenderer
@@ -24,7 +25,7 @@ func _init(application: CityApplication) -> void:
 	hazard_animation = CityHazardAnimation.new(application)
 
 
-func process(delta: float) -> void:
+func process(delta: float, defer_interpolation := false) -> void:
 	hazard_animation.process(delta)
 	tornado_renderer.process(delta)
 	beam_glow.process()
@@ -36,7 +37,10 @@ func process(delta: float) -> void:
 			or controller.interaction_blocked or controller.terminal_blocked or (not app.coop.active() and app.frame._simulation_suspended()):
 		return
 	if traffic_motion.advance(delta):
-		refresh_moving_things()
+		if defer_interpolation:
+			interpolation_refresh_pending = true
+		else:
+			refresh_moving_things()
 
 
 func _traffic_active() -> bool:
@@ -47,6 +51,7 @@ func _traffic_active() -> bool:
 
 
 func refresh_moving_things(view_size := -1) -> void:
+	interpolation_refresh_pending = false
 	hazard_animation.begin()
 	tornado_renderer.begin()
 	app.disaster_effects.begin_commands()
@@ -185,7 +190,7 @@ func refresh_moving_things(view_size := -1) -> void:
 				var hidden := CityDynamicVisual.new(null, Vector2(position), Vector2(resource.native_size))
 				hidden.hidden = true
 				hidden.samples_static = samples_static
-				caches.dynamic_visual_cache[visual_cache_key] = hidden
+				caches.store_dynamic_visual(visual_cache_key, hidden)
 				continue
 
 			visual_image = shadow_image
@@ -246,7 +251,7 @@ func refresh_moving_things(view_size := -1) -> void:
 		visuals.append(_at_position(visual, display_position))
 
 		if not visual_cache_key.is_empty():
-			caches.dynamic_visual_cache[visual_cache_key] = visual
+			caches.store_dynamic_visual(visual_cache_key, visual)
 
 	app.disaster_effects.end_commands()
 	hazard_animation.finish(visuals)
@@ -393,7 +398,7 @@ func _dynamic_occluder_image(
 
 	if floating != null:
 		mask = _floating_occluder_image(sprite_archive, divisor, bounds, texture_factor, floating, floating_altitude)
-		caches.dynamic_occluder_cache[cache_key] = RenderCaches.OccluderMask.new(bounds, mask)
+		caches.store_dynamic_occluder(cache_key, RenderCaches.OccluderMask.new(bounds, mask))
 
 		return mask
 
@@ -473,7 +478,7 @@ func _dynamic_occluder_image(
 		)
 
 	var cached := RenderCaches.OccluderMask.new(bounds, mask)
-	caches.dynamic_occluder_cache[cache_key] = cached
+	caches.store_dynamic_occluder(cache_key, cached)
 
 	return _occluder_region(cached, requested, texture_factor)
 
@@ -588,8 +593,8 @@ func set_static_occlusion_commands(commands: Array[CityStaticCommand], view_size
 	if app.visual_environment != null:
 		app.visual_environment.night_lighting.invalidate_all()
 	caches.static_occlusion_commands.assign(commands)
-	caches.dynamic_occluder_cache.clear()
-	caches.dynamic_visual_cache.clear()
+	caches.clear_dynamic_occluders()
+	caches.clear_dynamic_visuals()
 	caches.dynamic_special_batch_cache.clear()
 	var divisor := IsometricRenderer.view_configuration(view_size).divisor
 	caches.static_occlusion_grid = IsometricRenderer.build_occlusion_grid(

@@ -529,6 +529,40 @@ func _updated_source() -> CityMapSource:
 	return _published_source
 
 
+
+# Preserve generation and painter precedence at region seams via the general query.
+func lane_candidates(bounds: Rect2i, include_cached: bool, depth: int) -> Array[CityStaticCommand]:
+	var keys := _keys_for_bounds(bounds)
+	if keys.size() != 1:
+		return occlusion_candidates(bounds,include_cached)
+	var key := keys[0]
+	var empty: Array[CityStaticCommand] = []
+	if not entries.has(key) or (not include_cached and not visible_keys.has(key)):
+		return empty
+	var region := entries[key] as CityGpuRegionResult
+	if region == null:
+		return occlusion_candidates(bounds,include_cached)
+	var native := Rect2(Vector2(bounds.position)/divisor,Vector2(bounds.size)/divisor)
+	if not Rect2(region.bounds).intersects(native):
+		return empty
+	var records := region.draw_records
+	var indices := region.occlusion_indices(bounds)
+	var result: Array[CityStaticCommand] = []
+	var previous_order := -9223372036854775807
+	for index in indices:
+		var at := index*CityGpuRegionResult.RECORD_SIZE
+		var order := records[at+8]
+		if order <= previous_order:
+			return occlusion_candidates(bounds,include_cached)
+		previous_order = order
+		if records[at+7] <= depth:
+			var art := posmod(records[at+5],500)
+			if art < BuildingTileIds.SUSPENSION_BRIDGE_1 or art > BuildingTileIds.RAISING_BRIDGE_CLOSED:
+				continue
+		result.append(region.occlusion_command(index))
+	return result
+
+
 func occlusion_candidates(bounds: Rect2i, include_cached := false) -> Array[CityStaticCommand]:
 	var found: Dictionary[int, CityStaticCommand] = {}
 	var versions: Dictionary[int, int] = {}

@@ -16,6 +16,12 @@ func _init(application: CityApplication) -> void:
 
 
 func process(delta: float) -> void:
+	_process_frame(delta)
+	if app.moving_sprites.interpolation_refresh_pending:
+		app.moving_sprites.refresh_moving_things()
+
+
+func _process_frame(delta: float) -> void:
 	app.reports.achievements.process()
 	if app.map_view != null:
 		app.map_view.presentation.set_upgrade_city(app.document_state.city)
@@ -27,7 +33,7 @@ func process(delta: float) -> void:
 		app.visual_environment.process(delta)
 		app.city_life.process(delta)
 		app.disaster_effects.process(delta)
-		app.moving_sprites.process(delta)
+		app.moving_sprites.process(delta, true)
 	app.new_city.poll_new_city_preview()
 	app.current_tool.update_network_preview()
 	app.camera_input.update_keyboard_camera(delta)

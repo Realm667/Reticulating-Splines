@@ -7,6 +7,11 @@ const GROUP_SIZE := 64
 const PREPARE_UPLOAD_BYTES := 2 * 1024 * 1024
 const STRIDE := 8
 const SHADER := preload("res://src/view/city_life/city_life_headlights.gdshader")
+const LanePage := preload("res://src/view/city_life/lane_page.gd")
+var pages: Array[LanePage] = []
+var group_textures: Array[Texture2DArray] = []
+var classic_uploads := 0
+var classic_upload_bytes := 0
 var groups: Array[MultiMeshInstance2D] = []
 var textures: Array[Texture2DArray] = []
 var buffers: Array[PackedFloat32Array] = []
@@ -14,6 +19,7 @@ var bounds: Array[Rect2] = []
 var parameters: Array[PackedFloat32Array] = []
 var parameter_textures: Array[ImageTexture] = []
 var images: Array[Image] = []
+var lane_descriptors: Array = []
 var slots: Dictionary[int, int] = {}
 var free_slots: Array[int] = []
 var night := 0.0
@@ -49,6 +55,7 @@ func render(city: CityState, figures: Array, lights: CityLifeLights, offset: Vec
 	var can_defer := defer_upload
 	var previous_offset := _offset
 	_offset = offset
+	var group_span := _groups_per_page()
 	var seen: Dictionary[int, bool] = {}
 	for figure: CityLifeController.Figure in figures:
 		if not figure.walking:
@@ -60,6 +67,8 @@ func render(city: CityState, figures: Array, lights: CityLifeLights, offset: Vec
 			previous_world.erase(id)
 			free_slots.append(slot)
 			images[slot] = null
+			pages[slot / GROUP_SIZE / group_span].change(lane_descriptors[slot], null)
+			lane_descriptors[slot] = null
 			var group := slot / GROUP_SIZE
 			var at := (slot % GROUP_SIZE) * STRIDE
 			buffers[group][at] = 0.0
@@ -76,44 +85,57 @@ func render(city: CityState, figures: Array, lights: CityLifeLights, offset: Vec
 		while grouped.size() <= group:
 			grouped.append([])
 		grouped[group].append(figure)
+		var packed: Variant = prepared.get(figure.id)
+		if packed != null and not packed.has("pieces"):
+			packed = null
+		var old: Variant = lane_descriptors[slots[figure.id]]
+		if not is_same(old, packed):
+			pages[group / group_span].change(old, packed)
 	bounds.fill(Rect2())
+	for page in pages:
+		page.assign()
 	for group in grouped.size():
-		var transforms := buffers[group]
+		var surfaces: Array[Dictionary] = []
+		var layers := PackedInt32Array()
+		var poses := PackedVector4Array()
+		var deltas := PackedVector2Array()
 		var values := parameters[group]
 		for figure: CityLifeController.Figure in grouped[group]:
 			var surface: Dictionary = prepared[figure.id] if prepared.has(figure.id) else lights.surface(city, figure.tile, figure.enter, figure.direction, lookup, false)
 			var slot := slots[figure.id]
 			var layer := slot % GROUP_SIZE
-			if images[slot] != surface.image:
-				_pending_images[slot] = surface.image
-			var at := layer * STRIDE
-			var crop: Rect2i = surface.draw_rect
-			var point := Vector2(surface.origin - offset) + Vector2(crop.position) / raster_scale
-			var extent := Rect2(point, Vector2(crop.size) / raster_scale)
-			bounds[group] = bounds[group].merge(extent) if bounds[group].has_area() else extent
+			var marker := GROUP_SIZE * 12 + layer * 4
+			if surface.has("pieces"):
+				if not is_same(lane_descriptors[slot], surface):
+					lane_descriptors[slot] = surface
+					for road_index in 3:
+						var at_lane := marker + road_index * GROUP_SIZE * 4
+						values[at_lane] = -1.0
+						if road_index < surface.pieces.size():
+							var part: Dictionary = surface.pieces[road_index]
+							var relative: Vector2i = part.bounds.position - Vector2i(surface.origin) * raster_scale
+							var delta_tile: Vector2i = part.tile - Vector2i(surface.world_origin)
+							values[at_lane] = pages[group / group_span].slots[part.image]
+							values[at_lane+1] = relative.x
+							values[at_lane+2] = relative.y
+							values[at_lane+3] = (delta_tile.x+3)*8+delta_tile.y+3
+			else:
+				lane_descriptors[slot] = null
+				values[marker] = -2.0
+				if images[slot] != surface.image:
+					_pending_images[slot] = surface.image
 			var world := lights.cached_vehicle_world(city, figure)
-			# Keep world coordinates in a full-precision texture: Compatibility
-			# rendering can reduce instance custom data precision.
-			transforms[at] = float(crop.size.x) / (96 * raster_scale)
-			transforms[at + 3] = point.x
-			transforms[at + 5] = float(crop.size.y) / (96 * raster_scale)
-			transforms[at + 7] = point.y
-			values[layer * 4] = world.x
-			values[layer * 4 + 1] = world.y
-			values[layer * 4 + 2] = figure.direction + figure.vehicle_kind * 8
-			values[layer * 4 + 3] = figure.opacity()
-			var delta: Vector2 = previous_world.get(figure.id, world) - world
-			values[GROUP_SIZE * 4 + layer * 4] = delta.x
-			values[GROUP_SIZE * 4 + layer * 4 + 1] = delta.y
-			values[GROUP_SIZE * 4 + layer * 4 + 2] = surface.world_origin.x
-			values[GROUP_SIZE * 4 + layer * 4 + 3] = surface.world_origin.y
-			values[GROUP_SIZE * 8 + layer * 4] = float(crop.position.x) / (96 * raster_scale)
-			values[GROUP_SIZE * 8 + layer * 4 + 1] = float(crop.position.y) / (96 * raster_scale)
-			values[GROUP_SIZE * 8 + layer * 4 + 2] = float(crop.size.x) / (96 * raster_scale)
-			values[GROUP_SIZE * 8 + layer * 4 + 3] = float(crop.size.y) / (96 * raster_scale)
+			surfaces.append(surface)
+			layers.append(layer)
+			poses.append(Vector4(world.x, world.y, figure.direction + figure.vehicle_kind * 8, figure.opacity()))
+			deltas.append(previous_world.get(figure.id, world) - world)
 			previous_world[figure.id] = world
-		buffers[group] = transforms
-		parameters[group] = values
+		var packed := NativeVisualRaster.headlight_group(surfaces, layers, poses, deltas, buffers[group], values,
+			Vector4i(offset.x, offset.y, raster_scale, GROUP_SIZE))
+		buffers[group] = packed[0]
+		parameters[group] = packed[1]
+		var area := packed[2]
+		bounds[group] = Rect2(area[0], area[1], area[2], area[3])
 	_pending_upload = true
 	_pending_frame = Engine.get_process_frames()
 	if can_defer:
@@ -149,6 +171,8 @@ func _flush_uploads() -> void:
 	# Publish the complete batch together. The next presentation frame has no
 	# body-buffer rebuild, leaving room for these receiver texture transfers.
 	for slot: int in _pending_images:
+		classic_uploads += 1
+		classic_upload_bytes += _pending_images[slot].get_data_size()
 		textures[slot / GROUP_SIZE].update_layer(_pending_images[slot], slot % GROUP_SIZE)
 		images[slot] = _pending_images[slot]
 	_pending_images.clear()
@@ -156,11 +180,16 @@ func _flush_uploads() -> void:
 		# All quad corners are already known on the CPU. Publishing their bounds
 		# with the buffer avoids the renderer's automatic MultiMesh bounds path.
 		# Keep the previous bounds intact until this deferred batch is complete.
+		var page := pages[index / _groups_per_page()]
+		page.publish()
+		if group_textures[index] != page.texture:
+			(groups[index].material as ShaderMaterial).set_shader_parameter("lane_pixels", page.texture)
+			group_textures[index] = page.texture
 		var area := bounds[index].grow(1.0)
 		groups[index].multimesh.custom_aabb = AABB(Vector3(area.position.x, area.position.y, -1.0), Vector3(area.size.x, area.size.y, 2.0))
 		groups[index].visible = bounds[index].has_area()
 		groups[index].multimesh.buffer = buffers[index]
-		parameter_textures[index].update(Image.create_from_data(GROUP_SIZE, 3, false, Image.FORMAT_RGBAF, parameters[index].to_byte_array()))
+		parameter_textures[index].update(Image.create_from_data(GROUP_SIZE, 6, false, Image.FORMAT_RGBAF, parameters[index].to_byte_array()))
 	position -= _pending_origin_shift
 	_pending_origin_shift = Vector2.ZERO
 	_pending_upload = false
@@ -188,8 +217,8 @@ func _add_group() -> void:
 	shader.set_shader_parameter("night", night)
 	shader.set_shader_parameter("encoded_surfaces", raster_scale > 1)
 	var values := PackedFloat32Array()
-	values.resize(GROUP_SIZE * 12)
-	var parameter_texture := ImageTexture.create_from_image(Image.create_from_data(GROUP_SIZE, 3, false, Image.FORMAT_RGBAF, values.to_byte_array()))
+	values.resize(GROUP_SIZE * 24)
+	var parameter_texture := ImageTexture.create_from_image(Image.create_from_data(GROUP_SIZE, 6, false, Image.FORMAT_RGBAF, values.to_byte_array()))
 	shader.set_shader_parameter("headlight_data", parameter_texture)
 	var group := MultiMeshInstance2D.new()
 	group.multimesh = multi
@@ -201,6 +230,7 @@ func _add_group() -> void:
 	multi.buffer = buffer
 	var start := images.size()
 	images.resize(start + GROUP_SIZE)
+	lane_descriptors.resize(start + GROUP_SIZE)
 	for slot in range(start + GROUP_SIZE - 1, start - 1, -1):
 		free_slots.append(slot)
 	if groups.is_empty():
@@ -209,6 +239,11 @@ func _add_group() -> void:
 	textures.append(texture)
 	buffers.append(buffer)
 	bounds.append(Rect2())
+	group_textures.append(null)
+	if (groups.size() - 1) % _groups_per_page() == 0:
+		var page := LanePage.new()
+		page.capacity = 3 * GROUP_SIZE * _groups_per_page()
+		pages.append(page)
 	parameters.append(values)
 	parameter_textures.append(parameter_texture)
 
@@ -240,3 +275,6 @@ func _warm_draw(geometry: QuadMesh, material: ShaderMaterial) -> void:
 	instance.material = shader
 	warm.add_child(instance)
 	RenderingServer.frame_post_draw.connect(warm.queue_free, CONNECT_ONE_SHOT)
+
+func _groups_per_page() -> int:
+	return 8 if raster_scale <= 2 else 2

@@ -80,21 +80,15 @@ func render(canvas: CityLifeCanvas, entries: Array[Dictionary], masks_prepared :
 		_mask_binding_changed = false
 	var mask_origins := PackedVector2Array()
 	var mask_layers := PackedInt32Array()
-	for entry in entries:
-		var figure: CityLifeController.Figure = entry.figure
-		var cached: MaskEntry = cropped[Vector3i(figure.tile.x, figure.tile.y, figure.enter % 2)]
-		mask_origins.append(Vector2(cached.origin))
-		mask_layers.append(cached.slot)
-	var streams := NativeVisualRaster.figure_buffers(entries, rectangles, mask_origins, mask_layers, origin, artwork_scale, GROUP)
-	for group in streams.size() / 2:
-		buffers[group] = streams[group * 2]
-		# Keep one writable packed array; nested writes detach a shared array
-		# repeatedly while it is still referenced by the native stream list.
-		var parameters: PackedFloat32Array = streams[group * 2 + 1]
-		parameters.resize(GROUP * 16)
-		for slot in mini(GROUP, count - group * GROUP):
-			parameters[GROUP * 12 + slot * 4] = entries[group * GROUP + slot].get("shear", 0.0)
-		data[group] = parameters
+	mask_origins.resize(count)
+	mask_layers.resize(count)
+	mask_layers.fill(-1)
+	for index in count:
+		var cached: MaskEntry = entries[index].prepared_mask
+		if cached != null:
+			mask_origins[index] = Vector2(cached.origin)
+			mask_layers[index] = cached.slot
+	var streams := NativeVisualRaster.figure_frame(entries, rectangles, mask_origins, mask_layers, origin, artwork_scale, GROUP)
 	for index in groups.size():
 		var visible_count := clampi(count - index * GROUP, 0, GROUP)
 		groups[index].multimesh.visible_instance_count = visible_count
@@ -103,32 +97,14 @@ func render(canvas: CityLifeCanvas, entries: Array[Dictionary], masks_prepared :
 			continue
 		# Publish bounds with the new local origin. Automatic MultiMesh bounds
 		# can remain stale for 2D culling after a zoom or camera-origin change.
-		groups[index].multimesh.custom_aabb = _draw_bounds(buffers[index], data[index], visible_count)
+		buffers[index] = streams[index * 3]
+		data[index] = streams[index * 3 + 1]
+		var bounds := streams[index * 3 + 2]
+		groups[index].multimesh.custom_aabb = AABB(Vector3(bounds[0], bounds[1], -1.0),
+			Vector3(bounds[2] - bounds[0], bounds[3] - bounds[1], 2.0))
 		groups[index].multimesh.buffer = buffers[index]
 		textures[index].update(Image.create_from_data(GROUP, 4, false, Image.FORMAT_RGBAF, data[index].to_byte_array()))
 		upload_bytes += GROUP * (STRIDE + 16) * 4
-
-
-static func _draw_bounds(transforms: PackedFloat32Array, parameters: PackedFloat32Array, count: int) -> AABB:
-	var first := Vector2(INF, INF)
-	var last := Vector2(-INF, -INF)
-	for slot in count:
-		var at := slot * STRIDE
-		var size := Vector2(transforms[at], transforms[at + 5])
-		var point := Vector2(transforms[at + 3], transforms[at + 7])
-		var shear := parameters[GROUP * 12 + slot * 4]
-		var left := -floorf(size.x * 0.5) * shear
-		var right := (size.x + 1.0 - floorf(size.x * 0.5)) * shear
-		# Include the shader's extra raster texel, road incline and both ends
-		# of interpolation. A one-pixel guard also covers snapped movement.
-		var low := point + Vector2(0.0, minf(left, right))
-		var high := point + size + Vector2(1.0, 1.0 + maxf(left, right))
-		var delta := Vector2(parameters[GROUP * 4 + slot * 4 + 2], parameters[GROUP * 4 + slot * 4 + 3])
-		first = first.min(low.min(low + delta))
-		last = last.max(high.max(high + delta))
-	first -= Vector2.ONE
-	last += Vector2.ONE
-	return AABB(Vector3(first.x, first.y, -1.0), Vector3(last.x - first.x, last.y - first.y, 2.0))
 
 
 func prepare_masks(canvas: CityLifeCanvas, entries: Array[Dictionary], budget_usec := 0) -> bool:
@@ -138,7 +114,8 @@ func prepare_masks(canvas: CityLifeCanvas, entries: Array[Dictionary], budget_us
 	# Reordering moving figures therefore does not upload unchanged silhouettes.
 	var live: Dictionary[Vector3i, bool] = {}
 	# The complete live set is needed only when a new tile must evict a slot.
-	var live_ready := false
+	var eviction_order: Array = []
+	var eviction_cursor := 0
 	var changed_layers: Dictionary[int, Dictionary] = {}
 	var preparation_usec := 0
 	var complete := true
@@ -148,21 +125,44 @@ func prepare_masks(canvas: CityLifeCanvas, entries: Array[Dictionary], budget_us
 		var figure: CityLifeController.Figure = entry.figure
 		var key := Vector3i(figure.tile.x, figure.tile.y, figure.enter % 2)
 		var candidates: Array = entry.occluders
-		var version: int = candidates[0].image.get_instance_id() if not candidates.is_empty() else 0
+		if candidates.is_empty():
+			entry.prepared_mask = null
+			continue
+		var version: int = candidates[0].image.get_instance_id()
 		var cached: MaskEntry = cropped.get(key)
 		if cached != null and cached.version == version and identities[cached.slot] == cached.identity:
+			entry.prepared_mask = cached
 			continue
 		var started := Time.get_ticks_usec()
 		if cached == null:
-			if _next_mask_slot >= MASK_CAPACITY and not live_ready:
+			if _next_mask_slot >= MASK_CAPACITY and eviction_order.is_empty():
 				for current: Dictionary in entries:
+					if current.occluders.is_empty():
+						continue
 					var occupant: CityLifeController.Figure = current.figure
 					live[Vector3i(occupant.tile.x, occupant.tile.y, occupant.enter % 2)] = true
-				live_ready = true
+				eviction_order = mask_slots.keys()
 			cached = MaskEntry.new()
-			cached.slot = _mask_slot(key, live)
+			if _next_mask_slot == MASK_CAPACITY:
+				# Every insertion in this batch is live. Walk the old insertion
+				# order once to find the same victims as separate full scans.
+				while eviction_cursor < eviction_order.size() and live.has(eviction_order[eviction_cursor]):
+					eviction_cursor += 1
+				assert(eviction_cursor < eviction_order.size(), "Figure mask working set exceeds its fixed capacity")
+				var previous: Vector3i = eviction_order[eviction_cursor]
+				eviction_cursor += 1
+				cached.slot = mask_slots[previous]
+				mask_slots.erase(previous)
+				cropped.erase(previous)
+				identities[cached.slot] = 0
+			else:
+				cached.slot = _next_mask_slot
+				_next_mask_slot += 1
+				identities[cached.slot] = blank_mask.get_instance_id()
+			mask_slots[key] = cached.slot
 			_ensure_mask_page(cached.slot / MASK_LAYERS)
 			cropped[key] = cached
+		entry.prepared_mask = cached
 		if cached.version != version:
 			prepared = true
 			var point: Vector2i = entry.mask_origin if entry.has("mask_origin") else canvas._occluder_bounds.get(key, Rect2i(entry.origin, Vector2i.ONE)).position - Vector2i(32, 32)
@@ -321,30 +321,6 @@ func add_group(parent: Node2D) -> void:
 	node.material = shader
 	parent.add_child(node)
 	groups.append(node)
-
-
-func _mask_slot(key: Vector3i, live: Dictionary[Vector3i, bool]) -> int:
-	if mask_slots.has(key):
-		return mask_slots[key]
-	var slot := _next_mask_slot
-	var fresh := slot < MASK_CAPACITY
-	if fresh:
-		_next_mask_slot += 1
-	else:
-		slot = -1
-		# At most 600 figure tiles are live; three portable 256-layer pages
-		# leave a bounded reserve for motion and recently visited tiles.
-		for previous in mask_slots:
-			if not live.has(previous):
-				slot = mask_slots[previous]
-				mask_slots.erase(previous)
-				cropped.erase(previous)
-				break
-		assert(slot >= 0, "Figure mask working set exceeds its fixed capacity")
-	mask_slots[key] = slot
-	# New pages are already blank. Empty silhouettes need no image upload.
-	identities[slot] = blank_mask.get_instance_id() if fresh else 0
-	return slot
 
 
 func _ensure_mask_page(page: int) -> void:

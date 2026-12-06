@@ -64,7 +64,7 @@ func prepare() -> void:
 			and source.city.document.misc_u32(Sc2MiscLayout.YEAR_END) != 0:
 		var year := source.city.founding_year() + day / DAYS - int(position == 0)
 		if _year_report.get("year", -1) != year:
-			_year_report = _financial(year)
+			_year_report = _fiscal_snapshot(year)
 
 
 func map_changed() -> bool:
@@ -240,10 +240,10 @@ func year(year_value: int, budget: BudgetPhase.Result) -> PackedStringArray:
 	var history: Array = area.get("years", [])
 	if year_value < source.city.founding_year() or (not history.is_empty() and history.back().year >= year_value):
 		return PackedStringArray()
-	var m := _financial(year_value)
-	if _year_report.get("year", -1) == year_value:
-		for key: String in ["tax", "rates", "tax_min", "tax_max", "expenses", "fiscal_complete"]:
-			m[key] = _year_report[key]
+	var fiscal := _year_report
+	if fiscal.get("year", -1) != year_value:
+		fiscal = _fiscal_snapshot(year_value)
+	var m := _annual_metrics(year_value, fiscal)
 	m.funds = budget.funds_after
 	var campaign := source.app.regions.campaign
 	var purchased := false
@@ -265,7 +265,7 @@ func year(year_value: int, budget: BudgetPhase.Result) -> PackedStringArray:
 	return out
 
 
-func _financial(year_value: int) -> Dictionary:
+func _fiscal_snapshot(year_value: int) -> Dictionary:
 	var city := source.city
 	var budget := BudgetReport.capture(city, BudgetPhase.funding_values(city))
 	var rates: Array = Array(budget.funding.slice(0, 3))
@@ -284,44 +284,64 @@ func _financial(year_value: int) -> Dictionary:
 			booked_tax += actual
 		elif actual < 0:
 			expenses -= actual
-	var map := CityAchievementMap.new(city, false)
+	return {"year": year_value, "tax": booked_tax, "rates": rates, "tax_min": lowest,
+		"tax_max": highest, "expenses": expenses, "fiscal_complete": budget.actual_months == CityCalendar.MONTHS_PER_YEAR}
+
+
+func _annual_metrics(year_value: int, fiscal: Dictionary) -> Dictionary:
+	var city := source.city
+	var land := _annual_land(city)
 	var hall := int(area.get("hall", -1))
-	if hall >= 0 and (hall >= city.buildings.size() or city.buildings[map.index_at_identity(hall)] != T.CITY_HALL):
-		hall = -1
+	if hall >= 0:
+		if hall >= city.buildings.size():
+			hall = -1
+		else:
+			var edge := city.map_size
+			var point := Vector2i(hall / edge, hall % edge)
+			for turn in city.compass_rotation():
+				point = CityRotationCommand.rotate_point(point, edge, true)
+			if city.buildings[point.x * edge + point.y] != T.CITY_HALL:
+				hall = -1
 	var industry := _industry(city.document)
 	var graph := city.document.find_chunk("XGRP")
 	var crime := BinaryData.read_u32_be(graph.decoded_payload, 7 * Sc2GraphLayout.SERIES_SIZE) if graph != null else -1
-	return {"year": year_value, "built": map.developed, "population": city.population(),
+	return {"year": year_value, "built": land.built, "population": city.population(),
 		"traffic": city.document.misc_u32(Sc2MiscLayout.CITY_TRAFFIC), "crime": crime,
 		"life": city.document.misc_u32(Sc2MiscLayout.WORKFORCE_LIFE_EXPECTANCY),
-		"jobs": city.document.misc_i32(Sc2MiscLayout.UNEMPLOYMENT), "tax": booked_tax,
-		"rates": rates, "tax_min": lowest, "tax_max": highest, "expenses": expenses,
-		"fiscal_complete": budget.actual_months == CityCalendar.MONTHS_PER_YEAR,
+		"jobs": city.document.misc_i32(Sc2MiscLayout.UNEMPLOYMENT), "tax": fiscal.tax,
+		"rates": fiscal.rates, "tax_min": fiscal.tax_min, "tax_max": fiscal.tax_max, "expenses": fiscal.expenses,
+		"fiscal_complete": fiscal.fiscal_complete,
 		"industry_total": industry.industry_total, "electronics": industry.electronics,
-		"hall": hall, "hall_epoch": int(area.get("hall_epoch", -1)), "shores": _shore_pollution(map)}
+		"hall": hall, "hall_epoch": int(area.get("hall_epoch", -1)), "shores": land.shores}
 
 
-static func _shore_pollution(map: CityAchievementMap) -> Dictionary:
-	# Fixed sixteen-tile sectors keep the same geographical strip comparable after rotation.
+static func _annual_land(city: CityState) -> Dictionary:
 	var sums := {}
-	var raw := map.city.document.find_chunk("XPLT")
-	if raw == null:
-		return {}
-	var buildings := map.city.buildings
-	var flags := map.city.tile_flags
-	for i in map.zoning.size():
-		if not CityAchievementMap.built(buildings[i]) or not CityAchievementGeography.is_shore(flags, i, map.edge):
+	var developed := 0
+	var raw := city.document.find_chunk("XPLT")
+	var pollution := raw.decoded_payload if raw != null else PackedByteArray()
+	var edge := city.map_size
+	var grid_edge := CityDataGrid.edge(pollution, edge)
+	var scale := edge / maxi(1, grid_edge)
+	var turns := city.compass_rotation()
+	var buildings := city.buildings
+	var flags := city.tile_flags
+	for i in buildings.size():
+		if not CityAchievementMap.built(buildings[i]):
 			continue
-		var p := map.point(i)
-		var canonical := map.point(map.canonical(i)) / 16
-		var key := "%d,%d" % [canonical.x, canonical.y]
-		var sample := CityDataGrid.index(raw.decoded_payload, map.edge, p.x, p.y)
-		if sample >= 0:
-			var sample_sum: Array = sums.get(key, [0, 0])
-			sample_sum[0] += int(raw.decoded_payload[sample])
-			sample_sum[1] += 1
-			sums[key] = sample_sum
-	return sums
+		developed += 1
+		if grid_edge == 0 or not CityAchievementGeography.is_shore(flags, i, edge):
+			continue
+		var point := Vector2i(i / edge, i % edge)
+		var sample := (point.x / scale) * grid_edge + point.y / scale
+		for turn in turns:
+			point = CityRotationCommand.rotate_point(point, edge, false)
+		var key := "%d,%d" % [point.x / 16, point.y / 16]
+		var sample_sum: Array = sums.get(key, [0, 0])
+		sample_sum[0] += int(pollution[sample])
+		sample_sum[1] += 1
+		sums[key] = sample_sum
+	return {"built": developed, "shores": sums}
 
 
 static func _industry(document: Sc2File) -> Dictionary:

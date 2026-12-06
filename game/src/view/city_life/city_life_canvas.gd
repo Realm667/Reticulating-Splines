@@ -17,6 +17,13 @@ var _pose_pool: Array[CityLifeController.Figure] = []
 var _pose_owners: Array[CityLifeController.Figure] = []
 var _fixed_masks := false
 var _pending_view: Array = []
+var _pending_bounds := Rect2i()
+var _ready_view := []
+var perf_fresh := 0
+var perf_held := 0
+var perf_pubs := 0
+var perf_cancels := 0
+var perf_slices := 0
 var _next_pose := 0
 var _pending_receivers: Dictionary[int, Dictionary] = {}
 var _sprite_sizes: Dictionary[Image, Vector2i] = {}
@@ -74,17 +81,35 @@ func render(app: CityApplication, figures: Array, sprites: CityLifeSprites, prep
 	var layout: Variant = regions._layout_generation if regions != null else app.render_caches.static_visual_signature
 	var lit := app.visual_environment.night > 0.0 and VisualEnhancementOptions.detail_lights_visible(options, map.zoom_factor)
 	var view := [city.document, city.compass_rotation(), city.visible_altitude_levels, app.static_render_state.epoch,
-		regions, layout, app.static_render.city_view_size(), map.zoom_factor, Rect2i(map.visible_source_rect()),
+		regions, layout, app.static_render.city_view_size(), map.zoom_factor,
 		app.asset_state.asset_source, options.life_people_enabled, options.life_cars_enabled,
 		app.view_state.show_vehicles, lit, app.tool_state.last_edit_command]
+	if view == _ready_view and gpu != null and not has_pending_poses():
+		# A cone, deck or sprite may reach the screen before its vehicle does.
+		# Receiver images are 96 source pixels square centered on the lane.
+		var interest := map.visible_source_rect().grow(128)
+		figures.sort_custom(_back_to_front)
+		var visible_figures := []
+		for actor: CityLifeController.Figure in figures:
+			if interest.has_point(actor.position) or (actor.has_previous_position and interest.has_point(actor.previous_position)):
+				visible_figures.append(actor)
+			else:
+				actor.has_previous_position = false
+		perf_fresh = visible_figures.size()
+		return _render_poses(app, visible_figures, sprites, 0, true)
+	_ready_view = []
 	var pending := not _pending_poses.is_empty()
-	if pending and _pending_view != view:
+	var visible_area := Rect2i(map.visible_source_rect())
+	if pending and (_pending_view != view or not _pending_bounds.encloses(visible_area)):
+		perf_cancels += 1
 		discard_pending_poses()
 		pending = false
 	if pending:
 		# The simulation advances and routes actors in live painter order.
 		figures.sort_custom(_back_to_front)
 	if _render_poses(app, _pending_poses if pending else figures, sprites, preparation_budget_usec):
+		if visible and gpu != null:
+			_ready_view = view
 		for index in _pose_owners.size():
 			var owner := _pose_owners[index]
 			owner.previous_position = _pose_pool[index].previous_position
@@ -94,6 +119,7 @@ func render(app: CityApplication, figures: Array, sprites: CityLifeSprites, prep
 	if not pending:
 		# Freeze only after a cold slice. Keep its prepared prefix, including
 		# receivers and world-space mask origins, while live actors advance.
+		_pending_bounds = visible_area.grow(192)
 		_pending_view = view
 		var poses: Dictionary[CityLifeController.Figure, CityLifeController.Figure] = {}
 		for index in figures.size():
@@ -129,7 +155,7 @@ func discard_pending_poses() -> void:
 	_pending_view = []
 
 
-func _render_poses(app: CityApplication, figures: Array, sprites: CityLifeSprites, preparation_budget_usec: int) -> bool:
+func _render_poses(app: CityApplication, figures: Array, sprites: CityLifeSprites, preparation_budget_usec: int, ordered := false) -> bool:
 	var previous_bounds := source_bounds
 	var preparation_usec := 0
 	var source_art := app.asset_state.asset_source.assets.visual_artwork if app.asset_state.asset_source != null else null
@@ -140,6 +166,7 @@ func _render_poses(app: CityApplication, figures: Array, sprites: CityLifeSprite
 			road_layer.free()
 			road_layer = null
 	if sprites.set_artwork(source_art):
+		_clear_stamp_sources()
 		_sprite_sizes.clear()
 		_gpu_entries.clear()
 		if gpu != null:
@@ -149,7 +176,11 @@ func _render_poses(app: CityApplication, figures: Array, sprites: CityLifeSprite
 			gpu = null
 		atlas = CityLifeAtlas.new()
 	var map := app.map_view
-	var bounds := Rect2i(map.visible_source_rect()).grow(32)
+	# A prepared snapshot uses one world origin for all of its slices. The
+	# apron keeps an ordinary camera pan inside the same prepared image.
+	var bounds := Rect2i(map.visible_source_rect()).grow(192 if gpu_enabled and preparation_budget_usec > 0 else 32)
+	if has_pending_poses():
+		bounds = _pending_bounds
 	if not supports_view(map.visible_source_rect()):
 		hide()
 		return true
@@ -179,7 +210,7 @@ func _render_poses(app: CityApplication, figures: Array, sprites: CityLifeSprite
 	lights.sync_geometry(city)
 	_sync_visible_regions(app.render_caches.region_cache)
 	_trim_working_set()
-	if _next_pose == 0:
+	if _next_pose == 0 and not ordered:
 		figures.sort_custom(_back_to_front)
 	road_layer.visible = light_active
 	if _gpu_entries.size() > CityLifeController.MAX_FIGURES + 64:
@@ -192,22 +223,28 @@ func _render_poses(app: CityApplication, figures: Array, sprites: CityLifeSprite
 	if _next_pose == 0:
 		_entries.clear()
 	var entries := _entries
-	var sliced := gpu_enabled and preparation_budget_usec > 0
+	var budgeted := preparation_budget_usec > 0
+	var sliced := gpu_enabled and budgeted
 	var receiver_inputs: Dictionary[int, Dictionary] = {}
 	if sliced:
 		receiver_inputs = _pending_receivers
 	var receiver_bytes := 0
+	var light_lookup := func(tile: Vector2i, enter: int) -> Array: return _light_candidates(app, tile, enter)
 	for index in range(_next_pose, figures.size()):
 		var figure: CityLifeController.Figure = figures[index]
 		if sliced:
 			_next_pose = index + 1
-		var preparation_started := Time.get_ticks_usec()
-		var cold := not _occluders.has(Vector3i(figure.tile.x, figure.tile.y, figure.enter % 2))
+		var preparation_started := Time.get_ticks_usec() if budgeted else 0
+		var cold := budgeted and not _occluders.has(Vector3i(figure.tile.x, figure.tile.y, figure.enter % 2))
 		var receivers := lights.prepared_receivers
 		var receiver_uploaded := false
 		if light_active and not figure.walking:
-			receiver_inputs[figure.id] = lights.surface(city, figure.tile, figure.enter, figure.direction,
-				func(tile: Vector2i, enter: int) -> Array: return _light_candidates(app, tile, enter), false)
+			if ordered and gpu_enabled:
+				receiver_inputs[figure.id] = lights.lane_receivers.surface(city, figure.tile, figure.enter, figure.direction, lights,
+					light_lookup)
+			else:
+				receiver_inputs[figure.id] = lights.surface(city, figure.tile, figure.enter, figure.direction,
+					light_lookup, false)
 			# Before the first light batch there is no displayed receiver to
 			# preserve. Stage its textures alongside bounded CPU preparation,
 			# rather than upload every newly prepared surface on publication.
@@ -222,7 +259,7 @@ func _render_poses(app: CityApplication, figures: Array, sprites: CityLifeSprite
 		var size := _sprite_sizes[sprite]
 		var origin := Vector2i(figure.position.round()) - Vector2i(size.x / 2, size.y - 1)
 		if not source_bounds.intersects(Rect2i(origin, size)):
-			if receiver_uploaded or lights.prepared_receivers != receivers:
+			if budgeted and (receiver_uploaded or lights.prepared_receivers != receivers):
 				preparation_usec += Time.get_ticks_usec() - preparation_started
 			if preparation_budget_usec > 0 and (preparation_usec >= preparation_budget_usec or receiver_bytes >= CityLifeHeadlights.PREPARE_UPLOAD_BYTES):
 				return _pending_frame(app, previous_bounds)
@@ -246,7 +283,7 @@ func _render_poses(app: CityApplication, figures: Array, sprites: CityLifeSprite
 			var mask: Image = sprites.lamp_image(sprite, lights, figure.vehicle_kind, figure.direction) if light_active and not figure.walking else null
 			entries.append({"sprite": sprite, "origin": origin, "occluders": candidates, "opacity": opacity, "lamps": mask, "figure": figure, "shear": shear,
 				"master": sprites.master_image(sprite), "master_lamps": sprites.lamp_image(sprite, lights, figure.vehicle_kind, figure.direction, true) if mask != null else null})
-		if cold or receiver_uploaded or lights.prepared_receivers != receivers:
+		if budgeted and (cold or receiver_uploaded or lights.prepared_receivers != receivers):
 			preparation_usec += Time.get_ticks_usec() - preparation_started
 		if preparation_budget_usec > 0 and (preparation_usec >= preparation_budget_usec or receiver_bytes >= CityLifeHeadlights.PREPARE_UPLOAD_BYTES):
 			return _pending_frame(app, previous_bounds)
@@ -287,7 +324,7 @@ func _render_poses(app: CityApplication, figures: Array, sprites: CityLifeSprite
 		return _pending_frame(app, previous_bounds)
 	if light_active:
 		(road_layer as CityLifeHeadlights).render(city, figures, lights, source_bounds.position,
-			func(tile: Vector2i, enter: int) -> Array: return _light_candidates(app, tile, enter), receiver_inputs,
+			light_lookup, receiver_inputs,
 			gpu_enabled and (interpolation < 1.0 or not (road_layer as CityLifeHeadlights)._published) and bool(app.preferences.visual_enhancements.traffic_vehicles_enabled))
 	if gpu_enabled:
 		if gpu == null:
@@ -295,6 +332,7 @@ func _render_poses(app: CityApplication, figures: Array, sprites: CityLifeSprite
 			gpu.prepare(sprites, lights)
 		# The budgeted preparation above already validated these exact entries.
 		gpu.render(self, entries, preparation_budget_usec > 0)
+		perf_pubs += 1
 	else:
 		atlas.compose(bounds, entries, light_active)
 	if light_active and gpu == null:
@@ -329,6 +367,8 @@ func _select_occlusion_bank(signature: Array, raster_scale: int) -> void:
 		_light_occluders = bank.light_occluders
 		_visible_regions = bank.visible_regions
 		lights = bank.lights
+	if not _occlusion_signature.is_empty() and (signature[0] != _occlusion_signature[0] or signature[1] != _occlusion_signature[1]):
+		_clear_stamp_sources()
 	_occlusion_signature = signature
 
 
@@ -337,6 +377,7 @@ static func occlusion_bank_key(signature: Array) -> int:
 
 
 func _pending_frame(app: CityApplication, previous_bounds: Rect2i) -> bool:
+	perf_slices += 1
 	source_bounds = previous_bounds
 	interpolation = 1.0
 	sync_view(app)
@@ -399,16 +440,20 @@ func prepare_lights(app: CityApplication, figures: Array, budget_usec := 1500) -
 		var figure: CityLifeController.Figure = figures[_light_preparation_cursor]
 		_light_preparation_cursor += 1
 		if not figure.walking:
-			var road := CityLifeLights.road_key(city, figure.tile, figure.enter)
-			var key := Vector4i(road.x, road.y, road.z, figure.direction)
-			var surface: Dictionary = lights.surfaces.get(key, {})
-			if surface.is_empty():
-				surface = lights.surface(city, figure.tile, figure.enter, figure.direction,
-					func(tile: Vector2i, enter: int) -> Array: return _light_candidates(app, tile, enter), false)
-			# Once visible, warm CPU receivers only. A live GPU slot still belongs
-			# to the old published origin until the next complete light batch.
-			if can_upload and headlights.prepare_surface(figure, surface):
-				upload_bytes += CityLifeHeadlights.surface_bytes(surface)
+			if not can_upload and not _ready_view.is_empty():
+				lights.lane_receivers.surface(city, figure.tile, figure.enter, figure.direction, lights,
+					func(tile: Vector2i, enter: int) -> Array: return _light_candidates(app, tile, enter))
+			else:
+				var road := CityLifeLights.road_key(city, figure.tile, figure.enter)
+				var key := Vector4i(road.x, road.y, road.z, figure.direction)
+				var surface: Dictionary = lights.surfaces.get(key, {})
+				if surface.is_empty():
+					surface = lights.surface(city, figure.tile, figure.enter, figure.direction,
+						func(tile: Vector2i, enter: int) -> Array: return _light_candidates(app, tile, enter), false)
+				# Once visible, warm CPU receivers only. A live GPU slot still belongs
+				# to the old published origin until the next complete light batch.
+				if can_upload and headlights.prepare_surface(figure, surface):
+					upload_bytes += CityLifeHeadlights.surface_bytes(surface)
 		if upload_bytes >= CityLifeHeadlights.PREPARE_UPLOAD_BYTES or Time.get_ticks_usec() - started >= budget_usec:
 			break
 
@@ -438,7 +483,10 @@ func _candidates(app: CityApplication, tile: Vector2i, enter: int = 0) -> Array:
 	var regions := app.render_caches.region_cache
 	var commands: Array[CityStaticCommand]
 	if regions != null:
-		commands = regions.occlusion_candidates(bounds, include_cached_regions or regions.resident)
+		if own_structure:
+			commands = regions.occlusion_candidates(bounds, include_cached_regions or regions.resident)
+		else:
+			commands = regions.lane_candidates(bounds,include_cached_regions or regions.resident,depth)
 	else:
 		commands = app.moving_sprites.static_occlusion_candidates(bounds)
 	for command in commands:
@@ -449,10 +497,10 @@ func _candidates(app: CityApplication, tile: Vector2i, enter: int = 0) -> Array:
 		var deck_reference := command.train_foreground_reference_sprite_id > 0 and command.train_deck_thickness == 0
 		var below := false
 		if altitude >= 0.0 and (deck_reference or CitySurfaceOcclusion.is_surface(command.sprite_id)):
-			below = CitySurfaceOcclusion.maximum_height(city, command) <= altitude + 0.00001
+			below = lights.maximum_surface_height(city, command) <= altitude + 0.00001
 			if not below:
 				if supports.is_empty():
-					supports = _ground_supports(city, tile, depth)
+					supports = lights.ground_supports(city, tile, depth)
 				below = supports.has(command.depth_order)
 			if below and CitySurfaceOcclusion.is_surface(command.sprite_id):
 				continue
@@ -502,11 +550,12 @@ func _candidates(app: CityApplication, tile: Vector2i, enter: int = 0) -> Array:
 					else:
 						mask = upper
 			candidates.append({"origin": origin, "image": mask})
+	lights.lane_bounds.track(key, bounds, true)
 	_occluder_bounds[key] = bounds
 	# The figure shader samples exactly this 128-pixel mask. Do not compose
 	# complete tall buildings only to crop them again in CityLifeGpu.render().
 	var clip := Rect2i(bounds.position - Vector2i(32, 32), Vector2i(128, 128)) if (gpu_enabled and not include_cached_regions) or clip_fixture_masks else Rect2i()
-	_occluders[key] = merged_occluders(candidates, clip)
+	_occluders[key] = _stamp_occluders(candidates, clip)
 	return _occluders[key]
 
 
@@ -551,32 +600,12 @@ static func _invalidate_bank(changes: Array[Rect2i], occluders: Dictionary, boun
 		light_occluders: Dictionary, receivers: CityLifeLights, retire: Callable) -> void:
 	if changes.is_empty() or bounds.is_empty():
 		return
-	var invalidated := {}
-	if changes.size() * bounds.size() > 1024:
-		# Query published areas once instead of comparing every retained mask
-		# with every area. Rebuild from the exact current bank: pruning and
-		# hidden-direction edits cannot leave stale index entries behind.
-		var keys := bounds.keys()
-		var rectangles := PackedInt32Array()
-		rectangles.resize(keys.size() * 4)
-		for index in keys.size():
-			var area: Rect2i = bounds[keys[index]]
-			rectangles[index * 4] = area.position.x
-			rectangles[index * 4 + 1] = area.position.y
-			rectangles[index * 4 + 2] = area.size.x
-			rectangles[index * 4 + 3] = area.size.y
-		var grid := NativeRectIndex.build(rectangles, 1, 128)
-		for changed in changes:
-			for index in grid.candidates(changed):
-				var key: Vector3i = keys[index]
-				if not invalidated.has(key) and bounds[key].intersects(changed):
-					invalidated[key] = true
-	else:
-		for key in bounds:
-			for changed in changes:
-				if bounds[key].intersects(changed):
-					invalidated[key] = true
-					break
+	var invalidated := receivers.lane_bounds.intersecting(bounds, changes)
+	_discard_lanes(invalidated, occluders, bounds, light_occluders, receivers, retire)
+
+
+static func _discard_lanes(invalidated: Dictionary, occluders: Dictionary, bounds: Dictionary,
+		light_occluders: Dictionary, receivers: CityLifeLights, retire: Callable) -> void:
 	for key in invalidated:
 		# Remove stale lookup entries immediately; reclaim their image storage
 		# in small portions instead of freeing an entire district in this frame.
@@ -584,7 +613,9 @@ static func _invalidate_bank(changes: Array[Rect2i], occluders: Dictionary, boun
 		retire.call(light_occluders.get(key, []))
 		retire.call(receivers.visible_roads.get(key, []))
 		retire.call(receivers.visible_roads.get(key + Vector3i(0, 0, 2), []))
+		receivers.lane_receivers.invalidate(key)
 		occluders.erase(key)
+		receivers.lane_bounds.track(key, bounds[key], false)
 		bounds.erase(key)
 		light_occluders.erase(key)
 		receivers.visible_roads.erase(key)
@@ -643,6 +674,74 @@ func _notification(what: int) -> void:
 		WorkerThreadPool.wait_for_task_completion(_retirement_task)
 		_retirement_task = -1
 
+
+var _stamp_images := {}
+var _stamp_traits := {}
+
+func _clear_stamp_sources() -> void:
+	_stamp_images.clear()
+	_stamp_traits.clear()
+
+# Cache the mask in local coordinates; publication gives each lane a fresh image identity.
+func _stamp_occluders(candidates: Array, clip: Rect2i) -> Array:
+	if candidates.is_empty() or not clip.has_area():
+		return merged_occluders(candidates, clip)
+	var bounds := Rect2i(candidates[0].origin, candidates[0].image.get_size())
+	for i in range(1,candidates.size()):
+		bounds = bounds.merge(Rect2i(candidates[i].origin,candidates[i].image.get_size()))
+	bounds = bounds.intersection(clip)
+	if not bounds.has_area():
+		return []
+	var key := [bounds.size]
+	for part: Dictionary in candidates:
+		var image: Image = part.image
+		if image.get_format() != Image.FORMAT_RGBA8:
+			return merged_occluders(candidates,clip)
+		if bounds.intersects(Rect2i(part.origin,image.get_size())):
+			key.append(image.get_instance_id())
+			key.append(Vector2i(part.origin)-bounds.position)
+	var mask: Image = _stamp_images.get(key)
+	if mask != null:
+		return [{"origin":bounds.position,"image":mask.duplicate()}]
+	mask = Image.create(bounds.size.x,bounds.size.y,false,Image.FORMAT_RGBA8)
+	for part: Dictionary in candidates:
+		var image: Image = part.image
+		var origin := Vector2i(part.origin)
+		var source := Rect2i(bounds.position-origin,bounds.size).intersection(Rect2i(Vector2i.ZERO,image.get_size()))
+		if not source.has_area():
+			continue
+		var id := image.get_instance_id()
+		if not _stamp_traits.has(id):
+			if _stamp_traits.size() >= 2048:
+				for oldest in _stamp_traits:
+					_stamp_traits.erase(oldest)
+					break
+			var alpha := NativeVisualRaster.alpha_mask(image).get_data()
+			var solid := alpha.count(255)
+			var mode := Image.ALPHA_BLEND
+			if solid==alpha.size():
+				mode = Image.ALPHA_NONE
+			elif solid+alpha.count(0)==alpha.size():
+				mode = Image.ALPHA_BIT
+			var extent := Rect2i(Vector2i.ZERO,image.get_size()) if mode==Image.ALPHA_BLEND else image.get_used_rect()
+			_stamp_traits[id] = [extent,mode]
+		var traits: Array = _stamp_traits[id]
+		source = source.intersection(traits[0])
+		if not source.has_area():
+			continue
+		var at := origin+source.position-bounds.position
+		if traits[1] == Image.ALPHA_NONE:
+			mask.blit_rect(image,source,at)
+		elif traits[1] == Image.ALPHA_BIT:
+			mask.blit_rect_mask(image,image,source,at)
+		else:
+			mask.blend_rect(image,source,at)
+	if _stamp_images.size() >= 256:
+		for oldest in _stamp_images:
+			_stamp_images.erase(oldest)
+			break
+	_stamp_images[key] = mask
+	return [{"origin":bounds.position,"image":mask.duplicate()}]
 
 static func merged_occluders(candidates: Array, clip := Rect2i()) -> Array:
 	if candidates.is_empty() or (candidates.size() == 1 and not clip.has_area()):
@@ -776,16 +875,14 @@ static func hidden_at(point: Vector2i, occluders: Array) -> bool:
 func _trim_working_set() -> void:
 	_trim_inactive_banks()
 	if _occluders.size() > 4096:
-		var removed := 0
-		for key in _occluder_bounds.keys():
-			if source_bounds.grow(96).intersects(_occluder_bounds[key]):
-				continue
-			_occluders.erase(key)
-			_occluder_bounds.erase(key)
-			_light_occluders.erase(key)
-			removed += 1
-			if removed >= 64:
-				break
+		var discarded := {}
+		var keep := source_bounds.grow(96)
+		for key in _occluder_bounds:
+			if not keep.intersects(_occluder_bounds[key]):
+				discarded[key] = true
+				if discarded.size() == 64:
+					break
+		_discard_lanes(discarded, _occluders, _occluder_bounds, _light_occluders, lights, _retire_masks)
 	for cache: Dictionary in [lights.roads, lights.visible_roads, lights.vehicle_planes, lights.sprite_shears, _light_occluders]:
 		if cache.size() <= 4096:
 			continue

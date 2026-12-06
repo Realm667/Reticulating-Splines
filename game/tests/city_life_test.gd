@@ -758,8 +758,12 @@ func _check_moving_preparation(app: CityApplication) -> void:
 	assert(not canvas._entries.is_empty())
 	for entry in canvas._entries:
 		assert(entry.figure.position == sampled[entry.figure.id], "One draw mixed input positions from different simulation ticks")
-		var origin: Vector2i = canvas.gpu.cropped[Vector3i(entry.figure.tile.x, entry.figure.tile.y, entry.figure.enter % 2)].origin
-		assert(origin == entry.mask_origin, "A staged silhouette lost its world-space origin")
+		var lane := Vector3i(entry.figure.tile.x, entry.figure.tile.y, entry.figure.enter % 2)
+		if entry.occluders.is_empty():
+			assert(entry.prepared_mask == null, "An empty silhouette must not bind a mask")
+		else:
+			var origin: Vector2i = canvas.gpu.cropped[lane].origin
+			assert(origin == entry.mask_origin, "A staged silhouette lost its world-space origin")
 	for figure in figures:
 		if not figure.walking:
 			assert((canvas.road_layer as CityLifeHeadlights).slots.has(figure.id), "A prepared car lost its headlight slot")

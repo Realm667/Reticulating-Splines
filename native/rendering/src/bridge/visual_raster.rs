@@ -134,60 +134,97 @@ impl NativeVisualRaster {
         scale: i64,
         group_size: i64,
     ) -> Array<PackedFloat32Array> {
+        Self::pack_figures::<false>(entries, rectangles, mask_origins, layers, origin, scale, group_size)
+    }
+
+    /// Include road shear and interpolation bounds while the pose is in registers.
+    #[func]
+    fn figure_frame(
+        entries: VarArray,
+        rectangles: VarDictionary,
+        mask_origins: PackedVector2Array,
+        layers: PackedInt32Array,
+        origin: Vector2i,
+        scale: i64,
+        group_size: i64,
+    ) -> Array<PackedFloat32Array> {
+        Self::pack_figures::<true>(entries, rectangles, mask_origins, layers, origin, scale, group_size)
+    }
+
+    /// Pack instance values after the script has resolved their road textures.
+    #[func]
+    fn headlight_group(
+        surfaces: VarArray,
+        layers: PackedInt32Array,
+        poses: PackedVector4Array,
+        deltas: PackedVector2Array,
+        mut transforms: PackedFloat32Array,
+        mut parameters: PackedFloat32Array,
+        context: Vector4i,
+    ) -> Array<PackedFloat32Array> {
         let mut result = Array::new();
-        if scale <= 0 || group_size <= 0 || mask_origins.len() != entries.len() || layers.len() != entries.len() {
+        let Ok(group_size) = usize::try_from(context.w) else {
+            return result;
+        };
+        let count = surfaces.len();
+        let layers = layers.as_slice();
+        let poses = poses.as_slice();
+        let deltas = deltas.as_slice();
+        if group_size == 0
+            || context.z <= 0
+            || group_size.checked_mul(8) != Some(transforms.len())
+            || group_size.checked_mul(24) != Some(parameters.len())
+            || layers.len() != count
+            || poses.len() != count
+            || deltas.len() != count
+            || layers.iter().any(|&layer| layer < 0 || layer as usize >= group_size)
+        {
             return result;
         }
-        let group_size = group_size as usize;
-        let mut transforms = vec![0.0_f32; group_size * 8];
-        let mut parameters = vec![0.0_f32; group_size * 12];
-        for (index, value) in entries.iter_shared().enumerate() {
-            let entry = value.to::<VarDictionary>();
-            let sprite = entry.get("sprite").unwrap().to::<Gd<Image>>();
-            let rect = rectangles.get(sprite.instance_id().to_i64()).unwrap().to::<Rect2i>();
-            let mut figure = entry.get("figure").unwrap().to::<Gd<RefCounted>>();
-            let position = figure.get("position").to::<Vector2>();
-            let previous = if figure.get("has_previous_position").to::<bool>() {
-                figure.get("previous_position").to::<Vector2>()
-            } else {
-                position
-            };
-            let mut visual = entry.get("origin").unwrap().to::<Vector2i>().to_vector2();
-            // Movement precision is independent of the selected artwork resolution.
-            visual += position - position.round();
-            let destination = visual - origin.to_vector2();
-            let slot = index % group_size;
-            let at = slot * 8;
-            transforms[at] = (i64::from(rect.size.x) / scale) as f32;
-            transforms[at + 3] = destination.x;
-            transforms[at + 5] = (i64::from(rect.size.y) / scale) as f32;
-            transforms[at + 7] = destination.y;
-            let at = slot * 4;
-            parameters[at..at + 4].copy_from_slice(&[
-                rect.position.x as f32,
-                rect.position.y as f32,
-                rect.size.x as f32,
-                rect.size.y as f32,
+        let offset = Vector2i::new(context.x, context.y);
+        let scale = context.z;
+        let receiver_size = 96.0 * f64::from(scale);
+        let transform_data = transforms.as_mut_slice();
+        let parameter_data = parameters.as_mut_slice();
+        let origin_key = "origin".to_variant();
+        let world_key = "world_origin".to_variant();
+        let crop_key = "draw_rect".to_variant();
+        let mut bounds = Rect2::default();
+        for (index, surface) in surfaces.iter_shared().enumerate() {
+            let surface = surface.to::<VarDictionary>();
+            let origin = surface.get(&origin_key).expect("receiver origin").to::<Vector2i>();
+            let world = surface.get(&world_key).expect("receiver world origin").to::<Vector2>();
+            let crop = surface.get(&crop_key).expect("receiver crop").to::<Rect2i>();
+            let point = (origin - offset).to_vector2() + crop.position.to_vector2() / scale as f32;
+            let extent = Rect2::new(point, crop.size.to_vector2() / scale as f32);
+            bounds = if bounds.has_area() { bounds.merge(extent) } else { extent };
+
+            let slot = layers[index] as usize;
+            let transform = slot * 8;
+            let size = |value| (f64::from(value) / receiver_size) as f32;
+            transform_data[transform] = size(crop.size.x);
+            transform_data[transform + 3] = point.x;
+            transform_data[transform + 5] = size(crop.size.y);
+            transform_data[transform + 7] = point.y;
+
+            let row = slot * 4;
+            let pose = poses[index];
+            parameter_data[row..row + 4].copy_from_slice(&[pose.x, pose.y, pose.z, pose.w]);
+            let delta = deltas[index];
+            let row = row + group_size * 4;
+            parameter_data[row..row + 4].copy_from_slice(&[delta.x, delta.y, world.x, world.y]);
+            let row = row + group_size * 4;
+            parameter_data[row..row + 4].copy_from_slice(&[
+                size(crop.position.x),
+                size(crop.position.y),
+                size(crop.size.x),
+                size(crop.size.y),
             ]);
-            let at = group_size * 4 + at;
-            parameters[at..at + 4].copy_from_slice(&[visual.x, visual.y, previous.x - position.x, previous.y - position.y]);
-            let at = group_size * 8 + slot * 4;
-            let mask = mask_origins[index];
-            parameters[at..at + 4].copy_from_slice(&[
-                mask.x,
-                mask.y,
-                layers[index] as f32,
-                entry.get("opacity").unwrap().to::<f64>() as f32,
-            ]);
-            figure.set("previous_position", &position.to_variant());
-            figure.set("has_previous_position", &true.to_variant());
-            if slot + 1 == group_size || index + 1 == entries.len() {
-                result.push(&PackedFloat32Array::from(transforms.as_slice()));
-                result.push(&PackedFloat32Array::from(parameters.as_slice()));
-                transforms.fill(0.0);
-                parameters.fill(0.0);
-            }
         }
+        let packed_bounds = [bounds.position.x, bounds.position.y, bounds.size.x, bounds.size.y];
+        result.push(&transforms);
+        result.push(&parameters);
+        result.push(&PackedFloat32Array::from(packed_bounds.as_slice()));
         result
     }
 
@@ -246,5 +283,112 @@ impl NativeVisualRaster {
             }
         }
         image(size, Format::RGBA8, &pixels)
+    }
+}
+
+impl NativeVisualRaster {
+    fn pack_figures<const WITH_BOUNDS: bool>(
+        entries: VarArray,
+        rectangles: VarDictionary,
+        mask_origins: PackedVector2Array,
+        layers: PackedInt32Array,
+        origin: Vector2i,
+        scale: i64,
+        group_size: i64,
+    ) -> Array<PackedFloat32Array> {
+        let mut result = Array::new();
+        let count = entries.len();
+        let mask_origins = mask_origins.as_slice();
+        let layers = layers.as_slice();
+        if scale <= 0 || group_size <= 0 || mask_origins.len() != count || layers.len() != count {
+            return result;
+        }
+        let group_size = group_size as usize;
+        // The script names are identical for every actor in this publication.
+        // Reuse the argument variants and interned names across the batch.
+        let sprite_key = "sprite".to_variant();
+        let figure_key = "figure".to_variant();
+        let origin_key = "origin".to_variant();
+        let opacity_key = "opacity".to_variant();
+        let shear_key = "shear".to_variant();
+        let position_key = StringName::from("position");
+        let previous_key = StringName::from("previous_position");
+        let has_previous_key = StringName::from("has_previous_position");
+        let has_previous = true.to_variant();
+        let origin = origin.to_vector2();
+        let mut transforms = vec![0.0_f32; group_size * 8];
+        let mut parameters = vec![0.0_f32; group_size * if WITH_BOUNDS { 16 } else { 12 }];
+        let mut low = Vector2::new(f32::INFINITY, f32::INFINITY);
+        let mut high = -low;
+        for (index, value) in entries.iter_shared().enumerate() {
+            let entry = value.to::<VarDictionary>();
+            let sprite = entry.get(&sprite_key).unwrap().to::<Gd<Image>>();
+            let rect = rectangles.get(sprite.instance_id().to_i64()).unwrap().to::<Rect2i>();
+            let mut figure = entry.get(&figure_key).unwrap().to::<Gd<RefCounted>>();
+            let position = figure.get(&position_key).to::<Vector2>();
+            let previous = if figure.get(&has_previous_key).to::<bool>() {
+                figure.get(&previous_key).to::<Vector2>()
+            } else {
+                position
+            };
+            let mut visual = entry.get(&origin_key).unwrap().to::<Vector2i>().to_vector2();
+            // Movement precision is independent of the selected artwork resolution.
+            visual += position - position.round();
+            let destination = visual - origin;
+            let slot = index % group_size;
+            let at = slot * 8;
+            transforms[at] = (i64::from(rect.size.x) / scale) as f32;
+            transforms[at + 3] = destination.x;
+            transforms[at + 5] = (i64::from(rect.size.y) / scale) as f32;
+            transforms[at + 7] = destination.y;
+            let at = slot * 4;
+            parameters[at..at + 4].copy_from_slice(&[
+                rect.position.x as f32,
+                rect.position.y as f32,
+                rect.size.x as f32,
+                rect.size.y as f32,
+            ]);
+            let at = group_size * 4 + at;
+            parameters[at..at + 4].copy_from_slice(&[visual.x, visual.y, previous.x - position.x, previous.y - position.y]);
+            let at = group_size * 8 + slot * 4;
+            let mask = mask_origins[index];
+            parameters[at..at + 4].copy_from_slice(&[
+                mask.x,
+                mask.y,
+                layers[index] as f32,
+                entry.get(&opacity_key).unwrap().to::<f64>() as f32,
+            ]);
+            if WITH_BOUNDS {
+                let shear = entry.get(&shear_key).map_or(0.0, |v| v.to::<f32>());
+                parameters[group_size * 12 + slot * 4] = shear;
+                let width = transforms[slot * 8];
+                let height = transforms[slot * 8 + 5];
+                let half = (width * 0.5).floor();
+                let left = -half * shear;
+                let right = (width + 1.0 - half) * shear;
+                let from = destination + Vector2::new(0.0, left.min(right));
+                let to = destination + Vector2::new(width, height) + Vector2::new(1.0, 1.0 + left.max(right));
+                let delta = previous - position;
+                low.x = low.x.min(from.x.min(from.x + delta.x));
+                low.y = low.y.min(from.y.min(from.y + delta.y));
+                high.x = high.x.max(to.x.max(to.x + delta.x));
+                high.y = high.y.max(to.y.max(to.y + delta.y));
+            }
+            figure.set(&previous_key, &position.to_variant());
+            figure.set(&has_previous_key, &has_previous);
+            if slot + 1 == group_size || index + 1 == count {
+                result.push(&PackedFloat32Array::from(transforms.as_slice()));
+                result.push(&PackedFloat32Array::from(parameters.as_slice()));
+                if WITH_BOUNDS {
+                    let limits = [low.x - 1.0, low.y - 1.0, high.x + 1.0, high.y + 1.0];
+                    result.push(&PackedFloat32Array::from(limits.as_slice()));
+                    low = Vector2::new(f32::INFINITY, f32::INFINITY);
+                    high = -low;
+                }
+                transforms.fill(0.0);
+                parameters.fill(0.0);
+            }
+        }
+        result
     }
 }

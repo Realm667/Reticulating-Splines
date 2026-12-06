@@ -101,8 +101,8 @@ func debug_clear_render_caches() -> void:
 	app.render_caches.static_view_cache.clear()
 	app.render_caches.dynamic_sprite_cache.clear()
 	app.render_caches.dynamic_foreground_cache.clear()
-	app.render_caches.dynamic_occluder_cache.clear()
-	app.render_caches.dynamic_visual_cache.clear()
+	app.render_caches.clear_dynamic_occluders()
+	app.render_caches.clear_dynamic_visuals()
 	app.render_caches.dynamic_special_batch_cache.clear()
 	debug_full_redraw()
 

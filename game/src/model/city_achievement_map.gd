@@ -28,11 +28,30 @@ var town_hall := -1
 func _init(value: CityState, details := true) -> void:
 	city = value
 	edge = city.map_size
-	counts.resize(256)
-	zoning.resize(city.buildings.size())
 	var fire := city.document.find_chunk("XFIR")
 	var coverage := fire.decoded_payload if fire != null else PackedByteArray()
 	var coverage_edge := CityDataGrid.edge(coverage, edge)
+	var layout := PackedInt32Array([T.DEVELOPED_FIRST, T.WAREHOUSE_3X3, T.SMALL_PARK, T.BIG_PARK,
+		T.TREES_1, T.TREES_7, T.CITY_HALL, Sc2TileFlags.WATER, Sc2TileFlags.WATERED,
+		Sc2ZoneLayout.TYPE_MASK, Sc2AltitudeLayout.LAND_MASK])
+	var snapshot := NativeCityArrays.achievement_stats(city.buildings, city.tile_flags, city.zones,
+		city.altitude_words, coverage, edge, coverage_edge, layout, details)
+	if not snapshot.is_empty():
+		zoning = snapshot.zoning
+		counts = snapshot.counts
+		zone_counts = snapshot.zone_counts
+		homes = snapshot.homes
+		parks = snapshot.parks
+		trees = snapshot.trees
+		dry = snapshot.dry
+		developed = snapshot.developed
+		covered = snapshot.covered
+		town_hall = snapshot.town_hall
+		heights = snapshot.heights
+		wet_heights = snapshot.wet_heights
+		return
+	counts.resize(256)
+	zoning.resize(city.buildings.size())
 	var coverage_scale := edge / maxi(1, coverage_edge)
 	var buildings := city.buildings
 	var tile_flags := city.tile_flags

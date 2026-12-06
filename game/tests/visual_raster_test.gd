@@ -119,29 +119,26 @@ func _check_crowding() -> void:
 
 
 func _reference_crowded(controller: CityLifeController, figure: CityLifeController.Figure, position: Vector2, spawning: bool) -> bool:
-	var center := CityLifeController._bucket(position)
 	var direction := figure.heading()
 	var world := CityLifePaths.forward(direction)
 	var forward := Vector2((world.x - world.y) * 16, (world.x + world.y) * 8)
-	for x in range(-1, 2):
-		for y in range(-1, 2):
-			for other: CityLifeController.Figure in controller._buckets.get(center + Vector2i(x, y), []):
-				if other == figure or other.walking != figure.walking or other.age >= other.lifetime:
-					continue
-				var separation := other.position - position
-				if not spawning:
-					var other_direction := other.heading()
-					if CityLifePaths.opposite(direction) == other_direction:
-						continue
-					if direction == other_direction and separation.dot(forward) <= 0.0:
-						continue
-					if direction != other_direction and figure.id < other.id:
-						continue
-				var spacing := 3.0 if spawning or figure.walking else 5.0
-				if not figure.walking:
-					spacing += figure.extra_spacing() + other.extra_spacing()
-				if separation.length_squared() < spacing * spacing:
-					return true
+	for other: CityLifeController.Figure in controller.figures:
+		if other == figure or other.walking != figure.walking or other.age >= other.lifetime:
+			continue
+		var separation := other.position - position
+		if not spawning:
+			var other_direction := other.heading()
+			if CityLifePaths.opposite(direction) == other_direction:
+				continue
+			if direction == other_direction and separation.dot(forward) <= 0.0:
+				continue
+			if direction != other_direction and figure.id < other.id:
+				continue
+		var spacing := 3.0 if spawning or figure.walking else 5.0
+		if not figure.walking:
+			spacing += figure.extra_spacing() + other.extra_spacing()
+		if separation.length_squared() < spacing * spacing:
+			return true
 	return false
 
 

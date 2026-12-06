@@ -12,6 +12,10 @@ var masks: Dictionary[String, Image] = {}
 var roads: Dictionary[Vector3i, Array] = {}
 var surfaces: Dictionary[Vector4i, Dictionary] = {}
 var visible_roads: Dictionary[Vector3i, Array] = {}
+var _surface_heights: Dictionary[int, Dictionary] = {}
+var _ground_supports: Dictionary[Vector2i, PackedInt32Array] = {}
+var lane_bounds := preload("res://src/view/city_life/lane_bounds.gd").new()
+var lane_receivers := preload("res://src/view/city_life/packed_lanes.gd").new()
 var prepared_receivers := 0
 var geometry_reset := false
 var vehicle_planes: Dictionary[Vector4i, Vector4] = {}
@@ -34,6 +38,8 @@ func sync_geometry(city: CityState) -> Dictionary[Vector2i, bool]:
 	var changed := _geometry.sync(city)
 	geometry_reset = _geometry.reset
 	if geometry_reset:
+		_surface_heights.clear()
+		_ground_supports.clear()
 		roads.clear()
 		vehicle_planes.clear()
 		sprite_shears.clear()
@@ -41,6 +47,13 @@ func sync_geometry(city: CityState) -> Dictionary[Vector2i, bool]:
 		return changed
 	if changed.is_empty():
 		return changed
+	for tile in _geometry.edited:
+		_surface_heights.erase((tile.x + tile.y) * city.map_size + tile.y)
+	# Support includes connected road neighbors and their adjacent ground.
+	for neighbor in changed:
+		_ground_supports.erase(neighbor)
+		for offset: Vector2i in CityLifePaths.DIRECTIONS:
+			_ground_supports.erase(neighbor + offset)
 	for key in vehicle_planes.keys():
 		if changed.has(Vector2i(key.x, key.y)):
 			vehicle_planes.erase(key)
@@ -48,6 +61,8 @@ func sync_geometry(city: CityState) -> Dictionary[Vector2i, bool]:
 		if changed.has(Vector2i(key.x, key.y)):
 			sprite_shears.erase(key)
 	for tile in changed:
+		for axis in 2:
+			lane_receivers.invalidate(Vector3i(tile.x,tile.y,axis))
 		for axis in 4:
 			var key := Vector3i(tile.x, tile.y, axis)
 			roads.erase(key)
@@ -60,7 +75,25 @@ func sync_geometry(city: CityState) -> Dictionary[Vector2i, bool]:
 	return changed
 
 
+func maximum_surface_height(city: CityState, command: CityStaticCommand) -> float:
+	var order := command.depth_order
+	if not _surface_heights.has(order):
+		_surface_heights[order] = {}
+	var heights := _surface_heights[order]
+	var art := posmod(command.sprite_id, 500)
+	if not heights.has(art):
+		heights[art] = CitySurfaceOcclusion.maximum_height(city, command)
+	return heights[art]
+
+
+func ground_supports(city: CityState, tile: Vector2i, depth: int) -> PackedInt32Array:
+	if not _ground_supports.has(tile):
+		_ground_supports[tile] = CityLifeCanvas._ground_supports(city, tile, depth)
+	return _ground_supports[tile]
+
+
 func clear_surfaces() -> void:
+	lane_receivers.clear()
 	surfaces.clear()
 	visible_roads.clear()
 

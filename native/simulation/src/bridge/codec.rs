@@ -53,6 +53,136 @@ impl NativeCityArrays {
         sc2k_sim::sim::signature::masked_bytes(flags.as_slice(), mask as u8)
     }
 
+    /// Gather a read-only achievement snapshot in tile order.
+    #[func]
+    #[allow(clippy::too_many_arguments)]
+    fn achievement_stats(
+        buildings: PackedByteArray,
+        flags: PackedByteArray,
+        zones: PackedByteArray,
+        altitudes: PackedInt32Array,
+        fire: PackedByteArray,
+        edge: i64,
+        fire_edge: i64,
+        rules: PackedInt32Array,
+        details: bool,
+    ) -> VarDictionary {
+        let mut result = VarDictionary::new();
+        let Ok(edge) = usize::try_from(edge) else {
+            return result;
+        };
+        let Ok(fire_edge) = usize::try_from(fire_edge) else {
+            return result;
+        };
+        let [
+            first,
+            last_zone,
+            park_small,
+            park_big,
+            tree_first,
+            tree_last,
+            hall,
+            water,
+            watered,
+            zone_mask,
+            height_mask,
+        ] = rules.as_slice()
+        else {
+            return result;
+        };
+        let length = buildings.len();
+        if edge == 0
+            || edge.checked_mul(edge) != Some(length)
+            || flags.len() != length
+            || zones.len() != length
+            || altitudes.len() != length
+            || (fire_edge != 0 && (!edge.is_multiple_of(fire_edge) || fire_edge.checked_mul(fire_edge) != Some(fire.len())))
+        {
+            return result;
+        }
+        let flags = flags.as_slice();
+        let zones = zones.as_slice();
+        let altitudes = altitudes.as_slice();
+        let fire = fire.as_slice();
+        let scale = edge / fire_edge.max(1);
+        let mut zoning = vec![0_u8; length];
+        let mut counts = [0_i32; 256];
+        let mut zone_counts = [0_i32; 3];
+        let mut homes = Vec::new();
+        let mut parks = Vec::new();
+        let mut trees = Vec::new();
+        let mut heights = VarDictionary::new();
+        let mut wet_heights = VarDictionary::new();
+        let mut land = 0_i64;
+        let mut developed = 0_i64;
+        let mut covered = 0_i64;
+        let mut town_hall = -1_i64;
+        for (index, &tile) in buildings.as_slice().iter().enumerate() {
+            let id = i32::from(tile);
+            let cell_flags = i32::from(flags[index]);
+            counts[tile as usize] += 1;
+            land += i64::from(cell_flags & water == 0);
+            if id == *park_small || id == *park_big {
+                parks.push(index as i32);
+                continue;
+            }
+            if (*tree_first..=*tree_last).contains(&id) {
+                trees.push(index as i32);
+            }
+            if id == *hall && town_hall < 0 {
+                town_hall = index as i64;
+            }
+            if id < *first {
+                continue;
+            }
+            developed += 1;
+            let zone_type = i32::from(zones[index]) & zone_mask;
+            let zone = if id <= *last_zone && (1..=6).contains(&zone_type) {
+                (zone_type + 1) / 2
+            } else {
+                0
+            };
+            zoning[index] = zone as u8;
+            if zone > 0 {
+                zone_counts[zone as usize - 1] += 1;
+            }
+            if !details {
+                continue;
+            }
+            let height = altitudes[index] & height_mask;
+            if zone == 1 {
+                homes.push(index as i32);
+                let count = heights.get(height).map_or(0, |value| value.to::<i64>());
+                heights.set(height, count + 1);
+            }
+            if cell_flags & watered != 0 {
+                let count = wet_heights.get(height).map_or(0, |value| value.to::<i64>());
+                wet_heights.set(height, count + 1);
+            }
+            if fire_edge != 0 {
+                let cell = index / edge / scale * fire_edge + index % edge / scale;
+                covered += i64::from(fire[cell] >= 128);
+            }
+        }
+        result.set("zoning", &PackedByteArray::from(zoning.as_slice()));
+        for (key, values) in [
+            ("counts", counts.as_slice()),
+            ("zone_counts", zone_counts.as_slice()),
+            ("homes", homes.as_slice()),
+            ("parks", parks.as_slice()),
+            ("trees", trees.as_slice()),
+        ] {
+            result.set(key, &PackedInt32Array::from(values));
+        }
+        result.set("dry", land);
+        result.set("developed", developed);
+        result.set("covered", covered);
+        result.set("town_hall", town_hall);
+        result.set("heights", &heights);
+        result.set("wet_heights", &wet_heights);
+        result
+    }
+
     /// Occupied RCI anchors replaced by abandoned lots in one committed XBLD plane.
     #[func]
     fn abandoned_anchors(before: PackedByteArray, after: PackedByteArray, zones: PackedByteArray, corner: i64) -> PackedInt32Array {
