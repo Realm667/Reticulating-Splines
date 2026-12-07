@@ -26,6 +26,7 @@ func _run() -> void:
 	_test_speed_keys()
 	_test_tool_and_zoom_keys()
 	_test_camera_keys()
+	_test_city_keyboard_response()
 	_test_menu_hints_and_rebinding()
 	_test_focus_and_extras()
 	_test_mouse_buttons()
@@ -33,10 +34,11 @@ func _run() -> void:
 	_test_held_tools()
 	_test_shift_click_queries()
 	await _test_button_help()
+	_test_console_cheat_command()
 
 	main.queue_free()
 	await process_frame
-	print("PASS: control dispatch for speed, tools, camera, menus, rebinding, mouse buttons, held tools, and button help")
+	print("PASS: control dispatch, immediate keyboard response, and explicit console cheats")
 	quit()
 
 
@@ -101,6 +103,76 @@ func _test_camera_keys() -> void:
 	main.camera_input.input(_key(KEY_LEFT, false))
 	assert(motion.held_direction() == Vector2.RIGHT)
 	main.camera_input.input(_key(KEY_D, false))
+
+
+func _test_city_keyboard_response() -> void:
+	var motion := main.view_state.camera_motion
+	main.view_state.camera_tap = Vector2.ZERO
+	for pair in [[KEY_LEFT, Vector2.LEFT], [KEY_RIGHT, Vector2.RIGHT], [KEY_A, Vector2.LEFT], [KEY_D, Vector2.RIGHT]]:
+		var key: Key = pair[0]
+		_send_city_key(key, true)
+		assert(motion.held_direction() == pair[1], "%s must pan on the initial press" % OS.get_keycode_string(key))
+		_send_city_key(key, false)
+		assert(motion.held_direction() == Vector2.ZERO, "The release must end the camera hold")
+
+	var center := main.map_view.source_center
+	_send_city_key(KEY_D, true)
+	_send_city_key(KEY_D, false)
+	main.camera_input.update_keyboard_camera(1.0 / 60.0)
+	assert(main.map_view.source_center.x > center.x, "A quick tap moves the camera even if released before the frame")
+
+	var bindings := ControlBindings.defaults()
+	main.preferences.control_bindings = bindings
+	for key: Key in [KEY_A, KEY_D, KEY_C, KEY_T, KEY_F, KEY_G, KEY_H, KEY_V, KEY_B, KEY_N, KEY_U, KEY_M, KEY_I, KEY_O, KEY_P]:
+		var binding := ControlBinding.key(key)
+		for action in bindings.conflicts(binding, "camera_right"):
+			bindings.remove_binding(action, binding)
+		bindings.add("camera_right", binding)
+		_send_city_key(key, true)
+		assert(motion.held_direction() == Vector2.RIGHT, "Remapped %s must pan immediately" % OS.get_keycode_string(key))
+		_send_city_key(key, false)
+		assert(motion.held_direction() == Vector2.ZERO)
+		bindings.remove_binding("camera_right", binding)
+	main.preferences.control_bindings = ControlBindings.defaults()
+	main.view_state.camera_tap = Vector2.ZERO
+
+	_send_city_key(KEY_G, true)
+	assert(main.city_dialogs.graph_window.visible, "G must open the graphs on the initial press")
+	main.city_dialogs.graph_window.hide()
+	_send_city_key(KEY_G, false)
+
+
+func _send_city_key(key: Key, pressed: bool) -> void:
+	var event := _key(key, pressed)
+	if key >= KEY_A and key <= KEY_Z:
+		event.unicode = key - KEY_A + 97
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _test_console_cheat_command() -> void:
+	var city := main.document_state.city
+	var funds := city.funds()
+	assert(CityDebugActions.set_no_disasters(city, true).ok)
+	for key: Key in [KEY_C, KEY_A, KEY_S, KEY_S]:
+		_send_city_key(key, true)
+		_send_city_key(key, false)
+	assert(city.funds() == funds, "Typing a cheat on the city map must only run normal shortcuts")
+
+	var console := main.console_window
+	console.open()
+	console.input.text = "cheat"
+	console.submit()
+	assert(ConsoleLog.entries_since(0)[-1].text.contains("imacheat"))
+	console.input.text = "cheat CASS"
+	console.submit()
+	assert(city.funds() == funds + 250)
+	main.coop.session.active = true
+	console.input.text = "cheat cass"
+	console.submit()
+	assert(city.funds() == funds + 250, "The console must reject cheats in multiplayer")
+	main.coop.session.active = false
+	console.hide()
 
 
 func _test_menu_hints_and_rebinding() -> void:

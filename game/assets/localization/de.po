@@ -27156,6 +27156,9 @@ msgstr "Router verweigert UPnP – automatische Portfreigaben für diesen PC erl
 
 #. Supplementary desktop cheat feedback; AI-assisted translation.
 #: src/application/classic_cheats.gd
+msgid "Run a single-player cheat: cheat <code>."
+msgstr "Einen Einzelspieler-Cheat ausführen: cheat <code>."
+
 msgid "Cheat activated: %s"
 msgstr "Cheat aktiviert: %s"
 

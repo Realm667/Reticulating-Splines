@@ -30112,6 +30112,9 @@ msgstr "O roteador recusou UPnP — permita o encaminhamento automático de port
 
 #. Supplementary desktop cheat feedback; AI-assisted translation.
 #: src/application/classic_cheats.gd
+msgid "Run a single-player cheat: cheat <code>."
+msgstr "Execute um código de trapaça no modo de um jogador: cheat <code>."
+
 msgid "Cheat activated: %s"
 msgstr "Truque ativado: %s"
 

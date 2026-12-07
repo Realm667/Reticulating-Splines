@@ -38423,6 +38423,9 @@ msgstr "Il router ha rifiutato UPnP: consenti l’inoltro automatico delle porte
 
 #. Supplementary desktop cheat feedback; AI-assisted translation.
 #: src/application/classic_cheats.gd
+msgid "Run a single-player cheat: cheat <code>."
+msgstr "Esegui un trucco in giocatore singolo: cheat <code>."
+
 msgid "Cheat activated: %s"
 msgstr "Trucco attivato: %s"
 

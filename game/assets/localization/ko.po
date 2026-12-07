@@ -8332,6 +8332,9 @@ msgstr "라우터가 UPnP를 거부했습니다 — 이 컴퓨터의 자동 포�
 
 #. Supplementary desktop cheat feedback; AI-assisted translation.
 #: src/application/classic_cheats.gd
+msgid "Run a single-player cheat: cheat <code>."
+msgstr "싱글플레이 치트를 실행합니다: cheat <code>."
+
 msgid "Cheat activated: %s"
 msgstr "치트 활성화: %s"
 
