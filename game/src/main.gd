@@ -144,6 +144,7 @@ func _ready() -> void:
 	console_window.commands.version_details = assets.graphics_diagnostics
 	scripting.apply_command_line(OS.get_cmdline_args() + OS.get_cmdline_user_args())
 	remote_api.attach_console(console_window.commands)
+	classic_cheats.attach_console(console_window.commands)
 
 	if asset_state.reference_root.is_empty():
 		asset_state.reference_root = DataPack.default_folder()
@@ -193,7 +194,6 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_DPI_CHANGE:
 		settings.apply_ui_scale()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		classic_cheats.reset_input()
 		effects_audio.handle_application_focus_out()
 		current_tool.hold_tool(ApplicationCurrentTool.NO_TOOL)
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
@@ -239,9 +239,6 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if photo_mode != null and photo_mode.active:
-		return
-	if classic_cheats.input(event):
-		get_viewport().set_input_as_handled()
 		return
 	camera_input.input(event)
 

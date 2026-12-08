@@ -1,16 +1,9 @@
 # Desktop cheat codes
 
-Type a code directly while the singleplayer city view has focus. No console,
-input box or Enter key is needed. Case does not matter. Text fields, dialogs,
-the main menu and multiplayer sessions do not accept city cheat input.
-SCURK also recognizes `vaudeville` while a singleplayer city is loaded.
-
-An ambiguous first letter waits up to 400 ms for another letter. Subsequent
-letters can be up to 1.6 seconds apart. An incomplete sequence returns its
-keys to the ordinary shortcuts; a held key returns to movement on repeat.
-Clicking, losing focus, changing cities or entering multiplayer cancels the
-sequence. This prevents a complete code from opening intermediate shortcut
-windows or moving the camera. An invalid sequence does not execute a cheat.
+With a single-player city loaded, open **Windows > Console** and enter
+`cheat <code>`, for example `cheat imacheat`. Press Enter to submit it.
+Case does not matter. Enter `cheat` by itself to list the supported codes.
+City and editor shortcuts respond immediately while the console is closed.
 
 ## Consolidated behavior in Reticulating Splines
 
@@ -19,7 +12,7 @@ windows or moving the camera. An invalid sequence does not execute a cheat.
 | `cass` | Add $250. With random disasters enabled, a 15% roll attempts a firestorm. |
 | `fund` | Offer a $10,000 bond at 25% interest. Confirmation is required. The ordinary limit of 50 bonds and signed funds range remain enforced. |
 | `imacheat`, `buddamus`, `torg`, `porntipsguzzardo`, `pirntopsguzzardo` | Add $500,000 and unlock inventions and rewards through the existing debug action. |
-| `pirn`, then `topsguzzardo` | Two-part Macintosh spelling of the same jackpot. The map/status-bar clicking requirement is omitted. |
+| `pirn`, then `topsguzzardo` | Two-part Macintosh spelling of the same jackpot, submitted as two console commands. |
 | `ardo` | Add another $500,000 after a jackpot in this city session. Loading another city or entering multiplayer clears this permission. |
 | `priscilla`, `oivaizmir` | Open the existing Debug window. Repeating the action never closes it. |
 | `damn`, `darn`, `heck` | Fill eligible residential 2×2 sites with churches. Sites must be level, dry and free of labels/disasters; vacant sites, trees and 1×1 homes qualify. Larger buildings are preserved to avoid splitting their footprints. |
@@ -35,7 +28,7 @@ The animations are new renditions of the Easter eggs, not extracted original
 animation sequences. They do not create map objects or saved data. There is at
 most one animation, and changing the city or entering multiplayer removes it.
 Explicit disaster codes follow the existing disaster commands, including their
-site requirements. A status message reports success or unavailability.
+site requirements. The console reports success or unavailability.
 
 There is one consolidated behavior per code, independent of the selected theme.
 In particular, `cass` uses the Windows/Mac $250 value, not DOS 1.10's $2,500.

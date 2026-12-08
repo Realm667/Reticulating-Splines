@@ -28747,6 +28747,9 @@ msgstr "El router rechazó UPnP: permite la apertura automática de puertos para
 
 #. Supplementary desktop cheat feedback; AI-assisted translation.
 #: src/application/classic_cheats.gd
+msgid "Run a single-player cheat: cheat <code>."
+msgstr "Ejecuta un truco para un jugador: cheat <code>."
+
 msgid "Cheat activated: %s"
 msgstr "Truco activado: %s"
 

@@ -5,64 +5,12 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 
-func _key(letter: String, pressed := true) -> InputEventKey:
-	var event := InputEventKey.new()
-	event.unicode = letter.unicode_at(0)
-	event.keycode = letter.to_upper().unicode_at(0)
-	event.physical_keycode = event.keycode
-	event.pressed = pressed
-	return event
-
-
 func _run() -> void:
-	_check_input()
 	_check_singleplayer()
 	_check_bonds()
 	_check_churches()
-	print("PASS: direct desktop cheat input, multiplayer rejection, safe bonds and church footprints")
+	print("PASS: multiplayer cheat rejection, safe bonds and church footprints")
 	quit()
-
-
-func _check_input() -> void:
-	for code in ClassicCheatInput.CODES:
-		var input := ClassicCheatInput.new()
-		var matches: Array[String] = []
-		var now := 1
-		for letter in code.to_upper():
-			assert(input.feed(_key(letter), now))
-			if not input.completed.is_empty():
-				matches.append(input.completed)
-			input.feed(_key(letter, false), now + 10)
-			now += 100
-		assert(matches == [code] or (code == "pirntopsguzzardo" and matches == ["pirn", "topsguzzardo"]))
-		assert(input.released.is_empty(), "Successful codes must not trigger shortcuts")
-	for code in ["vers", "memy", "test", "porn", "klatu verata nictu", "joke", "hell"]:
-		var input := ClassicCheatInput.new()
-		for letter in code:
-			input.feed(_key(letter), 1)
-			assert(input.completed.is_empty())
-	var input := ClassicCheatInput.new()
-	assert(input.feed(_key("g"), 100))
-	assert(input.feed(_key("g", false), 120))
-	input.expire(100 + ClassicCheatInput.FIRST_KEY_MSEC)
-	assert(input.released.size() == 2 and input.released[0].pressed and not input.released[1].pressed)
-	input.clear()
-	assert(input.feed(_key("d"), 0))
-	var held := _key("d")
-	held.echo = true
-	assert(not input.feed(held, 100) and input.released.size() == 1)
-	input.clear()
-	assert(input.feed(_key("c"), 0))
-	assert(not input.feed(_key("x"), 50) and input.buffer.is_empty() and input.released.size() == 1)
-	input.clear()
-	var modified := _key("c")
-	modified.ctrl_pressed = true
-	assert(not input.feed(modified, 0) and input.pending.is_empty())
-	assert(not input.feed(_key("c"), 0, true), "Only vaudeville is a SCURK code")
-	assert(input.feed(_key("v"), 0, true))
-	input.clear()
-	input.expire(9999)
-	assert(input.released.is_empty(), "Focus changes discard pending keys")
 
 
 func _check_singleplayer() -> void:

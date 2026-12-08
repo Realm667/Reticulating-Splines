@@ -861,7 +861,7 @@ func _test_classic_cheats(main: CityApplication) -> bool:
 	var session := main.coop.session
 	var guarded := misc.decoded_payload.duplicate()
 	session.active = true
-	for code in ClassicCheatInput.CODES:
+	for code in ApplicationClassicCheats.CODES:
 		assert(not cheats.execute(code), "Multiplayer must reject " + code)
 	assert(not cheats.confirm_bond(city.document))
 	assert(misc.decoded_payload == guarded)

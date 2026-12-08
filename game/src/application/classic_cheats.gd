@@ -1,16 +1,19 @@
 class_name ApplicationClassicCheats
 extends RefCounted
-## Desktop codes are local input, never multiplayer commands or chat messages.
+## Classic codes entered explicitly in the local console.
 
 const Disasters = preload("res://src/simulation/disasters/disaster_start_phase.gd")
 const JACKPOTS: PackedStringArray = ["imacheat", "buddamus", "torg", "porntipsguzzardo", "pirntopsguzzardo"]
+const CODES: PackedStringArray = [
+	"cass", "fund", "imacheat", "buddamus", "torg", "porntipsguzzardo", "pirntopsguzzardo",
+	"pirn", "topsguzzardo", "ardo", "damn", "darn", "heck", "priscilla", "oivaizmir",
+	"gilmartin", "noah", "moses", "mrsoleary", "gomorrah", "uspa87419", "vaudeville",
+]
 
 var app: CityApplication
-var recognizer := ClassicCheatInput.new()
 var _document: Sc2File
 var _jackpot := false
 var _mac_prefix := false
-var _scope := ""
 var _bond: ConfirmationDialog
 var _effect: ClassicEasterEgg
 
@@ -23,17 +26,15 @@ func allowed() -> bool:
 	return ClassicCheatActions.allowed(app.document_state.current_document, app.coop.session, app.coop.mirrored)
 
 
-func reset_input() -> void:
-	recognizer.clear()
-	_scope = ""
+func attach_console(commands: ConsoleCommands) -> void:
+	commands.register("cheat", "cheat <code>", _command)
 
 
-func _sync_document() -> void:
+func process() -> void:
 	if _document != app.document_state.current_document or not allowed():
 		_document = app.document_state.current_document
 		_jackpot = false
 		_mac_prefix = false
-		reset_input()
 		if is_instance_valid(_bond):
 			_bond.queue_free()
 			_bond = null
@@ -42,54 +43,16 @@ func _sync_document() -> void:
 			_effect = null
 
 
-func _input_scope() -> String:
-	if not allowed() or not DisplayServer.window_is_focused():
-		return ""
-	var focus := app.get_viewport().gui_get_focus_owner()
-	if focus is LineEdit or focus is TextEdit:
-		return ""
-	if app.scurk_editor != null and app.scurk_editor.visible:
-		for window in app.get_viewport().get_embedded_subwindows():
-			if window.visible:
-				return ""
-		return "scurk"
-	return "city" if app.camera_input.camera_keys_allowed() else ""
-
-
-func process() -> void:
-	_sync_document()
-	if recognizer.buffer.is_empty():
-		return
-	var scope := _input_scope()
-	if scope.is_empty() or scope != _scope:
-		reset_input()
-		return
-	recognizer.expire(Time.get_ticks_msec())
-	_replay()
-
-
-func input(event: InputEvent) -> bool:
-	_sync_document()
-	var scope := _input_scope()
-	if scope.is_empty():
-		reset_input()
-		return false
-	if scope != _scope:
-		reset_input()
-		_scope = scope
-	if event is InputEventMouseButton:
-		reset_input()
-		return false
-	if not event is InputEventKey:
-		return false
-	var handled := recognizer.feed(event, Time.get_ticks_msec(), scope == "scurk")
-	_replay()
-	if not recognizer.completed.is_empty():
-		var code := recognizer.completed
-		recognizer.completed = ""
-		var ok := execute(code)
-		_feedback(code, ok)
-	return handled
+func _command(words: PackedStringArray) -> String:
+	if words.is_empty():
+		return tr("Run a single-player cheat: cheat <code>.") + "\n" + ", ".join(CODES)
+	if words.size() != 1:
+		return tr("Run a single-player cheat: cheat <code>.")
+	var code := words[0].to_lower()
+	var in_editor := app.scurk_editor != null and app.scurk_editor.visible
+	var in_menu := app.main_menu != null and app.main_menu.visible
+	var ok := not in_menu and (not in_editor or code == "vaudeville") and execute(code)
+	return (tr("Cheat activated: %s") if ok else tr("Cheat unavailable: %s")) % code
 
 
 func _feedback(code: String, ok: bool) -> void:
@@ -98,23 +61,8 @@ func _feedback(code: String, ok: bool) -> void:
 		app.city_status_bar.show_notice(message, true)
 
 
-func _replay() -> void:
-	var events := recognizer.released.duplicate()
-	recognizer.released.clear()
-	for event: InputEventKey in events:
-		if _input_scope() != _scope:
-			reset_input()
-			return
-		if not event.pressed:
-			app.camera_input.input(event)
-		elif _scope == "scurk":
-			app.scurk_editor.handle_shortcut(event)
-		elif not app.controls.press_hold_key(event):
-			app.controls.handle_key(event)
-
-
 func execute(raw_code: String) -> bool:
-	_sync_document()
+	process()
 	if not allowed() or app.document_state.city == null:
 		return false
 	var code := raw_code.strip_edges().to_lower()

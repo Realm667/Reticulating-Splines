@@ -38975,6 +38975,9 @@ msgstr "Le routeur refuse UPnP : autorisez la redirection automatique de port po
 
 #. Supplementary desktop cheat feedback; AI-assisted translation.
 #: src/application/classic_cheats.gd
+msgid "Run a single-player cheat: cheat <code>."
+msgstr "Exécuter un code de triche en solo : cheat <code>."
+
 msgid "Cheat activated: %s"
 msgstr "Code activé : %s"
 

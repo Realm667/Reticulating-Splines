@@ -8668,6 +8668,10 @@ msgstr ""
 
 #. Supplementary desktop cheat feedback; AI-assisted translation.
 #: src/application/classic_cheats.gd
+msgid "Run a single-player cheat: cheat <code>."
+msgstr ""
+
+#: src/application/classic_cheats.gd
 msgid "Cheat activated: %s"
 msgstr ""
 
