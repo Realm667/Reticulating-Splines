@@ -12867,3 +12867,27 @@ msgstr ""
 #. Construction confirmation dialog.
 msgid "The %d-tile route costs $%s and remains if you cancel."
 msgstr ""
+
+#. Background city graphics preparation.
+msgid "%s: %d / %d areas"
+msgstr ""
+
+#. Background city graphics preparation.
+msgid "Scanning streets…"
+msgstr ""
+
+#. Background city graphics preparation.
+msgid "%d / %d streets"
+msgstr ""
+
+#. Visual Enhancements, traffic and movement visibility.
+msgid "Figures appear on connected streets in the City view at 50% zoom or closer."
+msgstr ""
+
+#. Water supply map tooltip.
+msgid "Buildings add their own plumbing when they develop."
+msgstr ""
+
+#. Water supply map tooltip.
+msgid "Check pipe continuity, pump power and available capacity."
+msgstr ""

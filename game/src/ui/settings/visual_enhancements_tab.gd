@@ -95,6 +95,8 @@ const HINTS := {
 	"cloud_mode": "Automatic follows the weather. Choose Cumulus for puffy clouds, Stratus for low sheets, Altostratus for higher sheets, Cirrus for wisps, Cirrocumulus for small cloudlets, or Fog for ground-level clouds. Fog fades above low terrain, leaving hilltops clear. Fixed types stay selected during rain, snow and storms.",
 	"cloud_density": "Amount of aerial cloud coverage. Fog has its own coverage setting. Rain, snow and storms keep minimum cloud coverage, even at 0%.",
 	"cloud_speed": "Multiplier for cloud and fog movement. 1× is the standard speed; 0× stops movement.",
+	"life_cars_enabled": "Figures appear on connected streets in the City view at 50% zoom or closer.",
+	"life_people_enabled": "Figures appear on connected streets in the City view at 50% zoom or closer.",
 	"life_car_amount": "Decorative car density. 1× is the standard amount; does not change simulated traffic.",
 	"life_people_amount": "Decorative pedestrian density. 1× is the standard amount; does not change population.",
 	"night_light_strength": "Brightness of building and vehicle lights. 100% uses the original brightness; 0% turns the lights off without changing night colors.",

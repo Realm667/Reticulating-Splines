@@ -172,6 +172,8 @@ func _run() -> void:
 	assert(not main.city_toolbar.regenerate_button.visible)
 	assert(main.city_toolbar.toolbar_buttons[CityToolIds.Group.ROADS].visible)
 	assert(not main.city_toolbar.hold_menu.visible, "Starting a city does not force a tool menu open")
+	assert(ExpandedRules.enabled(main.document_state.current_document))
+	await _test_power_menu_after_founding(main)
 	main.new_city.open_new_city_dialog()
 	main.new_city.make_new_city_preview()
 	main.new_city.cancel_new_city()
@@ -189,6 +191,37 @@ func _run() -> void:
 	await process_frame
 	print("New City workflow checks passed")
 	quit()
+
+
+func _test_power_menu_after_founding(main: CityApplication) -> void:
+	main.city_dialogs.newspaper_dialog.hide()
+	await process_frame
+	var toolbar := main.city_toolbar
+	var button := toolbar.toolbar_buttons[CityToolIds.Group.POWER]
+	var motion := InputEventMouseMotion.new()
+	motion.position = button.get_global_transform_with_canvas() * (button.size / 2.0)
+	Input.parse_input_event(motion)
+	await process_frame
+	var press := InputEventMouseButton.new()
+	press.position = motion.position
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	# The headless display may update the button mask without routing to GUI.
+	Input.parse_input_event(press)
+	if toolbar._hold_group < 0:
+		root.push_input(motion, true)
+		root.push_input(press, true)
+	await create_timer(CityToolbar.HOLD_SECONDS + 0.1, true, false, true).timeout
+	assert(toolbar.hold_menu.visible, "Holding Power must open the menu after founding an Expanded city")
+	var release := press.duplicate() as InputEventMouseButton
+	release.pressed = false
+	Input.parse_input_event(release)
+	await process_frame
+	assert(toolbar.hold_menu.visible, "Releasing Power must leave the plant menu open")
+	var coal := toolbar.child_tool_buttons[CityToolIds.Power.COAL] as Button
+	assert(coal != null and not coal.disabled, "A newly founded city can select a coal plant")
+	coal.pressed.emit()
+	assert(main.tool_state.selected_subtool == CityToolIds.Power.COAL and not toolbar.hold_menu.visible)
 
 
 func _assert_editor_controls(main: Node, expected: bool) -> void:

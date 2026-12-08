@@ -40,6 +40,7 @@ var _receiver_keys: Array[Vector2i] = []
 var _receiver_grid_dirty := true
 var texture_bytes := 0
 var texture_budget := MAX_TEXTURE_BYTES
+var discovery_started := false
 var discovery_active := false
 var discovery_indices := PackedInt32Array()
 var discovery_cursor := 0
@@ -112,6 +113,7 @@ func reset() -> void:
 	_collection_indices.clear()
 	_collection_points.clear()
 	_collection_tiles.clear()
+	discovery_started = false
 	discovery_active = false
 	discovery_indices.clear()
 	discovered.clear()
@@ -699,6 +701,7 @@ func start_visible_fades(view: Rect2) -> void:
 
 
 func begin_city_discovery(city: CityState) -> void:
+	discovery_started = true
 	discovery_indices = CityLifePaths.candidate_indices(city, Vector2i.ZERO, Vector2i.ONE * (city.map_size - 1))
 	discovery_cursor = 0
 	discovered.clear()

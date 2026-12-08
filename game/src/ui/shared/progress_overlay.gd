@@ -72,7 +72,10 @@ func _position_above_footer(footer: Control) -> void:
 # show `fraction` from 0 to 1. a negative fraction shows unknown progress
 func show_progress(title: String, detail: String, fraction: float) -> void:
 	title_label.text = title
-	if not bottom_strip:
+	if bottom_strip:
+		if not detail.is_empty() and title != detail:
+			title_label.text = "%s · %s" % [title, detail]
+	else:
 		detail_label.text = detail
 	bar.indeterminate = fraction < 0.0
 	bar.show_percentage = fraction >= 0.0 and not bottom_strip
@@ -81,13 +84,13 @@ func show_progress(title: String, detail: String, fraction: float) -> void:
 		bar.value = clampf(fraction, 0.0, 1.0)
 
 	if bottom_strip:
-		if is_instance_valid(_footer):
-			_position_above_footer(_footer)
 		if not visible:
 			_next_preparation_message()
 			message_timer.start()
 		else:
 			_update_preparation_detail()
+		if is_instance_valid(_footer):
+			_position_above_footer(_footer)
 	show()
 
 
@@ -116,4 +119,4 @@ func _next_preparation_message() -> void:
 
 func _update_preparation_detail() -> void:
 	var message: String = PREPARATION_MESSAGES[message_index]
-	detail_label.text = message if bar.indeterminate else "%s %d %%" % [message, floori(bar.value * 100.0)]
+	detail_label.text = message if bar.indeterminate else "%s · %d %%" % [message, floori(bar.value * 100.0)]

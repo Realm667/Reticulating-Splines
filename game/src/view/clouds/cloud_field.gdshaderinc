@@ -41,14 +41,24 @@ float cloud_size(vec2 id) {
 }
 
 #ifndef CITY_CACHED_CLOUD_SHADOWS
+vec3 cloud_atlas_sample(vec2 quadrant, vec2 uv, vec2 atlas_size, float lod) {
+	vec2 cell_size = atlas_size * 0.5;
+	vec2 edge_pixels = min(uv, 1.0 - uv) * cell_size;
+	// Each variant has its own transparent border. Keep coarse mip footprints
+	// inside that border, including odd-sized levels in non-power-of-two atlases.
+	float safe_lod = max(0.0, log2(max(1.0, min(edge_pixels.x, edge_pixels.y) * 0.5)));
+	vec2 inset_uv = clamp(uv, 0.5 / cell_size, 1.0 - 0.5 / cell_size);
+	return vec3((quadrant + inset_uv) * 0.5, min(lod, safe_lod));
+}
+
 vec4 cloud_sample_projected(vec2 grid_position, float softness, float map_edge, vec2 dx, vec2 dy) {
 	// Use the projected footprint before cell selection diverges. Implicit
 	// derivatives inside the search can pick unrelated atlas mip levels.
 	vec2 sky_dx = dx.x * cloud_projection.xy + dx.y * cloud_projection.zw;
 	vec2 sky_dy = dy.x * cloud_projection.xy + dy.y * cloud_projection.zw;
 	float footprint = max(length(sky_dx), length(sky_dy));
-	float atlas_side = float(textureSize(cloud_field, 0).x) * 0.5;
-	float base_lod = log2(max(footprint * atlas_side / (cloud_span / 3.0), 0.001));
+	vec2 atlas_size = vec2(textureSize(cloud_field, 0));
+	float base_lod = log2(max(footprint * atlas_size.x * 0.5 / (cloud_span / 3.0), 0.001));
 	if (!cloud_enabled || cloud_density <= 0.0
 		|| (softness < 0.0 ? cloud_appearance.z : cloud_appearance.w) <= 0.0) { return vec4(0.0); }
 	vec2 wrapped_drift = mod(cloud_drift, vec2(cloud_span));
@@ -89,14 +99,16 @@ vec4 cloud_sample_projected(vec2 grid_position, float softness, float map_edge, 
 			if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) { continue; }
 			float variant = floor(cloud_hash(id + vec2(13.0, 19.0)) * 4.0);
 			vec2 quadrant = vec2(mod(variant, 2.0), floor(variant * 0.5));
-			vec2 atlas_uv = (quadrant + uv) * 0.5;
 			float lod = softness < 0.0 ? max(base_lod - log2(size_factor), 0.0) : softness;
-			vec4 cloud = textureLod(cloud_field, atlas_uv, lod);
+			vec3 sample_at = cloud_atlas_sample(quadrant, uv, atlas_size, lod);
+			vec4 cloud = textureLod(cloud_field, sample_at.xy, sample_at.z);
 			// A uniform branch keeps steady weather at one atlas lookup. Blend
 			// premultiplied silhouettes only during a coherent two-type front.
 			if (cloud_type_blend > 0.0) {
-				float next_lod = max(lod + log2(float(textureSize(cloud_field_next, 0).x) / float(textureSize(cloud_field, 0).x)), 0.0);
-				vec4 incoming = textureLod(cloud_field_next, atlas_uv, next_lod);
+				vec2 next_size = vec2(textureSize(cloud_field_next, 0));
+				float next_lod = max(lod + log2(next_size.x / atlas_size.x), 0.0);
+				vec3 incoming_at = cloud_atlas_sample(quadrant, uv, next_size, next_lod);
+				vec4 incoming = textureLod(cloud_field_next, incoming_at.xy, incoming_at.z);
 				float alpha = mix(cloud.a, incoming.a, cloud_type_blend);
 				cloud.rgb = mix(cloud.rgb * cloud.a, incoming.rgb * incoming.a, cloud_type_blend) / max(alpha, 0.001);
 				cloud.a = alpha;

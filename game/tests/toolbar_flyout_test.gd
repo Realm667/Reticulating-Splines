@@ -83,6 +83,7 @@ func _run() -> void:
 func _check_hold(button: Button, outside: Vector2) -> void:
 	var point := button.get_global_rect().get_center()
 	await _mouse_button(point, true)
+	button.mouse_exited.emit() # Layout may change hover without moving the pointer.
 	await create_timer(CityToolbar.HOLD_SECONDS + 0.08, true, false, true).timeout
 	assert(toolbar.hold_menu.visible, "Holding a category opens its submenu")
 	await _mouse_button(point, false)

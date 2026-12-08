@@ -94,8 +94,17 @@ func process(delta: float) -> void:
 			_resume_published_canvas = true
 			canvas.hide()
 		return
+	var gpu := DisplayServer.get_name() != "headless" and CityRegionCache.gpu_supported(app.preferences.city_renderer)
+	if canvas != null and canvas.gpu_enabled != gpu:
+		canvas.hide()
+		# Remove the old light pass immediately when switching renderers.
+		canvas.get_parent().remove_child(canvas)
+		canvas.queue_free()
+		canvas = null
+		_resume_published_canvas = false
 	if canvas == null:
 		canvas = CityLifeCanvas.new()
+		canvas.gpu_enabled = gpu
 		canvas.name = "CityLife"
 		map.add_child(canvas)
 		map.layers._sync_base_nodes()

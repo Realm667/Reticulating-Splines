@@ -70,8 +70,43 @@ func _run() -> void:
 	await _check_hd_subpixel_motion(4)
 	await _check_hd_subpixel_motion(1, true)
 	await _check_hd_subpixel_motion(2, true)
+	await _check_renderer_switch()
 	print("PASS: GPU city-life colors, transparent background, cloud shadows and environment lighting")
 	quit()
+
+
+func _check_renderer_switch() -> void:
+	var app := (load("res://main.tscn") as PackedScene).instantiate() as CityApplication
+	preload("res://tests/support/app_fixture.gd").configure(app, true)
+	root.add_child(app)
+	await process_frame
+	app.set_process(false)
+	app.main_menu.city_background.set_process(false)
+	var city := load("res://tests/city_life_test.gd").fixture() as CityState
+	assert(app.city_session.activate_document(city.document))
+	app.frame.select_speed(GameSpeedController.Speed.PAUSED)
+	app.preferences.city_renderer = "gpu"
+	app.preferences.visual_enhancements.life_cars_enabled = true
+	app.preferences.visual_enhancements.life_people_enabled = true
+	app.map_view.zoom_factor = 1.0
+	app.map_view.center_on_tile(Vector2i(64, 64))
+	var deadline := Time.get_ticks_msec() + 15000
+	while app.city_life.canvas == null and Time.get_ticks_msec() < deadline:
+		app.frame.process(0.016)
+		await process_frame
+	var first := app.city_life.canvas
+	assert(first != null and first.gpu_enabled, "The built city must publish the GPU city-life canvas")
+	app.preferences.city_renderer = "cpu"
+	app.city_life.process(0.1)
+	assert(app.city_life.canvas != first and not app.city_life.canvas.gpu_enabled,
+		"The CPU renderer must also switch decorative vehicle and pedestrian artwork")
+	assert(not first.is_inside_tree() and app.city_life.canvas.is_inside_tree())
+	app.preferences.city_renderer = "gpu"
+	app.city_life.process(0.1)
+	assert(app.city_life.canvas.gpu_enabled)
+	app.queue_free()
+	await process_frame
+	print("PASS: renderer switching includes decorative vehicles and pedestrians")
 
 
 func _check_first_draw() -> void:

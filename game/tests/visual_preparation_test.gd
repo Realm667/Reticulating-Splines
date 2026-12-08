@@ -62,6 +62,9 @@ func _run() -> void:
 	assert(main.static_render.sprite_archive_for_view(main.static_render.city_view_size()) == prepare.archive_for_view(main.static_render.city_view_size()),
 		"Visible renderer decoded a separate archive during preparation")
 	assert(main.city_dialogs.visual_preparation_progress.mouse_filter == Control.MOUSE_FILTER_IGNORE)
+	var strip := main.city_dialogs.visual_preparation_progress
+	strip.show_progress("Lighting", "Scanning streets", strip.bar.value)
+	assert(strip.title_label.text.contains("Scanning streets"), "Bottom progress strip exposes the work being done")
 	for window_size in [Vector2i(1280, 800), Vector2i(1024, 720)]:
 		root.size = window_size
 		await process_frame

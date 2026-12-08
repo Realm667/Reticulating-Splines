@@ -288,6 +288,11 @@ func _input(event: InputEvent) -> void:
 		_cancel_hold()
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		_cancel_hold()
+	if _hold_group >= 0 and event is InputEventMouseMotion:
+		var button := toolbar_buttons[_hold_group]
+		var local: Vector2 = button.get_global_transform_with_canvas().affine_inverse() * event.position
+		if not Rect2(Vector2.ZERO, button.size).has_point(local):
+			_cancel_hold()
 	# PopupPanel dismisses before forwarding an outside click to this viewport.
 	# Consume that complete gesture so closing the menu cannot also build a tile.
 	if _dismiss_mouse_buttons != 0 and event is InputEventMouse:
@@ -429,7 +434,7 @@ func _refresh_group_buttons(city: CityState) -> bool:
 
 	button.disabled = disabled
 
-	if disabled:
+	if disabled and child_palette.shown_group == CityToolIds.Group.DISPATCH:
 		hold_menu.hide()
 
 	return true
@@ -456,9 +461,6 @@ func _add_group_button(
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
 	button.pressed.connect(_activate_group.bind(group_index))
-	button.mouse_exited.connect(func() -> void:
-		if _hold_group == group_index:
-			_cancel_hold())
 	if group_index < CityToolIds.Group.SIGNS or group_index == CityToolIds.Group.QUERY:
 		button.draw.connect(func() -> void:
 			var corner := button.size - Vector2(4, 4)

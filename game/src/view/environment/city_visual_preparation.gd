@@ -26,6 +26,7 @@ var total := 0
 var failure := ""
 var progress := 0.0
 var lighting_started := false
+var _stage_started_ms := 0
 var preparing_lights: Array[Vector2i] = []
 var light_rescan: Dictionary[int, bool] = {}
 var evicted_banks: Dictionary[int, bool] = {}
@@ -60,6 +61,7 @@ func reset() -> void:
 	ready = false
 	preparing_view = -1
 	preparing_traffic = -1
+	_stage_started_ms = 0
 	if owns(app.render_caches.region_cache):
 		app.render_caches.region_cache = null
 	for retained: Direction in directions.values():
@@ -161,7 +163,6 @@ func begin() -> void:
 	# attached. A detached regional source must never enter the whole-image path.
 	app.visual_environment.process(0.0)
 	reset()
-	app.city_life.sprites.prepare_frames()
 	layout = _layout()
 	failure = ""
 	stage = 0
@@ -203,7 +204,7 @@ func begin() -> void:
 	select_direction()
 	# The visible renderer and the preloader own the same resources immediately.
 	app.map_render.refresh_map(false)
-	_progress(0.0, "Preparing city graphics…")
+	_progress(0.0, "")
 
 
 func select_direction() -> void:
@@ -244,6 +245,7 @@ func select_direction() -> void:
 	total = stages.size()
 	progress = 0.0
 	lighting_started = false
+	_stage_started_ms = 0
 	preparing_lights.clear()
 	ready = true
 	var light_views := required_light_views()
@@ -296,6 +298,7 @@ func _select_variants() -> void:
 	total = stages.size()
 	progress = 0.0
 	lighting_started = false
+	_stage_started_ms = 0
 	preparing_lights.clear()
 	ready = false
 	busy = true
@@ -303,7 +306,8 @@ func _select_variants() -> void:
 
 func _progress(fraction: float, detail: String) -> void:
 	progress = maxf(progress, fraction)
-	app.city_dialogs.visual_preparation_progress.show_progress("Lighting" if lighting_started else "Preparing city graphics…", detail, progress)
+	var title := tr("Lighting") if lighting_started else tr("Preparing city graphics…")
+	app.city_dialogs.visual_preparation_progress.show_progress(title, detail, progress)
 
 
 func process() -> bool:
@@ -363,6 +367,10 @@ func process() -> bool:
 
 func _prepare_step() -> void:
 	var cache := banks[stages[stage]]
+	if _stage_started_ms == 0:
+		_stage_started_ms = Time.get_ticks_msec()
+		print("City graphics: stage %d/%d started (map %d, renderer %s, graphics %d, traffic %d)" % [
+			stage + 1, total, app.document_state.city.map_size, "GPU" if cache.gpu_enabled else "CPU", preparing_view, preparing_traffic])
 	_configure(stages[stage])
 	if cache.prepare_entire_city != _prepare_whole_city():
 		cache.prepare_entire_city = _prepare_whole_city()
@@ -379,8 +387,8 @@ func _prepare_step() -> void:
 		failure = cache.last_error
 		return
 	var fraction := GRAPHICS_FRACTION * float(cache.entries.size()) / maxi(cache.wanted.size(), 1)
-	var detail := "%s graphics (%s): %d / %d areas" % [["Small", "Medium", "Large"][preparing_view],
-		"individual cars" if preparing_traffic == 1 else "classic traffic", cache.entries.size(), cache.wanted.size()]
+	var view := tr(["Small", "Medium", "Large"][preparing_view])
+	var detail := tr("%s: %d / %d areas") % [view, cache.entries.size(), cache.wanted.size()]
 	# Ongoing simulation repaints must not starve initial preparation. Every
 	# area must exist; newer generations continue through the normal updater.
 	if cache.prefetch_covered():
@@ -395,21 +403,23 @@ func _prepare_step() -> void:
 			# Large cities warm the camera and its margin, then expand on demand.
 			# Preparing every region/light at every size scales with total map area.
 			ground.resident = _prepare_whole_city()
-			ground.sync(app, 0.0, 0.0, true, maxi(1, work_budget.remaining()))
 			if not lighting_started:
-				if _prepare_whole_city():
-					ground.begin_city_discovery(app.document_state.city)
+				print("City graphics: stage %d/%d started scanning lights" % [stage + 1, total])
 				lighting_started = true
+			ground.sync(app, 0.0, 0.0, true, maxi(1, work_budget.remaining()))
+			# The active renderer may already be discovering fixtures for this view.
+			if ground.resident and not ground.discovery_started:
+				ground.begin_city_discovery(app.document_state.city)
 			if ground.discovery_active or ground.collection_active:
 				fraction = lerpf(GRAPHICS_FRACTION, LIGHT_SCAN_END, ground.preparation_scan_progress())
-				_progress((stage + fraction) / total, detail)
+				_progress((stage + fraction) / total, tr("Scanning streets…"))
 				return
 			preparing_lights.assign(ground.discovered if _prepare_whole_city() else ground.visible_tiles)
 			var built_lights := 0
 			for tile in preparing_lights:
 				built_lights += int(ground.cache.has(tile))
 			fraction = lerpf(LIGHT_SCAN_END, 1.0, float(built_lights) / maxi(preparing_lights.size(), 1))
-			detail = "%s lighting: %d streets remaining" % [["Small", "Medium", "Large"][preparing_view], preparing_lights.size() - built_lights]
+			detail = tr("%d / %d streets") % [built_lights, preparing_lights.size()]
 			# Dirty existing lights may keep arriving while the city is running.
 			# Their refresh must not restart or hold up initial cache completion.
 			if built_lights < preparing_lights.size():
@@ -423,10 +433,13 @@ func _prepare_step() -> void:
 		cache.update_viewport(app.map_view.visible_source_rect())
 		# Keep the native geometry/atlas context for later edits and zoom returns.
 		cache.background_preparation = true
+		print("City graphics: stage %d/%d finished in %d ms" % [stage + 1, total, Time.get_ticks_msec() - _stage_started_ms])
+		_stage_started_ms = 0
 		stage += 1
 		completed = stage
 		lighting_started = false
 		preparing_lights.clear()
+		detail = ""
 		fraction = 0.0
 		if stage == total:
 			ready = true

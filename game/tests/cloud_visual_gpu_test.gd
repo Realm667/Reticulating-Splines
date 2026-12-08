@@ -129,11 +129,47 @@ func _run() -> void:
 	viewport.queue_free()
 	await process_frame
 	await _check_overview_stability()
+	await _check_atlas_border()
 	await _check_type_fronts()
 	print("PASS: GPU cloud tops/shadows, sunny gaps, movement, frozen clock, region seams, transparency, foreground and exact disable")
 	await _check_cached_cover()
 	await _check_sidebar_extent()
 	quit()
+
+
+func _check_atlas_border() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(8, 8)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(viewport)
+	var image := Image.create(250, 250, false, Image.FORMAT_RGBA8)
+	image.fill(Color.WHITE)
+	image.fill_rect(Rect2i(0, 0, 125, 125), Color.TRANSPARENT)
+	image.generate_mipmaps()
+	var shader := Shader.new()
+	shader.code = """
+shader_type canvas_item;
+#include "res://src/view/clouds/cloud_field.gdshaderinc"
+void fragment() {
+	vec2 edge = vec2(0.99, 0.5);
+	vec3 safe = cloud_atlas_sample(vec2(0.0), edge, vec2(textureSize(cloud_field, 0)), 6.0);
+	COLOR = vec4(textureLod(cloud_field, safe.xy, safe.z).a, textureLod(cloud_field, edge * 0.5, 6.0).a, 0.0, 1.0);
+}
+"""
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("cloud_field", ImageTexture.create_from_image(image))
+	var rect := ColorRect.new()
+	rect.size = Vector2(viewport.size)
+	rect.material = material
+	viewport.add_child(rect)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var pixel := viewport.get_texture().get_image().get_pixel(4, 4)
+	assert(pixel.r < 0.01 and pixel.g > 0.02, "A distant cloud sampled the opaque neighboring atlas quadrant: %s" % pixel)
+	viewport.queue_free()
+	await process_frame
+	print("PASS: coarse cloud mips cannot draw another atlas quadrant into a transparent border")
 
 
 func _check_sidebar_extent() -> void:

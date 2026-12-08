@@ -34349,3 +34349,27 @@ msgstr "Construir uma conexão com uma cidade vizinha (%s) por $%s?"
 #. Construction confirmation dialog.
 msgid "The %d-tile route costs $%s and remains if you cancel."
 msgstr "O trajeto de %d quadrículas custa $%s e é mantido se você cancelar."
+
+#. Background city graphics preparation.
+msgid "%s: %d / %d areas"
+msgstr "%s: %d / %d áreas"
+
+#. Background city graphics preparation.
+msgid "Scanning streets…"
+msgstr "Analisando as ruas…"
+
+#. Background city graphics preparation.
+msgid "%d / %d streets"
+msgstr "%d / %d ruas"
+
+#. Visual Enhancements, traffic and movement visibility.
+msgid "Figures appear on connected streets in the City view at 50% zoom or closer."
+msgstr "As figuras aparecem nas ruas conectadas na vista da cidade com zoom de 50% ou mais."
+
+#. Water supply map tooltip.
+msgid "Buildings add their own plumbing when they develop."
+msgstr "Os edifícios instalam suas próprias tubulações ao serem construídos."
+
+#. Water supply map tooltip.
+msgid "Check pipe continuity, pump power and available capacity."
+msgstr "Confira a conexão dos canos, a energia da bomba e a capacidade disponível."

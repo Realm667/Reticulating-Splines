@@ -12536,3 +12536,27 @@ msgstr "인접 도시와 연결할까요(%s, $%s)?"
 #. Construction confirmation dialog.
 msgid "The %d-tile route costs $%s and remains if you cancel."
 msgstr "%d칸의 경로 비용은 $%s이며, 취소해도 경로는 유지됩니다."
+
+#. Background city graphics preparation.
+msgid "%s: %d / %d areas"
+msgstr "%s: 구역 %d / %d"
+
+#. Background city graphics preparation.
+msgid "Scanning streets…"
+msgstr "도로 검사 중…"
+
+#. Background city graphics preparation.
+msgid "%d / %d streets"
+msgstr "도로 %d / %d"
+
+#. Visual Enhancements, traffic and movement visibility.
+msgid "Figures appear on connected streets in the City view at 50% zoom or closer."
+msgstr "시가지 보기에서 확대율이 50% 이상이면 연결된 도로에 차량과 보행자가 나타납니다."
+
+#. Water supply map tooltip.
+msgid "Buildings add their own plumbing when they develop."
+msgstr "건물이 들어설 때 자체 수도관이 설치됩니다."
+
+#. Water supply map tooltip.
+msgid "Check pipe continuity, pump power and available capacity."
+msgstr "수도관 연결, 펌프 전력, 공급 여유를 확인하세요."

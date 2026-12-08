@@ -168,6 +168,15 @@ static func tile_text(city: CityState, mode: CityViewMode.Mode, point: Vector2i,
 	var title: String = TITLES[CityViewMode.DATA_MODES.find(mode)]
 	var result := "%s: %s" % [TranslationServer.translate(title), TranslationServer.translate(description)]
 
+	if mode == CityViewMode.Mode.WATER:
+		var building := city.building_id(point.x, point.y)
+		if building == BuildingTileIds.WATER_PUMP and not city.is_powered(point.x, point.y):
+			result += "\n" + TranslationServer.translate("Inactive: no power.")
+		elif number == 0 and city.zone_id(point.x, point.y) in [1, 2, 3, 4, 5, 6] and building < BuildingTileIds.DEVELOPED_FIRST:
+			result += "\n" + TranslationServer.translate("Buildings add their own plumbing when they develop.")
+		elif number == 1:
+			result += "\n" + TranslationServer.translate("Check pipe continuity, pump power and available capacity.")
+
 	if mode == CityViewMode.Mode.LAND_VALUE:
 		description = "Medium" if description == "Moderate" else description
 		# query reports (xval + 1) thousands of dollars per acre

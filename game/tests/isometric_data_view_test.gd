@@ -155,6 +155,7 @@ func check_ui() -> void:
 		CityDataView.tile_text(main.document_state.city, CityViewMode.Mode.LAND_VALUE, Vector2i(4, 4), true).contains("255 / 0xFF"),
 		"Exact hover value",
 	)
+	_check_water_tooltips()
 	main.current_tool.select_tool_group(17)
 	check(main.view_state.overlay_mode == CityViewMode.Mode.LAND_VALUE and main.map_view.edit_enabled, "Center preserves data view")
 	main.menus.set_overlay(CityViewMode.Mode.UNDERGROUND)
@@ -173,6 +174,21 @@ func check_ui() -> void:
 	)
 	main.queue_free()
 	await process_frame
+
+
+func _check_water_tooltips() -> void:
+	var city := CityState.from_document(EmptyCityTemplate.create())
+	var mode := CityViewMode.Mode.WATER
+	var tile := Vector2i(12, 12)
+	assert(city.set_zone_id(tile.x, tile.y, 1))
+	check(CityDataView.tile_text(city, mode, tile).contains(TranslationServer.translate("Buildings add their own plumbing when they develop.")),
+		"Empty zoning explains why its buildings are not connected yet")
+	assert(city.set_building_id(tile.x, tile.y, BuildingTileIds.WATER_PUMP))
+	assert(city.set_tile_flag(tile.x, tile.y, Sc2TileFlags.PIPED, true))
+	check(CityDataView.tile_text(city, mode, tile).contains(TranslationServer.translate("Inactive: no power.")), "Unpowered pump explains the missing supply")
+	assert(city.set_tile_flag(tile.x, tile.y, Sc2TileFlags.POWERED, true))
+	check(CityDataView.tile_text(city, mode, tile).contains(TranslationServer.translate("Check pipe continuity, pump power and available capacity.")),
+		"A dry connected pipe lists the three causes to check")
 
 
 func check_height_and_walls() -> void:
