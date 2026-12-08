@@ -705,6 +705,12 @@ func begin_city_discovery(city: CityState) -> void:
 	discovery_active = true
 
 
+func preparation_scan_progress() -> float:
+	var discovery := float(discovery_cursor) / maxi(1, discovery_indices.size()) if discovery_active else 1.0
+	var visible_scan := float(_collection_cursor) / maxi(1, _collection_indices.size()) if collection_active else 1.0
+	return minf(discovery, visible_scan)
+
+
 func discover_city_step(city: CityState, budget_usec: int) -> void:
 	var deadline := Time.get_ticks_usec() + budget_usec
 	while discovery_cursor < discovery_indices.size():

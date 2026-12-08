@@ -101,6 +101,9 @@ func _run() -> void:
 		assert(prepare.failure.is_empty())
 		var value := main.city_dialogs.visual_preparation_progress.bar.value
 		assert(value >= progress, "Preparation progress moved backwards")
+		if prepare.busy and prepare.lighting_started:
+			var graphics_complete := (prepare.stage + prepare.GRAPHICS_FRACTION) / prepare.total
+			assert(value >= graphics_complete, "Lighting discovery must report that the graphics stage finished")
 		progress = value
 		assert(Time.get_ticks_msec() - started < 60000, "City preparation did not finish")
 		await process_frame

@@ -6,6 +6,8 @@ extends RefCounted
 const VARIANTS := 6
 const FULL_CITY_PREPARATION_EDGE := 128
 const RETAINED_GPU_LIMIT := 1024 * 1024 * 1024
+const GRAPHICS_FRACTION := 0.8
+const LIGHT_SCAN_END := 0.9
 var work_budget := VisualWorkBudget.new()
 var app: CityApplication
 var banks: Array[CityRegionCache] = []
@@ -376,7 +378,7 @@ func _prepare_step() -> void:
 	if not cache.last_error.is_empty():
 		failure = cache.last_error
 		return
-	var fraction := 0.8 * float(cache.entries.size()) / maxi(cache.wanted.size(), 1)
+	var fraction := GRAPHICS_FRACTION * float(cache.entries.size()) / maxi(cache.wanted.size(), 1)
 	var detail := "%s graphics (%s): %d / %d areas" % [["Small", "Medium", "Large"][preparing_view],
 		"individual cars" if preparing_traffic == 1 else "classic traffic", cache.entries.size(), cache.wanted.size()]
 	# Ongoing simulation repaints must not starve initial preparation. Every
@@ -385,6 +387,7 @@ func _prepare_step() -> void:
 		var needs_lights := preparing_view in required_light_views()
 		if needs_lights and not prepared_light_views.has(preparing_view):
 			if not work_budget.available():
+				_progress((stage + GRAPHICS_FRACTION) / total, detail)
 				return
 			var lighting := app.visual_environment.night_lighting
 			lighting._select_ground(preparing_view)
@@ -392,20 +395,20 @@ func _prepare_step() -> void:
 			# Large cities warm the camera and its margin, then expand on demand.
 			# Preparing every region/light at every size scales with total map area.
 			ground.resident = _prepare_whole_city()
+			ground.sync(app, 0.0, 0.0, true, maxi(1, work_budget.remaining()))
 			if not lighting_started:
-				ground.sync(app, 0.0, 0.0, true, maxi(1, work_budget.remaining()))
 				if _prepare_whole_city():
 					ground.begin_city_discovery(app.document_state.city)
 				lighting_started = true
-			else:
-				ground.sync(app, 0.0, 0.0, true, maxi(1, work_budget.remaining()))
 			if ground.discovery_active or ground.collection_active:
+				fraction = lerpf(GRAPHICS_FRACTION, LIGHT_SCAN_END, ground.preparation_scan_progress())
+				_progress((stage + fraction) / total, detail)
 				return
 			preparing_lights.assign(ground.discovered if _prepare_whole_city() else ground.visible_tiles)
 			var built_lights := 0
 			for tile in preparing_lights:
 				built_lights += int(ground.cache.has(tile))
-			fraction = 0.8 + 0.2 * float(built_lights) / maxi(preparing_lights.size(), 1)
+			fraction = lerpf(LIGHT_SCAN_END, 1.0, float(built_lights) / maxi(preparing_lights.size(), 1))
 			detail = "%s lighting: %d streets remaining" % [["Small", "Medium", "Large"][preparing_view], preparing_lights.size() - built_lights]
 			# Dirty existing lights may keep arriving while the city is running.
 			# Their refresh must not restart or hold up initial cache completion.
