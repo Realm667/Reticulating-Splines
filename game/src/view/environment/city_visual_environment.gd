@@ -10,6 +10,7 @@ const SHARED_OPTIONS := ["tree_growth_enabled", "day_enabled", "day_mode", "day_
 	"weather_enabled", "weather_mode", "weather_fixed", "weather_seconds", "weather_transition",
 	"weather_strength", "cloud_enabled", "cloud_mode", "cloud_density", "fog_density", "cloud_speed",
 	"fog_enabled", "pause_freezes", "speed_link"]
+const WEATHER_MOTION_SPEED_SHARE := 0.5
 
 var tint := Color.WHITE
 var night := 0.0
@@ -218,6 +219,7 @@ func process(delta: float) -> void:
 	var weather_paused := speed == GameSpeedController.Speed.PAUSED or (not app.coop.active() and app.frame._simulation_suspended(false))
 	var weather_delta := 0.0 if weather_paused else maxf(delta, 0.0)
 	var factor := VisualEnhancementOptions.speed_factor(speed) if options.speed_link and speed > 1 else 1.0
+	var weather_motion_scale := lerpf(1.0, factor, WEATHER_MOTION_SPEED_SHARE)
 	if active and (not remote or remote_weather.has("kind")) and options.day_enabled and options.day_mode == 0:
 		phase = fposmod(phase + elapsed * factor / float(options.day_seconds), 1.0)
 	var hour := phase * 24.0 if options.day_mode == 0 else float(options.day_hour)
@@ -233,7 +235,7 @@ func process(delta: float) -> void:
 	weather.remote_state = remote_weather.get("weather", [])
 	clouds.remote_state = remote_weather.get("clouds", [])
 	var previous_weather := weather.kind
-	weather.process(delta, weather_delta * factor, active, season, weather_paused)
+	weather.process(delta, weather_delta * factor, active, season, weather_paused, weather_motion_scale)
 	if profiles.atlases.is_empty():
 		profiles.reload(options.lut_folder)
 	var grading_delta: float = options.weather_transition if weather_paused and weather.kind != previous_weather else weather_delta
@@ -248,7 +250,8 @@ func process(delta: float) -> void:
 		_sync_whole_water()
 	tint = lighting.tint if active and options.day_enabled else Color.WHITE
 	var ambient_night: float = lighting.night if active and options.day_enabled else 0.0
-	clouds.process(delta, weather_delta * factor, active, tint * weather.tint, lighting.night if options.day_enabled else 0.0, weather.kind)
+	clouds.process(delta, weather_delta * factor, weather_delta * weather_motion_scale,
+		active, tint * weather.tint, lighting.night if options.day_enabled else 0.0, weather.kind)
 	weather.set_cloud_cover(clouds.precipitation_readiness)
 	# Reuse the actual precipitation blend, including cloud-front readiness.
 	# Artificial light never changes daylight, grading or simulation weather.

@@ -158,6 +158,7 @@ func _run() -> void:
 	main.visual_environment.process(60.0)
 	assert(main.visual_environment.phase == paused_phase)
 	_check_weather_pause(main)
+	_check_weather_motion_speed(main)
 	main.preferences.visual_enhancements.day_mode = 1
 	main.preferences.visual_enhancements.day_hour = 7.0
 	main.preferences.visual_enhancements.weather_mode = 2
@@ -602,6 +603,27 @@ func _check_weather_pause(main: CityApplication) -> void:
 		var selection := [weather.selected_kind, weather.interval, weather.random.state]
 		environment.process(600.0)
 		assert([weather.selected_kind, weather.interval, weather.random.state] == selection, "Paused automation chose new weather")
+	main.preferences.visual_enhancements = saved
+	environment.process(0.0)
+
+
+func _check_weather_motion_speed(main: CityApplication) -> void:
+	var saved := main.preferences.visual_enhancements
+	var environment := main.visual_environment
+	var weather := environment.weather
+	for kind in [CityVisualWeather.Kind.HEAVY_RAIN, CityVisualWeather.Kind.HEAVY_SNOW]:
+		main.preferences.visual_enhancements = VisualEnhancementOptions.normalize({
+			"weather_mode": 2, "weather_fixed": kind, "cloud_mode": 1})
+		for linked in [true, false]:
+			main.preferences.visual_enhancements.speed_link = linked
+			for speed: int in GameSpeedController.SPEED_NAMES:
+				main.simulation_state.speed_controller.speed = speed as GameSpeedController.Speed
+				var before := weather.clock
+				environment.process(0.25)
+				var scale: float = [0.0, 0.0, 1.0, 1.25, 1.5, 2.0][speed] if linked else float(speed != GameSpeedController.Speed.PAUSED)
+				assert(is_equal_approx(weather.clock - before, 0.25 * scale))
+				assert(weather.material.get_shader_parameter("clock") == weather.clock)
+	main.simulation_state.speed_controller.speed = GameSpeedController.Speed.PAUSED
 	main.preferences.visual_enhancements = saved
 	environment.process(0.0)
 

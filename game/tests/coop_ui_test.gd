@@ -429,7 +429,7 @@ func cloud_front_cases(main: CityApplication) -> void:
 	environment.remote_weather.clear()
 	var remote_clouds := CityVisualClouds.new(main)
 	remote_clouds.remote_state = state.clouds
-	remote_clouds.process(0.1, 0.1, true, Color.WHITE, 0.0, CityVisualWeather.Kind.DRY_STORM)
+	remote_clouds.process(0.1, 0.1, 0.1, true, Color.WHITE, 0.0, CityVisualWeather.Kind.DRY_STORM)
 	check(remote_clouds.situations.current == CityCloudSituations.Type.STRATUS and remote_clouds.situations.target == CityCloudSituations.Type.FOG, "host cloud types override guest fixed type")
 	check(is_equal_approx(remote_clouds.situations.blend, 0.4), "late join receives cloud atlas transition")
 	check(remote_clouds.field == CityCloudSituations.ATLASES[CityCloudSituations.Type.STRATUS], "guest uses host atlas")

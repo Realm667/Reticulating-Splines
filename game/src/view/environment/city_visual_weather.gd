@@ -77,11 +77,11 @@ func reset() -> void:
 	hurricane_clock = 0.0
 
 
-func process(delta: float, phase_elapsed: float, active: bool, season: float, paused := false) -> void:
+func process(delta: float, phase_elapsed: float, active: bool, season: float, paused := false, motion_scale := 1.0) -> void:
 	var options := app.preferences.visual_enhancements
 	var enabled: bool = active and options.weather_enabled
 	if not remote_state.is_empty():
-		_process_remote(delta, enabled, paused)
+		_process_remote(delta, enabled, paused, motion_scale)
 		return
 	var snow_allowed: bool = remote_kind >= 0 or options.weather_mode == 2 or int(fposmod(season, 4.0)) == 3
 	if enabled:
@@ -136,7 +136,7 @@ func process(delta: float, phase_elapsed: float, active: bool, season: float, pa
 		# Automatic weather clears out-of-season flakes even while paused.
 		snow = 0.0
 		frost = 0.0
-	clock = fposmod(clock + elapsed, 3600.0)
+	clock = fposmod(clock + elapsed * motion_scale, 3600.0)
 	var storm := enabled and kind in [Kind.RAIN_STORM, Kind.DRY_STORM]
 	audio.update(elapsed, enabled and strength > 0.0, rain, storm, paused, strength if kind == Kind.DRY_STORM else 0.0)
 	var thunder_due := false
@@ -153,7 +153,7 @@ func process(delta: float, phase_elapsed: float, active: bool, season: float, pa
 	_sync_layer(enabled)
 
 
-func _process_remote(delta: float, enabled: bool, paused: bool) -> void:
+func _process_remote(delta: float, enabled: bool, paused: bool, motion_scale: float) -> void:
 	var state := remote_state
 	paused = paused or bool(state[20])
 	var elapsed := 0.0 if paused else maxf(delta, 0.0)
@@ -170,7 +170,7 @@ func _process_remote(delta: float, enabled: bool, paused: bool) -> void:
 		remote_clock = float(state[7])
 		clock = remote_clock
 	else:
-		clock = fposmod(clock + elapsed, 3600.0)
+		clock = fposmod(clock + elapsed * motion_scale, 3600.0)
 	flash = float(state[8]) if enabled else 0.0
 	lightning.origin = Vector2(state[9], state[10])
 	lightning.spread = float(state[11])

@@ -74,7 +74,7 @@ func reset() -> void:
 	_manual_preview = false
 
 
-func process(delta: float, phase_elapsed: float, active: bool, light: Color, darkness: float, weather_kind: int) -> void:
+func process(delta: float, phase_elapsed: float, motion_elapsed: float, active: bool, light: Color, darkness: float, weather_kind: int) -> void:
 	var options := app.preferences.visual_enhancements
 	var clouds_enabled: bool = options.get("cloud_enabled", true)
 	var enabled: bool = active and clouds_enabled and app.map_view.city_source != null
@@ -96,7 +96,7 @@ func process(delta: float, phase_elapsed: float, active: bool, light: Color, dar
 	if field == null:
 		field = make_field()
 	var speed := float(options.get("cloud_speed", 1.0))
-	drift += WIND * maxf(phase_elapsed, 0.0) * speed
+	drift += WIND * motion_elapsed * speed
 	drift = Vector2(fposmod(drift.x, FIELD_SPAN), fposmod(drift.y, FIELD_SPAN))
 	var target := body_opacity(app.map_view.zoom_factor) if clouds_enabled else 0.0
 	# A paused weather clock freezes drift, not the camera's cloud visibility.
@@ -194,7 +194,7 @@ func process(delta: float, phase_elapsed: float, active: bool, light: Color, dar
 	})
 	_sync_shadow_field()
 	_sync_layer(source_to_canvas, edge, rotation)
-	fog_overlay.process(phase_elapsed * speed if remote_state.is_empty() else 0.0, enabled, fog, light)
+	fog_overlay.process(motion_elapsed * speed if remote_state.is_empty() else 0.0, enabled, fog, light)
 
 
 func _sync_layer(source_to_canvas: Transform2D, edge: int, rotation: int) -> void:

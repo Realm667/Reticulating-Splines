@@ -64,11 +64,15 @@ func _run() -> void:
 	main.visual_environment.process(60.0)
 	assert(clouds.drift == paused)
 	main.preferences.visual_enhancements.pause_freezes = false
-	for speed in [2, 3, 5]:
-		main.simulation_state.speed_controller.speed = speed as GameSpeedController.Speed
-		clouds.drift = Vector2.ZERO
-		main.visual_environment.process(1.0)
-		assert(clouds.drift.is_equal_approx(CityVisualClouds.WIND * VisualEnhancementOptions.speed_factor(speed)))
+	for linked in [true, false]:
+		main.preferences.visual_enhancements.speed_link = linked
+		for speed: int in GameSpeedController.SPEED_NAMES:
+			main.simulation_state.speed_controller.speed = speed as GameSpeedController.Speed
+			clouds.drift = Vector2.ZERO
+			main.visual_environment.process(1.0)
+			var scale: float = [0.0, 0.0, 1.0, 1.25, 1.5, 2.0][speed] if linked else float(speed != GameSpeedController.Speed.PAUSED)
+			assert(clouds.drift.is_equal_approx(CityVisualClouds.WIND * scale))
+	main.preferences.visual_enhancements.speed_link = true
 	main.map_view.zoom_factor = 1.0
 	main.visual_environment.process(0.0)
 	assert(clouds.opacity > 0.99, "Changing zoom must not instantly hide clouds")
