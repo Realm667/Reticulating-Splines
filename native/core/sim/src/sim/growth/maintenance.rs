@@ -53,22 +53,18 @@ fn index_of(point: Vec2i, map_edge: i64) -> i64 {
     point.x * map_edge + point.y
 }
 
-/// Surface network decay for a tile without a zone.
+/// Surface network decay after the tile passes the maintenance draw.
 pub fn process_surface(
     maps: &mut Maps,
     point: Vec2i,
     random: &mut SimRandom,
-    lfsr: &mut SimLfsrRandom,
     rotation: i64,
     counters: &mut Counters,
+    bridge_terrain: &mut Option<(Vec<u8>, Vec<u8>)>,
 ) {
     let edge = maps.map_edge;
     let index = index_of(point, edge);
     let tile = crate::sim::bytes::at(maps.buildings, index);
-
-    if tile < tiles::FIRST_ROAD || lfsr.next_mask(0x7f) != 0 {
-        return;
-    }
 
     let i = index as usize;
 
@@ -98,6 +94,7 @@ pub fn process_surface(
         let wind = read_u32_be(maps.misc, misc_layout::WEATHER_WIND) & 0xff;
 
         if maintenance_fails(maps.misc, 12, random, 50, wind) {
+            bridge_terrain.get_or_insert_with(|| (maps.altitude.to_vec(), maps.terrain.to_vec()));
             let result = demolish::damage_structure(maps, point, random, rotation, true);
 
             if !result.changed {
@@ -267,26 +264,11 @@ fn replace_underground(underground: &mut [u8], zones: &[u8], misc: &mut [u8], in
     underground[index as usize] = new_tile as u8;
 }
 
-/// Subway decay. It runs after the zone work of every scanned tile.
-pub fn process_subway(
-    maps: &mut Maps,
-    things_data: &mut [u8],
-    point: Vec2i,
-    random: &mut SimRandom,
-    lfsr: &mut SimLfsrRandom,
-    counters: &mut Counters,
-) {
-    if lfsr.next_mask(0x7f) != 0 {
-        return;
-    }
-
+/// Subway decay after the maintenance draw selects a subway tile.
+pub fn process_subway(maps: &mut Maps, things_data: &mut [u8], point: Vec2i, random: &mut SimRandom, counters: &mut Counters) {
     let index = index_of(point, maps.map_edge);
     let i = index as usize;
     let old_tile = maps.underground[i] as i64;
-
-    if !network::subway(old_tile) {
-        return;
-    }
 
     if !maintenance_fails(maps.misc, 14, random, 100, 0) {
         return;

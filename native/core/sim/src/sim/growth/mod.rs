@@ -72,9 +72,7 @@ const DETAILED_TIMING_STEPS: [i64; 10] = [
 ];
 
 /// Chunks that growth may change, in the order it commits them.
-const GROWTH_CHUNKS: [&str; 12] = [
-    "ALTM", "XTER", "XBLD", "XZON", "XUND", "XTXT", "XLAB", "XMIC", "XTHG", "XBIT", "XTRF", "MISC",
-];
+const GROWTH_CHUNKS: [&str; 10] = ["XBLD", "XZON", "XUND", "XTXT", "XLAB", "XMIC", "XTHG", "XBIT", "XTRF", "MISC"];
 /// Chunks that growth needs with their document sizes.
 const INPUT_CHUNKS: [&str; 15] = [
     "ALTM", "XTER", "XBLD", "XZON", "XUND", "XTXT", "XLAB", "XMIC", "XTHG", "XBIT", "XTRF", "XPLT", "XVAL", "XCRM", "MISC",
@@ -230,7 +228,8 @@ pub fn run(city: &mut City, randoms: &mut Randoms, step: i64, substep: i64, deta
             ship_home: Vec2i::NONE,
             ..Default::default()
         },
-        walking_access: vec![vec![0u8; (map_edge * map_edge) as usize]; 4],
+        walking_access: Default::default(),
+        bridge_terrain: None,
         scratch: TripScratch::default(),
         totals: Totals::default(),
         error: String::new(),
@@ -241,6 +240,11 @@ pub fn run(city: &mut City, randoms: &mut Randoms, step: i64, substep: i64, deta
     }
 
     span.mark_index(CHANGES);
+
+    if let Some((altitude, terrain)) = scan.bridge_terrain.take() {
+        city.altm.commit_if_changed(&altitude);
+        city.xter.commit_if_changed(&terrain);
+    }
 
     for (position, id) in GROWTH_CHUNKS.iter().enumerate() {
         if let Some(chunk) = city.chunk_mut(id) {
@@ -279,7 +283,9 @@ struct TileScan {
     detailed: bool,
     counters: Counters,
     /// Catchments for this partition: 0 unknown, 1 no destination, 2 destination.
-    walking_access: Vec<Vec<u8>>,
+    walking_access: [Vec<u8>; 3],
+    // Only bridge damage can change terrain or altitude during a partition.
+    bridge_terrain: Option<(Vec<u8>, Vec<u8>)>,
     scratch: TripScratch,
     totals: Totals,
     error: String,
@@ -336,16 +342,10 @@ impl TileScan {
                     span.mark_index(SUBWAY);
                 }
 
-                let parts = city.parts();
-                let mut maps = parts.maps;
-                maintenance::process_subway(
-                    &mut maps,
-                    parts.things,
-                    tile,
-                    &mut randoms.random,
-                    &mut randoms.lfsr,
-                    &mut self.counters,
-                );
+                if randoms.lfsr.next_mask(0x7f) == 0 && crate::sim::network::subway(city.xund.data[index as usize] as i64) {
+                    let mut parts = city.parts();
+                    maintenance::process_subway(&mut parts.maps, parts.things, tile, &mut randoms.random, &mut self.counters);
+                }
 
                 if self.detailed {
                     span.mark_index(SCAN);
@@ -369,20 +369,27 @@ impl TileScan {
             span.mark_index(SURFACE);
         }
 
-        {
+        if maintenance_tile >= tiles::FIRST_ROAD && randoms.lfsr.next_mask(0x7f) == 0 {
             let mut maps = city.maps();
             maintenance::process_surface(
                 &mut maps,
                 tile,
                 &mut randoms.random,
-                &mut randoms.lfsr,
                 self.rotation,
                 &mut self.counters,
+                &mut self.bridge_terrain,
             );
         }
 
         if self.detailed {
             span.mark_index(FACILITIES);
+        }
+
+        if maintenance_tile != tiles::RAIL_STATION
+            && maintenance_tile != tiles::MARINA
+            && !(tiles::PLYMOUTH_ARCOLOGY..=tiles::LAUNCH_ARCOLOGY).contains(&maintenance_tile)
+        {
+            return;
         }
 
         let parts = city.parts();
@@ -485,7 +492,10 @@ impl TileScan {
                 altitude: &city.altm.data,
                 map_edge: edge,
             };
-            let access = &mut self.walking_access[((zone_type + 1) / 2) as usize];
+            let access = &mut self.walking_access[((zone_type - 1) / 2) as usize];
+            if access.is_empty() {
+                access.resize((edge * edge) as usize, 0);
+            }
             let trip = trip::trace(
                 &maps,
                 &mut city.xtrf.data,
@@ -626,11 +636,11 @@ impl TileScan {
     fn invalidate_church_walking_access(&mut self, tile: Vec2i) {
         let edge = self.map_edge;
 
-        for x in (tile.x - 3).max(0)..(tile.x + 5).min(edge) {
-            for y in (tile.y - 4).max(0)..(tile.y + 4).min(edge) {
-                for access in self.walking_access.iter_mut() {
-                    access[(x * edge + y) as usize] = 0;
-                }
+        for access in self.walking_access.iter_mut().filter(|access| !access.is_empty()) {
+            for x in (tile.x - 3).max(0)..(tile.x + 5).min(edge) {
+                let start = x * edge + (tile.y - 4).max(0);
+                let end = x * edge + (tile.y + 4).min(edge);
+                access[start as usize..end as usize].fill(0);
             }
         }
     }
@@ -780,7 +790,8 @@ mod tests {
                 ship_home: Vec2i::NONE,
                 ..Default::default()
             },
-            walking_access: vec![vec![0u8; (map_edge * map_edge) as usize]; 4],
+            walking_access: Default::default(),
+            bridge_terrain: None,
             scratch: TripScratch::default(),
             totals: Totals::default(),
             error: String::new(),
@@ -987,6 +998,7 @@ mod tests {
             }
 
             let access = Vec2i::new(18, 20);
+            scan.walking_access[1].resize((edge * edge) as usize, 0);
             let access_index = (access.x * edge + access.y) as usize;
             let trace_from = |city: &mut City, scan: &mut TileScan| {
                 for x in 17..25 {
@@ -1003,7 +1015,7 @@ mod tests {
                             map_edge: edge,
                         };
                         let mut traffic = city.xtrf.data.clone();
-                        let access = scan.walking_access[2].as_mut_slice();
+                        let access = scan.walking_access[1].as_mut_slice();
                         trip::trace(
                             &maps,
                             &mut traffic,
@@ -1022,7 +1034,7 @@ mod tests {
 
             trace_from(&mut city, &mut scan);
             assert_eq!(
-                scan.walking_access[2][access_index], 2,
+                scan.walking_access[1][access_index], 2,
                 "a residential zone gives commercial walking access"
             );
             write_u32_be(&mut city.misc.data, misc_layout::NORMAL_POPULATION, 10000);
@@ -1037,7 +1049,7 @@ mod tests {
             assert_eq!(scan.totals.churches_built, 1, "construction places the church");
             trace_from(&mut city, &mut scan);
             assert_eq!(
-                scan.walking_access[2][access_index], 1,
+                scan.walking_access[1][access_index], 1,
                 "the church removes cached commercial walking access"
             );
         }
