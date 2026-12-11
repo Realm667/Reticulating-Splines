@@ -66,52 +66,38 @@ pub fn try_lock(shared: &Shared) -> Option<MutexGuard<'_, Cached>> {
     }
 }
 
-/// One chunk of a call: its bytes, or `None` when the document has no such
-/// chunk, and its revision. Revision 0 is unknown.
-pub struct Incoming<'a> {
-    pub id: &'static str,
-    pub bytes: Option<&'a [u8]>,
-    pub revision: i64,
-}
-
-/// The city of a call, from the cached city of the last call. Only chunks whose
-/// revision differs from the cached revision are copied. A chunk with revision
-/// 0 has no known revision and is always copied.
-pub fn sync<'a>(cache: &mut Cached, map_size: i64, large_version: i64, chunks: impl Iterator<Item = Incoming<'a>>) -> City {
-    let mut city = match cache.city.take() {
+pub fn take_city(cache: &mut Cached, map_size: i64, large_version: i64) -> City {
+    match cache.city.take() {
         Some(city) if city.map_size == map_size && city.large_version == large_version => city,
         _ => {
             cache.revisions.clear();
             City::new(map_size, large_version)
         }
-    };
+    }
+}
 
-    for chunk in chunks {
-        let known = cache.revisions.get(chunk.id).copied();
-        let slot = city.chunk_slot_mut(chunk.id).expect("every chunk id has a slot");
-        slot.written = false;
-
-        let Some(bytes) = chunk.bytes else {
-            slot.present = false;
-            slot.data.clear();
-            cache.revisions.remove(chunk.id);
-
-            continue;
-        };
-
-        if chunk.revision == 0 || !slot.present || known != Some(chunk.revision) {
+/// A missing revision denotes an absent chunk. Revision zero requests a fresh
+/// copy. A known revision lets the caller avoid opening the Godot payload.
+pub fn sync_chunk(cache: &mut Cached, city: &mut City, id: &'static str, revision: Option<i64>, load: impl FnOnce(&mut Vec<u8>) -> bool) {
+    let slot = city.chunk_slot_mut(id).expect("every chunk id has a slot");
+    slot.written = false;
+    if let Some(revision) = revision {
+        if revision != 0 && slot.present && cache.revisions.get(id) == Some(&revision) {
+            return;
+        }
+        if load(&mut slot.data) {
             slot.present = true;
-            slot.data = bytes.to_vec();
-
-            if chunk.revision == 0 {
-                cache.revisions.remove(chunk.id);
-            } else {
-                cache.revisions.insert(chunk.id, chunk.revision);
+            if revision != 0 {
+                cache.revisions.insert(id, revision);
+                return;
             }
+            cache.revisions.remove(id);
+            return;
         }
     }
-
-    city
+    slot.present = false;
+    slot.data.clear();
+    cache.revisions.remove(id);
 }
 
 /// The revision of each chunk id after a call. Written chunks get new revisions.
@@ -132,6 +118,23 @@ pub fn store_written(cached: &mut Cached, city: &City) -> Vec<(&'static str, i64
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct Incoming<'a> {
+        id: &'static str,
+        bytes: Option<&'a [u8]>,
+        revision: i64,
+    }
+
+    fn sync<'a>(cache: &mut Cached, map_size: i64, large_version: i64, chunks: impl Iterator<Item = Incoming<'a>>) -> City {
+        let mut city = take_city(cache, map_size, large_version);
+        for chunk in chunks {
+            sync_chunk(cache, &mut city, chunk.id, chunk.bytes.map(|_| chunk.revision), |target| {
+                chunk.bytes.unwrap().clone_into(target);
+                true
+            });
+        }
+        city
+    }
 
     fn incoming<'a>(id: &'static str, bytes: &'a [u8], revision: i64) -> Incoming<'a> {
         Incoming {

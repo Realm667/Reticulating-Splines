@@ -92,7 +92,7 @@ static func run(
 	var request := {
 		"op": operation,
 		"cache": city.native_cache.handle,
-		"city": city_fields(city),
+		"city": city_fields(city, true),
 		"randoms": PackedInt64Array([
 			random.state if random != null else 1,
 			lfsr_random.state if lfsr_random != null else 1,
@@ -152,16 +152,23 @@ static func _script(generator: RefCounted, base: Script) -> RefCounted:
 	return generator if generator != null and generator.get_script() != base else null
 
 
-static func city_fields(city: CityState) -> Dictionary:
+static func city_fields(city: CityState, packed_revisions := false) -> Dictionary:
 	var chunks := {}
 	var revisions := {}
+	var ordered := PackedInt64Array()
+	if packed_revisions:
+		ordered.resize(CHUNK_IDS.size())
 
-	for chunk_id in CHUNK_IDS:
+	for index in CHUNK_IDS.size():
+		var chunk_id := CHUNK_IDS[index]
 		var chunk := city.document.find_chunk(chunk_id)
 
+		if packed_revisions:
+			ordered[index] = chunk.mutation_revision if chunk != null else -1
 		if chunk != null:
 			chunks[chunk_id] = chunk.decoded_payload
-			revisions[chunk_id] = chunk.mutation_revision
+			if not packed_revisions:
+				revisions[chunk_id] = chunk.mutation_revision
 
 	return {
 		"map_size": city.map_size,
@@ -169,7 +176,7 @@ static func city_fields(city: CityState) -> Dictionary:
 		"disaster_damage_class": city.disaster_damage_class,
 		"region_connections": RegionCampaign.connection_counts(city.document),
 		"chunks": chunks,
-		"revisions": revisions,
+		"revisions": ordered if packed_revisions else revisions,
 	}
 
 

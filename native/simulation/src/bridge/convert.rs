@@ -110,25 +110,36 @@ pub fn city(request: &VarDictionary) -> City {
     city
 }
 
-/// The city of a request, from the cached city of the last call. See
-/// `city_cache::sync`.
+/// The ordered revision vector avoids opening the payload of an unchanged chunk.
+/// Script callers using the original dictionary representation remain supported.
 pub fn cached_city(request: &VarDictionary, cache: &mut super::city_cache::Cached) -> City {
     let source = dictionary(request, "city");
     let chunks = dictionary(&source, "chunks");
-    let revisions = dictionary(&source, "revisions");
-
-    let payloads: Vec<Option<PackedByteArray>> = CHUNK_IDS
-        .iter()
-        .map(|id| chunks.get(*id).and_then(|value| value.try_to::<PackedByteArray>().ok()))
-        .collect();
-
-    let incoming = CHUNK_IDS.iter().zip(&payloads).map(|(id, bytes)| super::city_cache::Incoming {
-        id,
-        bytes: bytes.as_ref().map(|bytes| bytes.as_slice()),
-        revision: int(&revisions, id, 0),
-    });
-
-    let mut city = super::city_cache::sync(cache, int(&source, "map_size", 128), int(&source, "large_version", 2), incoming);
+    let payload = |id| chunks.get(id).and_then(|value| value.try_to::<PackedByteArray>().ok());
+    let copy_payload = |bytes: Option<PackedByteArray>, target: &mut Vec<u8>| {
+        if let Some(bytes) = bytes {
+            bytes.as_slice().clone_into(target);
+            return true;
+        }
+        false
+    };
+    let mut city = super::city_cache::take_city(cache, int(&source, "map_size", 128), int(&source, "large_version", 2));
+    if let Some(revisions) = source.get("revisions").and_then(|value| value.try_to::<PackedInt64Array>().ok())
+        && revisions.len() == CHUNK_IDS.len()
+    {
+        for (id, &revision) in CHUNK_IDS.into_iter().zip(revisions.as_slice()) {
+            super::city_cache::sync_chunk(cache, &mut city, id, (revision >= 0).then_some(revision), |target| {
+                copy_payload(payload(id), target)
+            });
+        }
+    } else {
+        let revisions = dictionary(&source, "revisions");
+        for id in CHUNK_IDS {
+            let bytes = payload(id);
+            let revision = bytes.as_ref().map(|_| int(&revisions, id, 0));
+            super::city_cache::sync_chunk(cache, &mut city, id, revision, |target| copy_payload(bytes, target));
+        }
+    }
     city.disaster_damage_class = int(&source, "disaster_damage_class", -1);
     city.region_connections = region_connections(&source);
 
