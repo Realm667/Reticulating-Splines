@@ -19,6 +19,7 @@ var _thread: Thread
 var _budget: SimulationSliceBudget
 var _working: GameSpeedController
 var _stamp: Array = []
+var _current_stamp: Array = []
 var _submitted_msec := 0.0
 var _discard := false
 var _tick_started_usec := 0
@@ -46,7 +47,9 @@ func advance_time(delta_msec: float, now_msec: int, suspended := false) -> Simul
 	pending_msec += delta_msec
 
 	if _thread != null:
-		if not _discard and (suspended or SimulationSnapshot.stamp(controller) != _stamp):
+		if not _discard and not suspended:
+			SimulationSnapshot.write_stamp(controller, _current_stamp, false)
+		if not _discard and (suspended or _current_stamp != _stamp):
 			_discard = true
 			cancelled_ticks += 1
 			_budget.cancel()

@@ -241,3 +241,10 @@ func check_snapshot_schedule_isolation() -> void:
 	captured.engine.pending_day_schedule.actions[0] = "water"
 	check(source.engine.pending_day_schedule.actions[0] == "power", "publication deep-copies the pending schedule")
 	check(SimulationSnapshot.stamp(source) != stamp, "published schedule edits change the stamp")
+	var submitted := SimulationSnapshot.stamp(source)
+	var current: Array = []
+	SimulationSnapshot.write_stamp(source, current, false)
+	check(current == submitted, "worker comparison matches the captured state")
+	source.engine.arcology_launch_sites.append(Vector2i(1, 2))
+	SimulationSnapshot.write_stamp(source, current, false)
+	check(current != submitted, "in-place edits to a launch site list invalidate the pending tick")

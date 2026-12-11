@@ -75,28 +75,39 @@ static func publish(completed: GameSpeedController, target: GameSpeedController)
 
 
 static func stamp(source: GameSpeedController) -> Array:
+	var result: Array = []
+	write_stamp(source, result, true)
+	return result
+
+
+static func write_stamp(source: GameSpeedController, result: Array, capture: bool) -> void:
 	var engine := source.engine
 	var doc := engine.city.document
-	var result: Array = [
-		doc.get_instance_id(),
-		engine.clock.city_days,
-		engine.random.state,
-		engine.lfsr_random.state,
-		engine.game_random.state,
-	]
-
+	var index := 5
+	result.resize(index + 2 * doc.chunks.size() + ENGINE_FIELDS.size() + CONTROLLER_FIELDS.size())
+	result[0] = doc.get_instance_id()
+	result[1] = engine.clock.city_days
+	result[2] = engine.random.state
+	result[3] = engine.lfsr_random.state
+	result[4] = engine.game_random.state
 	for chunk in doc.chunks:
-		result.append(chunk.get_instance_id())
-		result.append(chunk.mutation_revision)
+		result[index] = chunk.get_instance_id()
+		result[index + 1] = chunk.mutation_revision
+		index += 2
 
-	for field in ENGINE_FIELDS + CONTROLLER_FIELDS:
-		var value: Variant = engine.get(field) if field in ENGINE_FIELDS else source.get(field)
+	_stamp_fields(engine, ENGINE_FIELDS, result, index, capture)
+	_stamp_fields(source, CONTROLLER_FIELDS, result, index + ENGINE_FIELDS.size(), capture)
+
+
+static func _stamp_fields(owner: Object, fields: Array, result: Array, index: int, capture: bool) -> void:
+	for field: String in fields:
+		var value: Variant = owner.get(field)
 		if value is SimulationSchedule:
-			result.append(value.stamp())
-		else:
-			result.append(value.duplicate(true) if value is Dictionary else value)
-
-	return result
+			value = value.stamp()
+		elif capture and (value is Dictionary or value is Array):
+			value = value.duplicate(true)
+		result[index] = value
+		index += 1
 
 
 static func copy_engine(source: SimulationEngine, target: SimulationEngine) -> void:
