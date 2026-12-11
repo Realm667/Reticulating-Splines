@@ -190,7 +190,7 @@ func _process_remote(delta: float, enabled: bool, paused: bool, motion_scale: fl
 func _sync_layer(enabled: bool) -> void:
 	var visible := hurricane_strength > 0.001 or (enabled and (rain > 0.001 or snow > 0.001 or flash > 0.001))
 	if not visible:
-		if layer != null:
+		if layer != null and layer.visible:
 			layer.hide()
 		return
 	if layer == null:
@@ -209,24 +209,30 @@ func _sync_layer(enabled: bool) -> void:
 	var bounds := app.map_view.camera._camera_rect()
 	var zoom := app.map_view.zoom_factor
 	var center := app.map_view.source_center * app.map_view.map_pixel_ratio
+	var zoom_changed := zoom != last_camera_zoom
+	var pan_before := camera_pan
 	# Accumulate screen-space panning. Rebase on zoom changes so anchored
 	# zooming and atlas resolution changes do not kick the atmosphere sideways.
 	if is_equal_approx(zoom, last_camera_zoom):
 		camera_pan += (center - last_camera_center) * zoom
 	last_camera_center = center
 	last_camera_zoom = zoom
-	layer.position = bounds.position
-	layer.size = bounds.size
+	if layer.position != bounds.position:
+		layer.position = bounds.position
+	if layer.size != bounds.size or zoom_changed:
+		layer.size = bounds.size
+		material.set_shader_parameter("extent", bounds.size)
 	layer.show()
-	material.set_shader_parameter("extent", bounds.size)
-	material.set_shader_parameter("camera_pan", camera_pan)
+	if zoom_changed or camera_pan != pan_before:
+		material.set_shader_parameter("camera_pan", camera_pan)
 	# Partial zoom scaling keeps precipitation legible in the city overview.
-	material.set_shader_parameter("particle_scale", maxf(0.45, sqrt(app.map_view.zoom_factor)))
+	if zoom_changed:
+		material.set_shader_parameter("particle_scale", maxf(0.45, sqrt(zoom)))
 	material.set_shader_parameter("clock", hurricane_clock if hurricane_strength > 0.0 else clock)
 	material.set_shader_parameter("rain", maxf(rain if enabled else 0.0, hurricane_strength * 1.3))
 	material.set_shader_parameter("snow", snow if enabled and hurricane_strength <= 0.0 else 0.0)
 	material.set_shader_parameter("storm", hurricane_strength)
-	material.set_shader_parameter("gust", CityStormGusts.strength_at(hurricane_clock) * hurricane_strength)
+	material.set_shader_parameter("gust", CityStormGusts.strength_at(hurricane_clock) * hurricane_strength if hurricane_strength > 0.0 else 0.0)
 	material.set_shader_parameter("flash", flash)
 
 	material.set_shader_parameter("flash_origin", lightning.origin)

@@ -23,6 +23,7 @@ var lane_descriptors: Array = []
 var slots: Dictionary[int, int] = {}
 var free_slots: Array[int] = []
 var night := 0.0
+var _interpolation := 1.0
 var raster_scale := 1
 var previous_world: Dictionary[int, Vector2] = {}
 var _pending_images: Dictionary[int, Image] = {}
@@ -39,6 +40,9 @@ func set_interpolation(value: float) -> void:
 	# While the new body batch starts at its previous positions, the old
 	# headlight batch must finish there, not restart its previous movement.
 	var fraction := 1.0 if _pending_upload else value
+	if fraction == _interpolation:
+		return
+	_interpolation = fraction
 	for group in groups:
 		(group.material as ShaderMaterial).set_shader_parameter("interpolation", fraction)
 
@@ -185,9 +189,11 @@ func _flush_uploads() -> void:
 		if group_textures[index] != page.texture:
 			(groups[index].material as ShaderMaterial).set_shader_parameter("lane_pixels", page.texture)
 			group_textures[index] = page.texture
+		groups[index].visible = bounds[index].has_area()
+		if not groups[index].visible:
+			continue
 		var area := bounds[index].grow(1.0)
 		groups[index].multimesh.custom_aabb = AABB(Vector3(area.position.x, area.position.y, -1.0), Vector3(area.size.x, area.size.y, 2.0))
-		groups[index].visible = bounds[index].has_area()
 		groups[index].multimesh.buffer = buffers[index]
 		parameter_textures[index].update(Image.create_from_data(GROUP_SIZE, 6, false, Image.FORMAT_RGBAF, parameters[index].to_byte_array()))
 	position -= _pending_origin_shift
@@ -214,6 +220,7 @@ func _add_group() -> void:
 	var shader := ShaderMaterial.new()
 	shader.shader = SHADER
 	shader.set_shader_parameter("surfaces", texture)
+	shader.set_shader_parameter("interpolation", _interpolation)
 	shader.set_shader_parameter("night", night)
 	shader.set_shader_parameter("encoded_surfaces", raster_scale > 1)
 	var values := PackedFloat32Array()

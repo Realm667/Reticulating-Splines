@@ -30,6 +30,9 @@ var _mask_binding_changed := false
 var blank := Image.create(128, 128, false, Image.FORMAT_RGBA8)
 var blank_mask := Image.create(128, 128, false, Image.FORMAT_R8)
 var blend := 1.0
+var _emission_blend := 1.0
+var _smooth_movement := true
+var _vehicle_emission := false
 var origin := Vector2i.ZERO
 var upload_bytes := 0
 var artwork_scale := 1
@@ -97,14 +100,19 @@ func render(canvas: CityLifeCanvas, entries: Array[Dictionary], masks_prepared :
 			continue
 		# Publish bounds with the new local origin. Automatic MultiMesh bounds
 		# can remain stale for 2D culling after a zoom or camera-origin change.
-		buffers[index] = streams[index * 3]
-		data[index] = streams[index * 3 + 1]
+		var transforms: PackedFloat32Array = streams[index * 3]
+		var parameters: PackedFloat32Array = streams[index * 3 + 1]
 		var bounds := streams[index * 3 + 2]
 		groups[index].multimesh.custom_aabb = AABB(Vector3(bounds[0], bounds[1], -1.0),
 			Vector3(bounds[2] - bounds[0], bounds[3] - bounds[1], 2.0))
-		groups[index].multimesh.buffer = buffers[index]
-		textures[index].update(Image.create_from_data(GROUP, 4, false, Image.FORMAT_RGBAF, data[index].to_byte_array()))
-		upload_bytes += GROUP * (STRIDE + 16) * 4
+		if transforms != buffers[index]:
+			groups[index].multimesh.buffer = transforms
+			buffers[index] = transforms
+			upload_bytes += transforms.size() * 4
+		if parameters != data[index]:
+			textures[index].update(Image.create_from_data(GROUP, 4, false, Image.FORMAT_RGBAF, parameters.to_byte_array()))
+			data[index] = parameters
+			upload_bytes += parameters.size() * 4
 
 
 func prepare_masks(canvas: CityLifeCanvas, entries: Array[Dictionary], budget_usec := 0) -> bool:
@@ -262,16 +270,27 @@ func _select_mask_bank(signature: Array) -> void:
 
 
 func sync(app: CityApplication, lights: bool, fraction: float) -> void:
-	blend = fraction
+	var smooth: bool = app.preferences.visual_enhancements.traffic_vehicles_enabled
 	for group in groups:
 		var shader := group.material as ShaderMaterial
 		app.map_view.layers._apply_environment(shader)
-		shader.set_shader_parameter("vehicle_has_emission", lights)
-		shader.set_shader_parameter("interpolation", blend)
-		shader.set_shader_parameter("smooth_movement", bool(app.preferences.visual_enhancements.traffic_vehicles_enabled))
-	for copy in emissions:
-		(copy.material as ShaderMaterial).set_shader_parameter("interpolation", blend)
-		(copy.material as ShaderMaterial).set_shader_parameter("smooth_movement", bool(app.preferences.visual_enhancements.traffic_vehicles_enabled))
+		if lights != _vehicle_emission:
+			shader.set_shader_parameter("vehicle_has_emission", lights)
+		if fraction != blend:
+			shader.set_shader_parameter("interpolation", fraction)
+		if smooth != _smooth_movement:
+			shader.set_shader_parameter("smooth_movement", smooth)
+	if fraction != _emission_blend or smooth != _smooth_movement:
+		for copy in emissions:
+			var shader := copy.material as ShaderMaterial
+			if fraction != _emission_blend:
+				shader.set_shader_parameter("interpolation", fraction)
+			if smooth != _smooth_movement:
+				shader.set_shader_parameter("smooth_movement", smooth)
+	blend = fraction
+	_emission_blend = fraction
+	_smooth_movement = smooth
+	_vehicle_emission = lights
 
 
 func sync_emission(parent: Node2D) -> void:
@@ -284,11 +303,14 @@ func sync_emission(parent: Node2D) -> void:
 		copy.multimesh = groups[index].multimesh
 		copy.material = groups[index].material.duplicate()
 		(copy.material as ShaderMaterial).set_shader_parameter("emission_only", true)
+		(copy.material as ShaderMaterial).set_shader_parameter("interpolation", blend)
 		parent.add_child(copy)
 		emissions.append(copy)
 	for index in emissions.size():
 		emissions[index].visible = groups[index].visible
-		(emissions[index].material as ShaderMaterial).set_shader_parameter("interpolation", blend)
+		if _emission_blend != blend:
+			(emissions[index].material as ShaderMaterial).set_shader_parameter("interpolation", blend)
+	_emission_blend = blend
 
 
 func add_group(parent: Node2D) -> void:
@@ -300,9 +322,7 @@ func add_group(parent: Node2D) -> void:
 	mesh.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2))
 	mesh.mesh = geometry
 	mesh.instance_count = GROUP
-	var buffer := PackedFloat32Array()
-	buffer.resize(GROUP * STRIDE)
-	buffers.append(buffer)
+	buffers.append(PackedFloat32Array())
 	var values := PackedFloat32Array()
 	values.resize(GROUP * 16)
 	data.append(values)
@@ -311,6 +331,9 @@ func add_group(parent: Node2D) -> void:
 	_ensure_mask_page(0)
 	var shader := ShaderMaterial.new()
 	shader.shader = SHADER
+	shader.set_shader_parameter("interpolation", blend)
+	shader.set_shader_parameter("smooth_movement", _smooth_movement)
+	shader.set_shader_parameter("vehicle_has_emission", _vehicle_emission)
 	shader.set_shader_parameter("artwork", artwork)
 	shader.set_shader_parameter("artwork_scale", float(artwork_scale))
 	shader.set_shader_parameter("lamps", emission)

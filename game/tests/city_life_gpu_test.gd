@@ -175,6 +175,10 @@ func _check_hd_subpixel_motion(raster_scale: int, walking := false) -> void:
 	var entries: Array[Dictionary] = [{"figure": figure, "sprite": sprite, "origin": Vector2i(6, 3), "opacity": 1.0, "occluders": []}]
 	canvas.gpu.render(canvas, entries)
 	assert(is_equal_approx(canvas.gpu.buffers[0][3], 6.25), "HD origin was rounded to the original grid")
+	# Publication advances previous_position. Replay both endpoints of this pose.
+	figure.previous_position = figure.position - Vector2.RIGHT
+	canvas.gpu.render(canvas, entries)
+	assert(canvas.gpu.upload_bytes == 0, "Showing an identical pose must reuse both GPU streams")
 	var previous := -1.0
 	for fraction in [0.0, 0.25, 0.5, 0.75, 1.0]:
 		(canvas.gpu.groups[0].material as ShaderMaterial).set_shader_parameter("interpolation", fraction)

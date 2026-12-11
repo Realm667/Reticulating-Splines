@@ -19,6 +19,7 @@ func _ready() -> void:
 	add_child(presenter)
 	var texture := load(ProjectSettings.get_setting("application/config/icon", "")) as Texture2D
 	_project_icon = texture.get_image() if texture != null else null
+	_update_icon()
 
 
 func _input(event: InputEvent) -> void:
@@ -27,7 +28,6 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
-	_update_icon()
 	var window := get_window()
 	var exclusive := window.get_last_exclusive_window()
 
@@ -38,7 +38,7 @@ func _process(_delta: float) -> void:
 
 	var viewport := get_viewport()
 	var hovered := viewport.gui_get_hovered_control()
-	var selection := cursor_selection(hovered, DisplayServer.screen_get_size(window.current_screen).x)
+	var selection := cursor_selection(hovered)
 
 	if selection == null:
 		presenter.clear_cursor()
@@ -58,9 +58,10 @@ func set_graphics(value: DesktopGraphics) -> void:
 	graphics = value
 	presenter.set_graphics(value)
 	icon_key = ""
+	_update_icon()
 
 
-func cursor_selection(hovered: Control, display_width: int) -> CursorSelection:
+func cursor_selection(hovered: Control, display_width := -1) -> CursorSelection:
 	if hovered == null or not hovered.is_visible_in_tree():
 		return null
 
@@ -80,6 +81,8 @@ func cursor_selection(hovered: Control, display_width: int) -> CursorSelection:
 		if role == 100:
 			return CursorSelection.new("multiplayer", 1)
 
+		if app != "scurk" and display_width < 0:
+			display_width = DisplayServer.screen_get_size(get_window().current_screen).x
 		return CursorSelection.new(app, (31000 if app == "scurk" else DesktopCursorRules.city_family(display_width)) + role)
 
 	if hovered is ScurkObjectList and hovered.drop_target and get_viewport().gui_is_dragging():
