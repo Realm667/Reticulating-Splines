@@ -17,6 +17,7 @@ import argparse
 import hashlib
 import os
 import platform
+import shlex
 import shutil
 import subprocess
 import sys
@@ -227,7 +228,8 @@ def build_from_source(architecture, quiet):
     # FluidSynth can find libsndfile without its codec dependencies, so the
     # link names the static codec libraries explicitly
     pattern = '{}.lib' if sys.platform == 'win32' else 'lib{}.a'
-    codecs = ' '.join((prefix / 'lib' / pattern.format(name)).as_posix() for name in CODEC_LIBRARIES)
+    codec_paths = [(prefix / 'lib' / pattern.format(name)).as_posix() for name in CODEC_LIBRARIES]
+    codecs = subprocess.list2cmdline(codec_paths) if sys.platform == 'win32' else shlex.join(codec_paths)
     if sys.platform.startswith('linux'):
         # the package must not need the C++ runtime of the build machine
         options.append('-DCMAKE_SHARED_LINKER_FLAGS=-static-libstdc++ -static-libgcc')
