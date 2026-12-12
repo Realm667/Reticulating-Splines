@@ -256,6 +256,10 @@ static func changed_source_rects(city: CityState, old_payloads: Dictionary, spri
 
 		if chunk != null:
 			before[chunk_id] = old_payloads[chunk_id]
+			# The native tile comparison has no plane for footprints or
+			# expansion records. Identical bytes after a turn are reusable.
+			if chunk_id in ["XEXP", AbandonedHistory.CHUNK] and before[chunk_id] != after[chunk_id]:
+				return false
 
 	# Rotation advances revisions even when we return to identical tile data.
 	# Packed-array equality avoids rebuilding sprite bounds and native inputs

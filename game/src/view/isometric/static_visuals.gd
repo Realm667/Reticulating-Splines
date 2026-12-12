@@ -4,6 +4,8 @@ extends IsometricConstants
 
 @warning_ignore_start("integer_division")
 
+const STATIC_OVERLAY_SLOT := 11
+
 
 static func validate_assets(
 	city: CityState, sprites: Sc2SpriteArchive, view_size := VIEW_LARGE
@@ -66,6 +68,14 @@ static func special_overlay_visual(
 	result.overlay = overlay
 
 	return result
+
+
+static func can_diff_surface(previous: Array, current: Array) -> bool:
+	# XBIT is compared by the native tile diff. Dispatch sprites, however,
+	# also depend on XTHG records outside the tile planes. A traffic-only
+	# comparison must never swallow a simultaneous change to those records.
+	return previous.size() > STATIC_OVERLAY_SLOT and current.size() > STATIC_OVERLAY_SLOT \
+		and previous[STATIC_OVERLAY_SLOT] == current[STATIC_OVERLAY_SLOT]
 
 
 static func static_visual_signature(city: CityState, view_size := VIEW_LARGE) -> Array:

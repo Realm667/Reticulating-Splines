@@ -118,6 +118,15 @@ func _initialize() -> void:
 	_write(city, "XBLD", tile, 1)
 	assert(_changed(city, old, sprites) == [_tile_rect(40, 50)])
 
+	# Extra building metadata may change at fixed tile IDs and byte counts.
+	var extra := CityState.from_document(EmptyCityTemplate.create(128))
+	AbandonedHistory.store(extra.document, PackedInt32Array([tile, 114]))
+	var previous := _payloads(extra)
+	assert(_changed(extra, previous, sprites).is_empty())
+	AbandonedHistory.store(extra.document, PackedInt32Array([tile, 115]))
+	var metadata_changes: Array[Rect2i] = []
+	assert(not ApplicationStaticRender.changed_source_rects(extra, previous, sprites, VIEW, metadata_changes))
+
 	# a payload that cannot be compared asks for a full redraw
 	var rects: Array[Rect2i] = []
 	var missing := old.duplicate()

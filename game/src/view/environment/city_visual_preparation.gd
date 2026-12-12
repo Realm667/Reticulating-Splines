@@ -548,7 +548,7 @@ func _configure(index: int, dirty := Rect2i()) -> void:
 	signature.append(archives[index].get_instance_id())
 	var changed: Array[Rect2i] = []
 	var listed := false
-	if not cache.signature.is_empty() and cache.signature != signature and cache.signature[9] == signature[9]:
+	if cache.signature != signature and IsometricStaticVisuals.can_diff_surface(cache.signature, signature):
 		listed = ApplicationStaticRender.changed_source_rects(app.document_state.city, cache.source_payloads, archives[index], view, changed)
 	var previous_generation := cache.generation
 	cache.artwork_palette = app.asset_state.palette if not archives[index].high_resolution.is_empty() else null

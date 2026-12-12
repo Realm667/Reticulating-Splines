@@ -102,6 +102,8 @@ func _check_cache_edits() -> void:
 		before = IsometricStaticVisuals.static_visual_signature(city)
 		assert(things.write_decoded_byte(offset + 3, 11))
 		assert(IsometricStaticVisuals.static_visual_signature(city) != before, "XTHG-only dispatch movement invalidates the surface")
+		assert(not IsometricStaticVisuals.can_diff_surface(before, IsometricStaticVisuals.static_visual_signature(city)),
+			"Dispatch records must bypass the tile-only comparison even if XBIT did not change")
 		before = IsometricStaticVisuals.static_visual_signature(city)
 		assert(city.set_text_overlay_id(10, 10, 0))
 		assert(city.set_text_overlay_id(11, 10, OverlayData.thing_id(record)))
@@ -114,6 +116,8 @@ func _check_cache_edits() -> void:
 		assert(IsometricStaticVisuals.static_visual_signature(city) == before, "Unrelated XTXT and XTHG bytes do not repaint")
 		assert(city.set_tile_flag(20, 20, 0x40, true))
 		assert(IsometricStaticVisuals.static_visual_signature(city) != before, "Power flags invalidate the surface")
+		assert(IsometricStaticVisuals.can_diff_surface(before, IsometricStaticVisuals.static_visual_signature(city)),
+			"Power flags are fully covered by the native XBIT comparison")
 		before = IsometricStaticVisuals.static_visual_signature(city)
 
 		for mask in [0x10, 0x20]:

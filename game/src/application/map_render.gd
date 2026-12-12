@@ -265,7 +265,7 @@ func refresh_region_map(force: bool, dirty := Rect2i()) -> void:
 		caches.region_cache.signature = []
 	elif (not dirty.has_area()
 			and previous != signature and app.view_state.overlay_mode == CityViewMode.Mode.CITY and previous.size() == signature.size()
-			and previous[9] == signature[9]):
+			and IsometricStaticVisuals.can_diff_surface(previous, signature)):
 		# redraw only the regions that show changed tiles. a text overlay signature change
 		# can come from a moving object record, which the tile comparison does not see
 		changes_listed = ApplicationStaticRender.changed_source_rects(app.document_state.city, caches.region_cache.source_payloads,
@@ -298,6 +298,7 @@ func refresh_region_map(force: bool, dirty := Rect2i()) -> void:
 			signature[2],
 			signature[3],
 			signature[9],
+			signature[IsometricStaticVisuals.STATIC_OVERLAY_SLOT],
 			hash(labels.decoded_payload) if labels != null else 0,
 		]
 	else:
