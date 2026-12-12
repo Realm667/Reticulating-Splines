@@ -235,7 +235,8 @@ func _render_poses(app: CityApplication, figures: Array, sprites: CityLifeSprite
 		if sliced:
 			_next_pose = index + 1
 		var preparation_started := Time.get_ticks_usec() if budgeted else 0
-		var cold := budgeted and not _occluders.has(Vector3i(figure.tile.x, figure.tile.y, figure.enter % 2))
+		var lane_key := Vector3i(figure.tile.x, figure.tile.y, figure.enter % 2)
+		var cold := budgeted and not _occluders.has(lane_key)
 		var receivers := lights.prepared_receivers
 		var receiver_uploaded := false
 		if light_active and not figure.walking:
@@ -264,18 +265,17 @@ func _render_poses(app: CityApplication, figures: Array, sprites: CityLifeSprite
 			if preparation_budget_usec > 0 and (preparation_usec >= preparation_budget_usec or receiver_bytes >= CityLifeHeadlights.PREPARE_UPLOAD_BYTES):
 				return _pending_frame(app, previous_bounds)
 			continue
-		var candidates := _candidates(app, figure.tile, figure.enter)
+		var candidates := _occluders[lane_key] if _occluders.has(lane_key) else _candidates(app, figure.tile, figure.enter)
 		var opacity := figure.opacity()
 		var shear := 0.0 if figure.walking else lights.cached_sprite_shear(city, figure.tile, figure.enter, figure.exit)
 		if gpu_enabled:
-			var entry: Dictionary = _gpu_entries.get(figure, {})
-			if entry.is_empty():
-				entry = {"figure": figure}
-				_gpu_entries[figure] = entry
+			if not _gpu_entries.has(figure):
+				_gpu_entries[figure] = {"figure": figure}
+			var entry := _gpu_entries[figure]
 			entry.sprite = sprite
 			entry.origin = origin
 			entry.occluders = candidates
-			entry.mask_origin = _occluder_bounds[Vector3i(figure.tile.x, figure.tile.y, figure.enter % 2)].position - Vector2i(32, 32)
+			entry.mask_origin = _occluder_bounds[lane_key].position - Vector2i(32, 32)
 			entry.opacity = opacity
 			entry.shear = shear
 			entries.append(entry)
@@ -433,6 +433,7 @@ func prepare_lights(app: CityApplication, figures: Array, budget_usec := 1500) -
 	# Warm cache hits are cheap. Scan far enough to keep up with moving cars,
 	# while retaining the time limit and a separate cap on texture transfers.
 	var upload_bytes := 0
+	var light_lookup := func(tile: Vector2i, enter: int) -> Array: return _light_candidates(app, tile, enter)
 	# A bounded round-robin visits every figure without repeating an entire
 	# warm 600-figure sweep on each intervening interpolation frame.
 	for index in mini(figures.size(), 96):
@@ -441,15 +442,12 @@ func prepare_lights(app: CityApplication, figures: Array, budget_usec := 1500) -
 		_light_preparation_cursor += 1
 		if not figure.walking:
 			if not can_upload and not _ready_view.is_empty():
-				lights.lane_receivers.surface(city, figure.tile, figure.enter, figure.direction, lights,
-					func(tile: Vector2i, enter: int) -> Array: return _light_candidates(app, tile, enter))
+				lights.lane_receivers.surface(city, figure.tile, figure.enter, figure.direction, lights, light_lookup)
 			else:
 				var road := CityLifeLights.road_key(city, figure.tile, figure.enter)
 				var key := Vector4i(road.x, road.y, road.z, figure.direction)
-				var surface: Dictionary = lights.surfaces.get(key, {})
-				if surface.is_empty():
-					surface = lights.surface(city, figure.tile, figure.enter, figure.direction,
-						func(tile: Vector2i, enter: int) -> Array: return _light_candidates(app, tile, enter), false)
+				var surface := lights.surfaces[key] if lights.surfaces.has(key) else lights.surface(
+					city, figure.tile, figure.enter, figure.direction, light_lookup, false)
 				# Once visible, warm CPU receivers only. A live GPU slot still belongs
 				# to the old published origin until the next complete light batch.
 				if can_upload and headlights.prepare_surface(figure, surface):

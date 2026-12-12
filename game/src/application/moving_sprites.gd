@@ -137,7 +137,7 @@ func refresh_moving_things(view_size := -1) -> void:
 		var toxic_cloud := cloud_style == 1
 		var warm_cloud := cloud_style == 2
 		var light_allowed := detail_lights or not vehicle
-		var surface_altitude := traffic_motion.aircraft_altitude(command.record, app.document_state.city) if not command.shadow else -1.0
+		var surface_altitude := traffic_motion.aircraft_altitude(command.record, app.document_state.city) if not command.shadow and type in [1, 2] else -1.0
 		var visual_cache_key := StringName(var_to_str([view_size, factor, sprite_archive.visual_revision, transparent_shadow, toxic_cloud, warm_cloud, light_allowed, position, command.value_signature(), floori(surface_altitude + 0.00001)]))
 		# Include fully hidden shadows: a static change can make them visible.
 		caches.dynamic_active_keys[visual_cache_key] = true
