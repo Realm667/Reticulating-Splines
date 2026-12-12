@@ -1,9 +1,9 @@
 # Example mods
 
-JavaScript mods for OpenSC2K. Each folder is one mod, with an `info.json`
-file. To use a mod, copy its folder into the `mods` folder of the OpenSC2K
-data folder. Then restart the game, or select **Reload Mods** in the Mods tab
-of Settings. [Mods](../../docs/mods.md) describes the mod folder, and
+Each folder is a JavaScript mod. Open **Windows > Console**
+and run `mods` to find your active mods folder. Copy the example folder there
+with `info.json` directly inside it. Run `mods reload` and check for **Running**.
+See [Mods](../../docs/mods.md) for missing dependencies and settings.
 [Scripting](../../docs/scripting.md#example-mods) describes each mod and the
 whole API.
 

@@ -1,8 +1,8 @@
 # Mods in Reticulating Splines
 
-The Mods settings tab is currently hidden. The script mod backend and console
-commands remain available; the menu instructions below describe the retained
-interface for a future return of the tab.
+Open **Windows > Console** or press **Ctrl+Shift+J** (**Cmd+Shift+J** on macOS).
+Enter `mods` to see the active folder and the status of each mod.
+The Mods tab in Settings is hidden.
 
 This is the inherited OpenSC2K modding guide, maintained for Reticulating Splines.
 The JavaScript API and examples remain compatible; see [Scripting](scripting.md)
@@ -25,10 +25,17 @@ and can use files only in its own folder. For the script API, see
 
 ## Install a mod
 
-Copy the mod folder into the `mods` folder of the active data folder. **Settings > Mods > Open Mods Folder** is the
-authoritative location, including a custom folder set under Data. The inherited
-non-portable profile name is still `OpenSC2K`; it is not renamed by this fork:
+1. Run `mods` in the Console. Use the printed path even if the folder is empty.
+2. Create that folder if necessary. Copy one folder per mod into it. Each
+   `info.json` must be directly inside its mod folder, as shown below.
+3. Enter `mods reload`. Check for **Running** beside the mod ID.
+4. If `report` waits for `source`, check whether `source` is listed. If it is
+   disabled, run `mods enable source`. If it is missing, install the trusted
+   dependency and run `mods reload` again. For an error, fix the indicated
+   manifest or script first. Press **Esc** to return to the city.
 
+The default locations are shown below. The Console always reports the active path,
+including a custom folder from an existing profile.
 
 | System | Mods folder |
 | --- | --- |
@@ -37,8 +44,7 @@ non-portable profile name is still `OpenSC2K`; it is not renamed by this fork:
 | Linux | `~/.local/share/godot/app_userdata/OpenSC2K/mods` |
 | Portable (Windows and Linux) | `data/mods` beside the game |
 
-**Settings > Mods > Open Mods Folder** opens the folder, and makes it when it is
-missing. Then select **Reload Mods**, or start the game again.
+Example layout
 
 ```text
 mods/
@@ -53,11 +59,11 @@ mods/
 
 ## Turn mods on and off
 
-The **Mods** tab of **Settings** shows each mod in the mods folder: its name,
-version, author and status. Select a mod to see its description, email,
-website, license and dependencies. The check box turns a mod on or off at once.
-A disabled mod stays in its folder, and the settings file keeps the choice. A
-new mod is enabled.
+In the Console, use `mods disable <id>` or `mods enable <id>`. The mark
+`[x]` means enabled. Check the status to see whether the script is running.
+The game remembers the selection in settings. If saving fails, the change
+applies to the current session. Check the folder permissions and try again.
+New mods start enabled.
 
 The status of a mod is one of:
 
@@ -65,18 +71,18 @@ The status of a mod is one of:
 | --- | --- |
 | Running | The mod runs. |
 | Disabled | The player turned the mod off. |
-| An error | `info.json` has a problem, or the main script stopped with an error. The mod does not run. Fix the mod, then select **Reload Mods**, or turn the mod off and on. |
+| An error | `info.json` has a problem, or the main script stopped with an error. The mod does not run. Fix the mod and run `mods reload`. |
 | Waits for the mod ... | A dependency of the mod does not run. |
 
 When a mod stops, the mods that need it stop too. When it runs again, they
 start again.
 
-The Console has the same controls:
+Use these commands in the Console.
 
 | Command | Effect |
 | --- | --- |
 | `mods` | Lists the mods and their status. |
-| `mods enable <id>`, `mods disable <id>` | Turns a mod on or off, as the check box does. |
+| `mods enable <id>`, `mods disable <id>` | Turns a mod on or off. |
 | `mods reload` | Stops all mods, finds the mods in the folder again, and starts the enabled ones. |
 | `reset` | Also stops the console scripts. |
 
@@ -131,7 +137,7 @@ Do not ship your own `storage.json`.
 
 | Field | Required | Use |
 | --- | --- | --- |
-| `name` | Yes | The name in the Mods tab. |
+| `name` | Yes | The display name in the Console. |
 | `version` | Yes | The version of the mod, such as `"1.0.0"`. |
 | `main` | Yes | The first script: a `.js` or `.mjs` file in the mod folder, such as `"main.js"` or `"src/main.mjs"`. |
 | `id` | No | The id of the mod: lowercase letters, digits, `.`, `_` and `-`. The default is the folder name in lowercase. `console` and `game` are reserved. Events from the mod carry this id, and the settings file keeps the disabled ids. |
@@ -144,8 +150,10 @@ Do not ship your own `storage.json`.
 | `dependencies` | No | The ids of the mods that must run first. The mod waits until they run. |
 
 The game ignores other fields. Mods load in id order, and each dependency loads
-before the mods that need it. Two folders with the same id, and dependencies in
-a cycle, are errors.
+before the mods that need it. The first valid folder in folder name order
+owns its ID. A later copy with the same ID fails. Only members of a dependency
+cycle fail for that cycle. Other mods that need them wait until the cycle is
+fixed and the mods are reloaded.
 
 ## The mod object
 
@@ -258,10 +266,11 @@ JavaScript; the game runs only `.js` and `.mjs` files.
 ## Develop a mod
 
 1. Make a folder in the mods folder, with `info.json` and the main script.
-2. Select **Reload Mods** in Settings, or type `mods reload` in the Console,
-   after each change.
-3. Errors of the main script show in the Console and in the Mods tab. Console
-   output of a mod starts with its id, such as `[city-stats]`.
+2. Run `mods reload` in the Console after each change.
+3. Check the Console for errors. Mod output starts with its ID, such as
+   `[city-stats]`. A failed main script loses its listeners and commands.
+   Completed storage writes survive. Validate inputs before writing and make
+   startup safe to repeat so retries cannot apply a change twice.
 4. Connect Chrome DevTools to the mod: type `inspect <mod id>` in the Console.
    It prints the address of the DevTools page. A reload of the mods keeps the
    port. `inspect <mod id> off` stops the inspector.

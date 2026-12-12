@@ -13,7 +13,7 @@ This API is new. Names and fields can change.
 - [Run scripts](#run-scripts)
 - [Chrome DevTools](#chrome-devtools)
 - [Example mods](#example-mods)
-- [Mods](mods.md): the mod folder, info.json, the sandbox, `mod.files`, the Mods tab
+- [Mods](mods.md): the mod folder, info.json, the sandbox, `mod.files`, console commands
 - [Rules for scripts](#rules-for-scripts)
 - [Globals](#globals)
 - [game](#game): events, console commands, storage, status bar

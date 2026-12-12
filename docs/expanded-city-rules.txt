@@ -22,10 +22,9 @@ New multi-city regions require Expanded, both at founding and when converting
 an existing single city into a region. The New City dialog shows Region only in
 Expanded; a new multiplayer region campaign selects Expanded for all cities.
 Previously saved regions remain loadable with their stored rules unchanged.
-The ten-year city chronicle is also Expanded-only (single-player, including
-regions). Classic neither records years nor shows chronicle notices or its
-menu entry. Existing archive data stays intact and becomes available after an
-explicit switch to Expanded. Ordinary newspapers remain available in Classic.
+The ten-year city chronicle records both Classic and Expanded cities in
+single-player, including regions. Open it after the founding year, outside
+the terrain editor. It is unavailable in multiplayer.
 
 Reward                        Residents    Area  Build cost  Yearly upkeep
 National Museum                 150,000     4x4           0           120
