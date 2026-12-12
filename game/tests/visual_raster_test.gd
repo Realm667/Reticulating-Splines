@@ -11,9 +11,42 @@ func _initialize() -> void:
 	_check_clipped_masks()
 	_check_world_cache()
 	_check_figure_buffers()
+	_check_headlight_layers()
 	_check_alpha_mask()
 	print("PASS: bulk light raster/encoding matches scalar pixels; crowding decisions unchanged")
 	quit()
+
+
+func _check_headlight_layers() -> void:
+	var layout := PackedVector4Array()
+	layout.resize(128)
+	var surfaces := []
+	var order := PackedInt32Array([63, 1, 0, 41])
+	var poses := PackedVector4Array()
+	var deltas := PackedVector2Array()
+	for slot in order:
+		var point := Vector2i(-200 + slot, 712 - slot)
+		var world := Vector2(17.25, slot - 1.5)
+		var crop := Rect2i(1, slot, 76, slot + 3)
+		surfaces.append({"origin": point, "world_origin": world, "draw_rect": crop})
+		layout[slot * 2] = Vector4(point.x, point.y, world.x, world.y)
+		layout[slot * 2 + 1] = Vector4(1, slot, 76, slot + 3)
+		poses.append(Vector4(3, 5, slot % 8, 0.96))
+		deltas.append(Vector2(2, -3))
+	var transforms := PackedFloat32Array()
+	transforms.resize(64 * 8)
+	var data := PackedFloat32Array()
+	data.resize(64 * 24)
+	data.fill(-2.0)
+	for scale_value in [1, 2, 4]:
+		var context := Vector4i(-150, 300, scale_value, 64)
+		var expected := NativeVisualRaster.headlight_group(surfaces, order, poses, deltas, transforms, data, context)
+		var actual := NativeVisualRaster.headlight_layers(layout, order, poses, deltas, transforms, data, context)
+		assert(actual.size() == 3 and expected == actual, "Receiver slot layout changed light geometry or shader data")
+		assert(transforms[0] == 0.0 and data[0] == -2.0, "Modified a published light buffer")
+		var wrong := PackedInt32Array([64, 1, 0, 41])
+		assert(NativeVisualRaster.headlight_layers(layout, wrong, poses, deltas, transforms, data, context).is_empty())
+		assert(NativeVisualRaster.headlight_layers(layout.slice(1), order, poses, deltas, transforms, data, context).is_empty())
 
 
 func _check_pixels(scale_value: int, diagonal: bool, slope: float) -> void:

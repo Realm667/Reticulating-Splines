@@ -20,6 +20,7 @@ var parameters: Array[PackedFloat32Array] = []
 var parameter_textures: Array[ImageTexture] = []
 var images: Array[Image] = []
 var lane_descriptors: Array = []
+var _receiver_layouts: Array[PackedVector4Array] = []
 var slots: Dictionary[int, int] = {}
 var free_slots: Array[int] = []
 var night := 0.0
@@ -99,7 +100,7 @@ func render(city: CityState, figures: Array, lights: CityLifeLights, offset: Vec
 	for page in pages:
 		page.assign()
 	for group in grouped.size():
-		var surfaces: Array[Dictionary] = []
+		var layout := _receiver_layouts[group]
 		var layers := PackedInt32Array()
 		var poses := PackedVector4Array()
 		var deltas := PackedVector2Array()
@@ -109,8 +110,18 @@ func render(city: CityState, figures: Array, lights: CityLifeLights, offset: Vec
 			var slot := slots[figure.id]
 			var layer := slot % GROUP_SIZE
 			var marker := GROUP_SIZE * 12 + layer * 4
-			if surface.has("pieces"):
-				if not is_same(lane_descriptors[slot], surface):
+			# Packed receivers are immutable for the life of a descriptor.
+			# Classic surfaces may already have been staged by prepare_surface.
+			var packed_lane := surface.has("pieces")
+			var changed := not packed_lane or not is_same(lane_descriptors[slot], surface)
+			if changed:
+				var origin: Vector2i = surface.origin
+				var world_origin: Vector2 = surface.world_origin
+				var crop: Rect2i = surface.draw_rect
+				layout[layer * 2] = Vector4(origin.x, origin.y, world_origin.x, world_origin.y)
+				layout[layer * 2 + 1] = Vector4(crop.position.x, crop.position.y, crop.size.x, crop.size.y)
+			if packed_lane:
+				if changed:
 					lane_descriptors[slot] = surface
 					for road_index in 3:
 						var at_lane := marker + road_index * GROUP_SIZE * 4
@@ -129,12 +140,12 @@ func render(city: CityState, figures: Array, lights: CityLifeLights, offset: Vec
 				if images[slot] != surface.image:
 					_pending_images[slot] = surface.image
 			var world := lights.cached_vehicle_world(city, figure)
-			surfaces.append(surface)
 			layers.append(layer)
 			poses.append(Vector4(world.x, world.y, figure.direction + figure.vehicle_kind * 8, figure.opacity()))
 			deltas.append(previous_world.get(figure.id, world) - world)
 			previous_world[figure.id] = world
-		var packed := NativeVisualRaster.headlight_group(surfaces, layers, poses, deltas, buffers[group], values,
+		_receiver_layouts[group] = layout
+		var packed := NativeVisualRaster.headlight_layers(layout, layers, poses, deltas, buffers[group], values,
 			Vector4i(offset.x, offset.y, raster_scale, GROUP_SIZE))
 		buffers[group] = packed[0]
 		parameters[group] = packed[1]
@@ -238,6 +249,9 @@ func _add_group() -> void:
 	var start := images.size()
 	images.resize(start + GROUP_SIZE)
 	lane_descriptors.resize(start + GROUP_SIZE)
+	var layout := PackedVector4Array()
+	layout.resize(GROUP_SIZE * 2)
+	_receiver_layouts.append(layout)
 	for slot in range(start + GROUP_SIZE - 1, start - 1, -1):
 		free_slots.append(slot)
 	if groups.is_empty():

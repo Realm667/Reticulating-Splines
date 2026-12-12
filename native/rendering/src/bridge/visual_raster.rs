@@ -205,6 +205,63 @@ impl NativeVisualRaster {
         layers: PackedInt32Array,
         poses: PackedVector4Array,
         deltas: PackedVector2Array,
+        transforms: PackedFloat32Array,
+        parameters: PackedFloat32Array,
+        context: Vector4i,
+    ) -> Array<PackedFloat32Array> {
+        if surfaces.len() != layers.len() {
+            return Array::new();
+        }
+        let origin_key = "origin".to_variant();
+        let world_key = "world_origin".to_variant();
+        let crop_key = "draw_rect".to_variant();
+        let receivers = surfaces.iter_shared().map(|surface| {
+            let surface = surface.to::<VarDictionary>();
+            (
+                surface.get(&origin_key).expect("receiver origin").to::<Vector2i>(),
+                surface.get(&world_key).expect("receiver world origin").to::<Vector2>(),
+                surface.get(&crop_key).expect("receiver crop").to::<Rect2i>(),
+            )
+        });
+        Self::headlight_streams(receivers, layers.as_slice(), poses, deltas, transforms, parameters, context)
+    }
+
+    /// Two immutable rows per assigned receiver slot, independent of painter order.
+    #[func]
+    fn headlight_layers(
+        layout: PackedVector4Array,
+        layers: PackedInt32Array,
+        poses: PackedVector4Array,
+        deltas: PackedVector2Array,
+        transforms: PackedFloat32Array,
+        parameters: PackedFloat32Array,
+        context: Vector4i,
+    ) -> Array<PackedFloat32Array> {
+        if context.w <= 0 || (context.w as usize).checked_mul(2) != Some(layout.len()) {
+            return Array::new();
+        }
+        let rows = layout.as_slice();
+        // The shared writer checks the slot range before consuming this iterator.
+        let receivers = layers.as_slice().iter().map(|&layer| {
+            let origin = rows[layer as usize * 2];
+            let crop = rows[layer as usize * 2 + 1];
+            (
+                Vector2i::new(origin.x as i32, origin.y as i32),
+                Vector2::new(origin.z, origin.w),
+                Rect2i::new(
+                    Vector2i::new(crop.x as i32, crop.y as i32),
+                    Vector2i::new(crop.z as i32, crop.w as i32),
+                ),
+            )
+        });
+        Self::headlight_streams(receivers, layers.as_slice(), poses, deltas, transforms, parameters, context)
+    }
+
+    fn headlight_streams(
+        receivers: impl Iterator<Item = (Vector2i, Vector2, Rect2i)>,
+        layers: &[i32],
+        poses: PackedVector4Array,
+        deltas: PackedVector2Array,
         mut transforms: PackedFloat32Array,
         mut parameters: PackedFloat32Array,
         context: Vector4i,
@@ -213,15 +270,13 @@ impl NativeVisualRaster {
         let Ok(group_size) = usize::try_from(context.w) else {
             return result;
         };
-        let count = surfaces.len();
-        let layers = layers.as_slice();
+        let count = layers.len();
         let poses = poses.as_slice();
         let deltas = deltas.as_slice();
         if group_size == 0
             || context.z <= 0
             || group_size.checked_mul(8) != Some(transforms.len())
             || group_size.checked_mul(24) != Some(parameters.len())
-            || layers.len() != count
             || poses.len() != count
             || deltas.len() != count
             || layers.iter().any(|&layer| layer < 0 || layer as usize >= group_size)
@@ -233,15 +288,8 @@ impl NativeVisualRaster {
         let receiver_size = 96.0 * f64::from(scale);
         let transform_data = transforms.as_mut_slice();
         let parameter_data = parameters.as_mut_slice();
-        let origin_key = "origin".to_variant();
-        let world_key = "world_origin".to_variant();
-        let crop_key = "draw_rect".to_variant();
         let mut bounds = Rect2::default();
-        for (index, surface) in surfaces.iter_shared().enumerate() {
-            let surface = surface.to::<VarDictionary>();
-            let origin = surface.get(&origin_key).expect("receiver origin").to::<Vector2i>();
-            let world = surface.get(&world_key).expect("receiver world origin").to::<Vector2>();
-            let crop = surface.get(&crop_key).expect("receiver crop").to::<Rect2i>();
+        for (index, (origin, world, crop)) in receivers.enumerate() {
             let point = (origin - offset).to_vector2() + crop.position.to_vector2() / scale as f32;
             let extent = Rect2::new(point, crop.size.to_vector2() / scale as f32);
             bounds = if bounds.has_area() { bounds.merge(extent) } else { extent };
