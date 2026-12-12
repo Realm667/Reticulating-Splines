@@ -41,49 +41,51 @@ pub fn load_order(mut mods: Vec<Found>) -> Vec<Found> {
         }
     }
 
-    // 1 while the mod is on the path of the search, 2 when it is placed
-    let mut marks = vec![0u8; mods.len()];
-    let mut order = Vec::new();
-
-    for index in 0..mods.len() {
-        visit(index, &mut mods, &by_id, &mut marks, &mut order);
-    }
-
-    let mut slots: Vec<Option<Found>> = mods.into_iter().map(Some).collect();
-
-    order.into_iter().filter_map(|index| slots[index].take()).collect()
-}
-
-fn visit(index: usize, mods: &mut [Found], by_id: &[(String, usize)], marks: &mut [u8], order: &mut Vec<usize>) -> bool {
-    match marks[index] {
-        2 => return true,
-        1 => return false,
-        _ => {}
-    }
-
-    marks[index] = 1;
-    let mut acyclic = true;
-
-    if mods[index].manifest.error.is_empty() {
-        for dependency in mods[index].manifest.dependencies.clone() {
-            if let Some(&(_, target)) = by_id.iter().find(|(id, _)| *id == dependency)
-                && !visit(target, mods, by_id, marks, order)
-            {
-                acyclic = false;
+    let mut dependencies = vec![Vec::new(); mods.len()];
+    let mut consumers = vec![Vec::new(); mods.len()];
+    for (_, index) in &by_id {
+        for dependency in &mods[*index].manifest.dependencies {
+            if let Some(&(_, target)) = by_id.iter().find(|(id, _)| id == dependency) {
+                dependencies[*index].push(target);
+                consumers[target].push(*index);
             }
         }
     }
 
-    let manifest = &mut mods[index].manifest;
-
-    if !acyclic && manifest.error.is_empty() {
-        manifest.error = format!("The dependencies of the mod make a cycle: {}.", manifest.dependencies.join(", "));
+    // Keep dependency-first postorder. The reverse graph in reverse postorder
+    // separates actual cycles from mods that only wait for a cycle.
+    let mut visited = vec![false; mods.len()];
+    let mut order = Vec::new();
+    for index in 0..mods.len() {
+        visit(index, &dependencies, &mut visited, &mut order);
     }
 
-    marks[index] = 2;
-    order.push(index);
+    visited.fill(false);
+    let mut component = Vec::new();
+    for &index in order.iter().rev() {
+        component.clear();
+        visit(index, &consumers, &mut visited, &mut component);
+        if component.len() > 1 || (component.len() == 1 && dependencies[index].contains(&index)) {
+            for &member in &component {
+                let manifest = &mut mods[member].manifest;
+                manifest.error = format!("The dependencies of the mod make a cycle: {}.", manifest.dependencies.join(", "));
+            }
+        }
+    }
 
-    acyclic
+    let mut slots: Vec<Option<Found>> = mods.into_iter().map(Some).collect();
+    order.into_iter().filter_map(|index| slots[index].take()).collect()
+}
+
+fn visit(index: usize, edges: &[Vec<usize>], visited: &mut [bool], order: &mut Vec<usize>) {
+    if visited[index] {
+        return;
+    }
+    visited[index] = true;
+    for &target in &edges[index] {
+        visit(target, edges, visited, order);
+    }
+    order.push(index);
 }
 
 #[cfg(test)]
@@ -120,5 +122,21 @@ mod tests {
 
         let cycle = load_order(vec![found("x", "x", &["y"]), found("y", "y", &["x"])]);
         assert!(cycle.iter().all(|item| item.manifest.error.contains("make a cycle")));
+    }
+
+    #[test]
+    fn only_cycle_members_fail_even_with_shared_dependencies() {
+        let order = catalog(vec![
+            found("a", "a", &["b"]),
+            found("b", "b", &["c", "e"]),
+            found("c", "c", &["b"]),
+            found("d", "d", &["b"]),
+            found("e", "e", &["c"]),
+            found("f", "f", &["f"]),
+        ]);
+        for item in order {
+            let cyclic = matches!(item.manifest.id.as_str(), "b" | "c" | "e" | "f");
+            assert_eq!(!item.manifest.error.is_empty(), cyclic, "{}", item.folder);
+        }
     }
 }

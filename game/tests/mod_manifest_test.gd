@@ -124,6 +124,8 @@ func _check_catalog() -> void:
 	_mod("b-needs-zed", base.merged({"name": "B", "dependencies": ["zed", "not-here"]}))
 	_mod("a-plain", base.merged({"name": "A"}))
 	_mod("zz-copy", base.merged({"name": "Copy", "id": "zed"}, true))
+	_mod("before-cycle", base.merged({"name": "Before", "dependencies": ["cycle-1"]}))
+	_mod("past-cycle", base.merged({"name": "After", "dependencies": ["cycle-1"]}))
 	_mod("cycle-1", base.merged({"name": "C1", "dependencies": ["cycle-2"]}))
 	_mod("cycle-2", base.merged({"name": "C2", "dependencies": ["cycle-1"]}))
 	_mod(".hidden", base.merged({"name": "Hidden"}))
@@ -142,6 +144,7 @@ func _check_catalog() -> void:
 	check(by_folder["zz-copy"].error.contains("already has the id zed"), "A second mod with an id fails: " + by_folder["zz-copy"].error)
 	check(by_folder["z-first"].error.is_empty(), "The first mod with an id stays")
 	check(by_folder["b-needs-zed"].error.is_empty(), "A missing dependency is not an error of the manifest")
+	check(by_folder["before-cycle"].error.is_empty() and by_folder["past-cycle"].error.is_empty(), "Consumers wait for a cycle")
 	check(by_folder["cycle-1"].error.contains("cycle") and by_folder["cycle-2"].error.contains("cycle"), "A dependency cycle fails")
 	check(ModCatalog.scan(folder.path_join("none"), GAME_VERSION).is_empty(), "A missing mods folder has no mods")
 
