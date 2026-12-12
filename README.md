@@ -23,7 +23,7 @@ single-player simulation rules. Multiplayer adds its own shared-control,
 ownership and municipal-account rules. Reticulating Splines does not patch or
 run the original SimCity 2000 executable.
 
-## v1.0.0-beta.4
+## v1.0.0-beta.3
 
 [Browse downloads and release notes](https://github.com/Realm667/Reticulating-Splines/releases)
 
@@ -35,7 +35,7 @@ Choose the Windows or Linux archive for your CPU, the Universal macOS package, o
 - The water overlay explains dry pipes and unpowered pumps. Expanded building queries show funded upkeep during upgrades, and converting a Classic city suggests an unused copy name.
 - The console reports mod dependency cycles more precisely. See the [mod guide](docs/mods.md) for installation and reloading.
 
-Multiplayer is experimental. The default branch, **`reticulating-splines`**, is the development checkout. Use the release tag for the exact Beta 4 source.
+Multiplayer is experimental. The default branch, **`reticulating-splines`**, is the development checkout. Use the release tag for the exact Beta 3 source.
 
 ## Included features
 
