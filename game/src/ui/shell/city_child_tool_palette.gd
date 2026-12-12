@@ -111,11 +111,9 @@ func show_tool_group(
 			group_index,
 			subtool_index,
 			button_group,
-			available,
 			icon_provider,
 		)
-		if ExpandedRules.is_reward_tool(group_index, subtool_index):
-			button.visible = ExpandedRules.visible_reward(city, subtool_index - ExpandedRules.FIRST_TOOL)
+		_set_availability(button, city, subtool_index, available)
 		grid.add_child(button)
 		buttons[subtool_index] = button
 
@@ -166,22 +164,28 @@ func refresh_availability(
 		)
 		var button: Button = buttons[subtool_index]
 
-		if ExpandedRules.is_reward_tool(shown_group, subtool_index):
-			button.visible = ExpandedRules.visible_reward(city, subtool_index - ExpandedRules.FIRST_TOOL)
-
-		if button.disabled == available:
-			button.disabled = not available
+		if _set_availability(button, city, subtool_index, available):
 			changed = true
-
-		button.tooltip_text = tool_button_tooltip(
-			shown_group, int(subtool_index), available
-		)
 
 	var selected_available := free_landscape or ToolAvailability.is_available(
 		city, group_index, selected_subtool
 	)
 
 	return changed or selected_available != selected_was_available
+
+
+func _set_availability(button: Button, city: CityState, subtool_index: int, available: bool) -> bool:
+	# The next milestone is visible before it becomes buildable.
+	if ExpandedRules.is_reward_tool(shown_group, subtool_index):
+		button.visible = ExpandedRules.visible_reward(city, subtool_index - ExpandedRules.FIRST_TOOL)
+
+	var changed := button.disabled == available
+	if changed:
+		button.disabled = not available
+
+	button.tooltip_text = tool_button_tooltip(shown_group, subtool_index, available)
+
+	return changed
 
 
 func tool_button_tooltip(
@@ -265,7 +269,6 @@ func _create_button(
 	group_index: int,
 	subtool_index: int,
 	button_group: ButtonGroup,
-	available: bool,
 	icon_provider: Callable,
 ) -> Button:
 	var tool := Tools.tool(group_index, subtool_index)
@@ -314,10 +317,6 @@ func _create_button(
 	)
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
-	button.disabled = not available
-	button.tooltip_text = tool_button_tooltip(
-		group_index, subtool_index, available
-	)
 	button.pressed.connect(subtool_requested.emit.bind(subtool_index))
 
 	return button

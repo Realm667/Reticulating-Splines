@@ -25,6 +25,7 @@ func _run() -> void:
 	city = CityState.from_document(document)
 	check(city.is_valid(), city.load_error)
 	city.set_funds(1000000)
+	_check_reward_palette(city)
 	document.set_misc_u32(Sc2MiscLayout.NORMAL_POPULATION, 4000000)
 	NativeSimulationBridge.run("expanded.unlock", city, null, null, null)
 	var rng := SimRandom.new(123)
@@ -82,3 +83,32 @@ func _run() -> void:
 	check(not CityState.from_document(loaded).is_valid(), "malformed extension rejected")
 	print("expanded_city_test: %d failures" % failures)
 	quit(0 if failures == 0 else 1)
+
+
+func _check_reward_palette(city: CityState) -> void:
+	var palette := CityChildToolPalette.new()
+	root.add_child(palette)
+	palette.build()
+	palette.show_tool_group(5, city)
+
+	for kind in ExpandedRules.THRESHOLDS.size():
+		var index := ExpandedRules.FIRST_TOOL + kind
+		var button := palette.buttons[index] as Button
+		var tool := ToolCatalog.tool(5, index)
+		check(tool.cost == ExpandedRules.COSTS[kind] and tool.area == ExpandedRules.AREAS[kind], "Palette cost and area")
+		city.document.set_misc_u32(Sc2MiscLayout.NORMAL_POPULATION, ExpandedRules.THRESHOLDS[kind] - 1)
+		NativeSimulationBridge.run("expanded.unlock", city, null, null, null)
+		palette.refresh_availability(city, 5, index, false)
+		check(button.visible and button.disabled, "Next reward visible below threshold")
+		if kind + 1 < ExpandedRules.THRESHOLDS.size():
+			check(not palette.buttons[index + 1].visible, "Later reward stays hidden")
+
+		city.document.set_misc_u32(Sc2MiscLayout.NORMAL_POPULATION, ExpandedRules.THRESHOLDS[kind])
+		NativeSimulationBridge.run("expanded.unlock", city, null, null, null)
+		palette.refresh_availability(city, 5, index, false)
+		check(button.visible and not button.disabled, "Unlock at threshold")
+		var tooltip := button.tooltip_text
+		check(palette.show_tool_group(5, city, Callable(), index) == index, "Preserve available selection")
+		check(palette.buttons[index].tooltip_text == tooltip and not palette.buttons[index].disabled, "Refresh matches reopen")
+
+	palette.queue_free()
