@@ -8,6 +8,15 @@ use godot::{
 #[class(base=Object, no_init)]
 pub struct NativeVisualRaster {}
 
+struct FigurePose {
+    atlas: Vector4,
+    position: Vector2,
+    previous: Vector2,
+    anchor: Vector2,
+    opacity: f32,
+    shear: f32,
+}
+
 fn float_at(data: &[u8], offset: usize) -> f32 {
     f32::from_le_bytes(data[offset..offset + 4].try_into().expect("float image pixel"))
 }
@@ -149,6 +158,44 @@ impl NativeVisualRaster {
         group_size: i64,
     ) -> Array<PackedFloat32Array> {
         Self::pack_figures::<true>(entries, rectangles, mask_origins, layers, origin, scale, group_size)
+    }
+
+    /// Three rows per instance: atlas rectangle, current/previous world
+    /// positions, then the sprite anchor with its opacity and road shear.
+    #[func]
+    fn figure_snapshots(
+        poses: PackedVector4Array,
+        mask_origins: PackedVector2Array,
+        layers: PackedInt32Array,
+        origin: Vector2i,
+        scale: i64,
+        group_size: i64,
+    ) -> Array<PackedFloat32Array> {
+        let rows = poses.as_slice().chunks_exact(3);
+        if !rows.remainder().is_empty()
+            || rows.len() != layers.len()
+            || rows.len() != mask_origins.len()
+            || scale <= 0
+            || !(1..=65536).contains(&group_size)
+        {
+            return Array::new();
+        }
+        let packed = rows.map(|row| FigurePose {
+            atlas: row[0],
+            position: Vector2::new(row[1].x, row[1].y),
+            previous: Vector2::new(row[1].z, row[1].w),
+            anchor: Vector2::new(row[2].x, row[2].y),
+            opacity: row[2].z,
+            shear: row[2].w,
+        });
+        Self::figure_streams::<true>(
+            packed,
+            mask_origins.as_slice(),
+            layers.as_slice(),
+            origin,
+            scale,
+            group_size as usize,
+        )
     }
 
     /// Pack instance values after the script has resolved their road textures.
@@ -296,14 +343,12 @@ impl NativeVisualRaster {
         scale: i64,
         group_size: i64,
     ) -> Array<PackedFloat32Array> {
-        let mut result = Array::new();
         let count = entries.len();
         let mask_origins = mask_origins.as_slice();
         let layers = layers.as_slice();
         if scale <= 0 || group_size <= 0 || mask_origins.len() != count || layers.len() != count {
-            return result;
+            return Array::new();
         }
-        let group_size = group_size as usize;
         // The script names are identical for every actor in this publication.
         // Reuse the argument variants and interned names across the batch.
         let sprite_key = "sprite".to_variant();
@@ -315,12 +360,7 @@ impl NativeVisualRaster {
         let previous_key = StringName::from("previous_position");
         let has_previous_key = StringName::from("has_previous_position");
         let has_previous = true.to_variant();
-        let origin = origin.to_vector2();
-        let mut transforms = vec![0.0_f32; group_size * 8];
-        let mut parameters = vec![0.0_f32; group_size * if WITH_BOUNDS { 16 } else { 12 }];
-        let mut low = Vector2::new(f32::INFINITY, f32::INFINITY);
-        let mut high = -low;
-        for (index, value) in entries.iter_shared().enumerate() {
+        let poses = entries.iter_shared().map(|value| {
             let entry = value.to::<VarDictionary>();
             let sprite = entry.get(&sprite_key).unwrap().to::<Gd<Image>>();
             let rect = rectangles.get(sprite.instance_id().to_i64()).unwrap().to::<Rect2i>();
@@ -331,35 +371,71 @@ impl NativeVisualRaster {
             } else {
                 position
             };
-            let mut visual = entry.get(&origin_key).unwrap().to::<Vector2i>().to_vector2();
+            figure.set(&previous_key, &position.to_variant());
+            figure.set(&has_previous_key, &has_previous);
+            FigurePose {
+                atlas: Vector4::new(
+                    rect.position.x as f32,
+                    rect.position.y as f32,
+                    rect.size.x as f32,
+                    rect.size.y as f32,
+                ),
+                position,
+                previous,
+                anchor: entry.get(&origin_key).unwrap().to::<Vector2i>().to_vector2(),
+                opacity: entry.get(&opacity_key).unwrap().to::<f64>() as f32,
+                shear: if WITH_BOUNDS {
+                    entry.get(&shear_key).map_or(0.0, |v| v.to::<f32>())
+                } else {
+                    0.0
+                },
+            }
+        });
+        Self::figure_streams::<WITH_BOUNDS>(poses, mask_origins, layers, origin, scale, group_size as usize)
+    }
+
+    fn figure_streams<const WITH_BOUNDS: bool>(
+        poses: impl Iterator<Item = FigurePose>,
+        mask_origins: &[Vector2],
+        layers: &[i32],
+        origin: Vector2i,
+        scale: i64,
+        group_size: usize,
+    ) -> Array<PackedFloat32Array> {
+        let mut result = Array::new();
+        let count = layers.len();
+        let origin = origin.to_vector2();
+        let mut transforms = vec![0.0_f32; group_size * 8];
+        let mut parameters = vec![0.0_f32; group_size * if WITH_BOUNDS { 16 } else { 12 }];
+        let mut low = Vector2::new(f32::INFINITY, f32::INFINITY);
+        let mut high = -low;
+        for (index, pose) in poses.enumerate() {
+            let FigurePose {
+                atlas,
+                position,
+                previous,
+                anchor,
+                opacity,
+                shear,
+            } = pose;
+            let mut visual = anchor;
             // Movement precision is independent of the selected artwork resolution.
             visual += position - position.round();
             let destination = visual - origin;
             let slot = index % group_size;
             let at = slot * 8;
-            transforms[at] = (i64::from(rect.size.x) / scale) as f32;
+            transforms[at] = (atlas.z as i64 / scale) as f32;
             transforms[at + 3] = destination.x;
-            transforms[at + 5] = (i64::from(rect.size.y) / scale) as f32;
+            transforms[at + 5] = (atlas.w as i64 / scale) as f32;
             transforms[at + 7] = destination.y;
             let at = slot * 4;
-            parameters[at..at + 4].copy_from_slice(&[
-                rect.position.x as f32,
-                rect.position.y as f32,
-                rect.size.x as f32,
-                rect.size.y as f32,
-            ]);
+            parameters[at..at + 4].copy_from_slice(&[atlas.x, atlas.y, atlas.z, atlas.w]);
             let at = group_size * 4 + at;
             parameters[at..at + 4].copy_from_slice(&[visual.x, visual.y, previous.x - position.x, previous.y - position.y]);
             let at = group_size * 8 + slot * 4;
             let mask = mask_origins[index];
-            parameters[at..at + 4].copy_from_slice(&[
-                mask.x,
-                mask.y,
-                layers[index] as f32,
-                entry.get(&opacity_key).unwrap().to::<f64>() as f32,
-            ]);
+            parameters[at..at + 4].copy_from_slice(&[mask.x, mask.y, layers[index] as f32, opacity]);
             if WITH_BOUNDS {
-                let shear = entry.get(&shear_key).map_or(0.0, |v| v.to::<f32>());
                 parameters[group_size * 12 + slot * 4] = shear;
                 let width = transforms[slot * 8];
                 let height = transforms[slot * 8 + 5];
@@ -374,8 +450,6 @@ impl NativeVisualRaster {
                 high.x = high.x.max(to.x.max(to.x + delta.x));
                 high.y = high.y.max(to.y.max(to.y + delta.y));
             }
-            figure.set(&previous_key, &position.to_variant());
-            figure.set(&has_previous_key, &has_previous);
             if slot + 1 == group_size || index + 1 == count {
                 result.push(&PackedFloat32Array::from(transforms.as_slice()));
                 result.push(&PackedFloat32Array::from(parameters.as_slice()));

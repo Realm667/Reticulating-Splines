@@ -211,6 +211,26 @@ func _check_figure_buffers() -> void:
 		assert(actual == expected, "Native instance streams must preserve exact transforms, interpolation, masks and opacity across group boundaries")
 		for entry in entries:
 			assert(entry.figure.has_previous_position and entry.figure.previous_position == entry.figure.position)
+		var gpu := CityLifeGpu.new()
+		gpu._mask_origins = origins
+		gpu._mask_layers = layers
+		gpu.origin = origin
+		gpu.artwork_scale = scale_value
+		gpu.rectangles.assign(rectangles)
+		var ordered: Array[Dictionary] = []
+		ordered.assign(entries)
+		for index in entries.size():
+			entries[index].figure.position += Vector2(-0.875, 0.75)
+			entries[index].figure.has_previous_position = index % 3 != 0
+			entries[index].shear = (index % 7 - 3) * 0.0625
+		var reference := NativeVisualRaster.figure_frame(entries, rectangles, origins, layers, origin, scale_value, 64)
+		for index in entries.size():
+			entries[index].figure.previous_position = entries[index].figure.position - Vector2(-0.875, 0.75)
+			entries[index].figure.has_previous_position = index % 3 != 0
+		assert(gpu._instance_streams(ordered) == reference, "Packed poses changed transforms, shear, bounds or masks")
+		for entry in entries:
+			assert(entry.figure.has_previous_position and entry.figure.previous_position == entry.figure.position)
+		assert(NativeVisualRaster.figure_snapshots(PackedVector4Array([Vector4.ZERO]), origins, layers, origin, scale_value, 64).is_empty())
 
 
 func _check_alpha_mask() -> void:

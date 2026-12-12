@@ -26,6 +26,7 @@ var _next_mask_slot := 0
 var cropped: Dictionary[Vector3i, MaskEntry] = {}
 var _mask_origins := PackedVector2Array()
 var _mask_layers := PackedInt32Array()
+var _pose_rows := PackedVector4Array()
 var _mask_banks: Dictionary[int, Dictionary] = {}
 var _mask_signature: Array = []
 var _mask_binding_changed := false
@@ -83,7 +84,7 @@ func render(canvas: CityLifeCanvas, entries: Array[Dictionary], masks_prepared :
 			if is_instance_valid(node):
 				_apply_mask_pages(node.material as ShaderMaterial)
 		_mask_binding_changed = false
-	var streams := NativeVisualRaster.figure_frame(entries, rectangles, _mask_origins, _mask_layers, origin, artwork_scale, GROUP)
+	var streams := _instance_streams(entries)
 	for index in groups.size():
 		var visible_count := clampi(count - index * GROUP, 0, GROUP)
 		groups[index].multimesh.visible_instance_count = visible_count
@@ -105,6 +106,26 @@ func render(canvas: CityLifeCanvas, entries: Array[Dictionary], masks_prepared :
 			textures[index].update(Image.create_from_data(GROUP, 4, false, Image.FORMAT_RGBAF, parameters.to_byte_array()))
 			data[index] = parameters
 			upload_bytes += parameters.size() * 4
+
+
+func _instance_streams(entries: Array[Dictionary]) -> Array[PackedFloat32Array]:
+	# Record interpolation only after every mask is ready. Reading and writing
+	# typed script fields here avoids five dynamic FFI accesses per figure.
+	_pose_rows.resize(entries.size() * 3)
+	var row := 0
+	for entry in entries:
+		var figure: CityLifeController.Figure = entry.figure
+		var rect := rectangles[entry.sprite.get_instance_id()]
+		var point := figure.position
+		var previous := figure.previous_position if figure.has_previous_position else point
+		var anchor: Vector2i = entry.origin
+		_pose_rows[row] = Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y)
+		_pose_rows[row + 1] = Vector4(point.x, point.y, previous.x, previous.y)
+		_pose_rows[row + 2] = Vector4(anchor.x, anchor.y, entry.opacity, entry.get("shear", 0.0))
+		figure.previous_position = point
+		figure.has_previous_position = true
+		row += 3
+	return NativeVisualRaster.figure_snapshots(_pose_rows, _mask_origins, _mask_layers, origin, artwork_scale, GROUP)
 
 
 func prepare_masks(canvas: CityLifeCanvas, entries: Array[Dictionary], budget_usec := 0) -> bool:
