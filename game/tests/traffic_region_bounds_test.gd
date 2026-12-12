@@ -43,6 +43,23 @@ func _initialize() -> void:
 			_check_pixels(before, after, rects)
 			before = after
 
+		# Compare the same tiles under the second painter mode. The entrances
+		# that retain a static traffic sprite must still be invalidated.
+		sprites.visual_city_life_traffic = true
+		before = _paint_tiles(city, palette, sprites, view, points, images)
+		for density in [255, 0]:
+			var previous := _payloads(city)
+			var traffic := city.document.find_chunk("XTRF").decoded_payload.duplicate()
+			traffic.fill(density)
+			assert(city.document.find_chunk("XTRF").set_decoded_payload(traffic, true))
+			var rects: Array[Rect2i] = []
+			assert(ApplicationStaticRender.changed_source_rects(city, previous, sprites, view, rects))
+			assert(rects.size() == 2, "Only the last two rail-to-subway entrances retain traffic")
+			var after := _paint_tiles(city, palette, sprites, view, points, images)
+			_check_pixels(before, after, rects)
+			before = after
+		sprites.visual_city_life_traffic = false
+
 	# Custom road artwork can be narrower than the traffic image. The mask must
 	# keep every changed pixel inside the road, including odd-sized sprite data.
 	var custom_city := CityState.from_document(EmptyCityTemplate.create(128))

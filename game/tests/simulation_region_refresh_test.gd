@@ -94,6 +94,10 @@ func _initialize() -> void:
 	var traffic_rects := _changed(city, old, sprites)
 	assert(traffic_rects.size() == 1 and traffic_rects[0].size == SPRITE_LIMIT and _tile_rect(40, 50).encloses(traffic_rects[0]),
 		"Traffic redraws its road sprite, not all four tiles or the full altitude range")
+	sprites.visual_city_life_traffic = true
+	assert(_changed(city, old, sprites).is_empty(), "A live-traffic bank has no static cars on this highway")
+	sprites.visual_city_life_traffic = false
+	assert(_changed(city, old, sprites) == traffic_rects, "The overview still draws the traffic sprite")
 	var busy := _payloads(city)
 	_write(city, "XTRF", cell, HIGHWAY_TRAFFIC_THRESHOLDS.y - 1)
 	assert(_changed(city, busy, sprites).is_empty(), "Traffic that stays at one level on every road type skips the redraw")

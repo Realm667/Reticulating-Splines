@@ -69,7 +69,7 @@ impl NativeCityChanges {
             return result;
         }
 
-        let found = changes::changed_rects(&changes::Request {
+        let geometry = changes::Request {
             edge,
             visible: int(&request, "visible", 32) as i32,
             rotation: int(&request, "rotation", 0) as usize,
@@ -88,7 +88,8 @@ impl NativeCityChanges {
             object_overrides: &overrides,
             before: changes::Chunks::from_planes(before),
             after: changes::Chunks::from_planes(after),
-        });
+        };
+        let found = changes::changed_rects_for_traffic(&geometry, int(&request, "individual_traffic", 0) != 0);
 
         result.set("ok", found.is_some());
         let flat: Vec<i32> = found.unwrap_or_default().iter().flat_map(|r| [r.x, r.y, r.w, r.h]).collect();

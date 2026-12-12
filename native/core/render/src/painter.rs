@@ -71,6 +71,15 @@ const HEAVY: &[i32] = &[
     0, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 15, 16, 17, 18, 42, 43, 44, 45, 46, 47, 48, 49, 50,
 ];
 
+/// These patterns are replaced by the live vehicle layer. Other traffic
+/// (notably rail-to-subway entrances) still belongs to the static region.
+pub(super) fn replaced_by_individual_traffic(tile: u8) -> bool {
+    (tiles::ROAD_STRAIGHT_1..=tiles::ROAD_CROSSROADS).contains(&tile)
+        || (tiles::TUNNEL_ENTRANCE_1..=tiles::TUNNEL_ENTRANCE_2).contains(&tile)
+        || (tiles::ROAD_POWER_CROSSING_1..=tiles::RAISING_BRIDGE_CLOSED).contains(&tile)
+        || (tiles::HIGHWAY_ONRAMP_1..=tiles::REINFORCED_HIGHWAY_BRIDGE).contains(&tile)
+}
+
 // Disaster marker overlays and their sprite offsets. Fire cycles four frames;
 // riots cycle two.
 const TOXIC_OVERLAY: i32 = 0xfb;
@@ -463,12 +472,7 @@ impl Builder {
     }
 
     fn traffic_sprite(&self, x: i32, y: i32, b: u8) -> Option<(i32, bool)> {
-        if self.config.individual_traffic
-            && ((tiles::ROAD_STRAIGHT_1..=tiles::ROAD_CROSSROADS).contains(&b)
-                || (tiles::TUNNEL_ENTRANCE_1..=tiles::TUNNEL_ENTRANCE_2).contains(&b)
-                || (tiles::ROAD_POWER_CROSSING_1..=tiles::RAISING_BRIDGE_CLOSED).contains(&b)
-                || (tiles::HIGHWAY_ONRAMP_1..=tiles::REINFORCED_HIGHWAY_BRIDGE).contains(&b))
-        {
+        if self.config.individual_traffic && replaced_by_individual_traffic(b) {
             return None;
         }
         let mut variant = *TRAFFIC.get(usize::from(b.checked_sub(tiles::ROAD_STRAIGHT_1)?))?;

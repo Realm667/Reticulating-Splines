@@ -277,6 +277,7 @@ static func changed_source_rects(city: CityState, old_payloads: Dictionary, spri
 
 	var changes: Dictionary = NativeCityChanges.changed_rects({
 		"edge": city.map_size,
+		"individual_traffic": int(sprites != null and sprites.visual_city_life_traffic),
 		"visible": city.visible_altitude_levels,
 		"rotation": city.compass_rotation(),
 		"view": PackedInt32Array([configuration.tile_width, configuration.tile_height, configuration.half_width,

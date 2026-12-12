@@ -77,6 +77,11 @@ pub struct Request<'a> {
 
 /// Changed screen rectangles, or `None` when a full redraw is better.
 pub fn changed_rects(request: &Request) -> Option<Vec<Rect>> {
+    changed_rects_for_traffic(request, false)
+}
+
+/// Compare each bank against the traffic layer its painter actually draws.
+pub fn changed_rects_for_traffic(request: &Request, individual_traffic: bool) -> Option<Vec<Rect>> {
     let edge = request.edge;
     let cells = edge * edge;
     let mut dirty = vec![false; cells];
@@ -128,7 +133,7 @@ pub fn changed_rects(request: &Request) -> Option<Vec<Rect>> {
         push_clipped(&mut rects, grown, request.output);
     }
 
-    traffic_rects(request, &mut rects);
+    traffic_rects(request, &mut rects, individual_traffic);
     Some(rects)
 }
 
@@ -279,7 +284,7 @@ fn traffic_level(tile: i32, density: u8) -> u8 {
 }
 
 /// Traffic is masked to its road sprite. Only that sprite's bounds can change.
-fn traffic_rects(request: &Request, rects: &mut Vec<Rect>) {
+fn traffic_rects(request: &Request, rects: &mut Vec<Rect>, individual_traffic: bool) {
     let (before, after) = (request.before.traffic, request.after.traffic);
     let edge = request.edge;
     let side = after.len().isqrt();
@@ -305,6 +310,9 @@ fn traffic_rects(request: &Request, rects: &mut Vec<Rect>) {
         for x in first_x..first_x + scale {
             for y in first_y..first_y + scale {
                 let i = x * edge + y;
+                if individual_traffic && super::painter::replaced_by_individual_traffic(city.buildings[i]) {
+                    continue;
+                }
                 let building = i32::from(city.buildings[i]);
 
                 if traffic_level(building, before[cell]) == traffic_level(building, after[cell])
@@ -464,7 +472,11 @@ mod tests {
     }
 
     fn rects(edge: usize, before: &Maps, after: &Maps, sprites: &[i32]) -> Option<Vec<Rect>> {
-        changed_rects(&Request {
+        changed_rects(&request(edge, before, after, sprites))
+    }
+
+    fn request<'a>(edge: usize, before: &'a Maps, after: &'a Maps, sprites: &'a [i32]) -> Request<'a> {
+        Request {
             edge,
             visible: 32,
             rotation: 0,
@@ -475,7 +487,30 @@ mod tests {
             object_overrides: &[],
             before: before.chunks(),
             after: after.chunks(),
-        })
+        }
+    }
+
+    #[test]
+    fn individual_traffic_keeps_rail_transitions_and_all_non_traffic_edits() {
+        use crate::ids::building_tile_ids as tiles;
+        let edge = 16;
+        let mut old = Maps::new(edge);
+        let mut new = Maps::new(edge);
+        let road = 2 * edge + 3;
+        let entrance = 3 * edge + 3;
+        old.cells[0][road] = tiles::ROAD_STRAIGHT_1;
+        new.cells[0][road] = tiles::ROAD_STRAIGHT_1;
+        new.traffic[edge / 2 + 1] = 100;
+        let enhanced = |a: &Maps, b: &Maps| changed_rects_for_traffic(&request(edge, a, b, &[]), true).unwrap();
+        assert_eq!(rects(edge, &old, &new, &[]).unwrap().len(), 1);
+        assert!(enhanced(&old, &new).is_empty());
+        old.cells[0][entrance] = tiles::RAIL_SUBWAY_ENTRANCE_3;
+        new.cells[0][entrance] = tiles::RAIL_SUBWAY_ENTRANCE_3;
+        let both = rects(edge, &old, &new, &[]).unwrap();
+        assert_eq!(both.len(), 2);
+        assert_eq!(enhanced(&old, &new), [both[1]]);
+        new.cells[0][road] = 0;
+        assert_eq!(enhanced(&old, &new), rects(edge, &old, &new, &[]).unwrap());
     }
 
     #[test]
