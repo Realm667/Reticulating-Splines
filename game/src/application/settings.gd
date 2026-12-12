@@ -66,9 +66,8 @@ func set_mod_enabled(id: String, enabled: bool) -> void:
 
 	if not error.is_empty():
 		ConsoleLog.append(ConsoleLog.Level.ERROR_OUTPUT, error)
-
-	# the check box of a mod that cannot change goes back
-	show_mods()
+		# A rejected id can return before changed is emitted.
+		show_mods()
 
 
 ## Opens the mods folder in the file manager. Makes it first when it is missing.
@@ -521,7 +520,6 @@ func _apply_library_folders(dialog: AppSettingsDialog, values: AppSettingsStore.
 			preferences.set(kind + "_folder", selected)
 			if kind == "mods":
 				app.scripting.mods.load_all(ModCatalog.default_folder() if selected.is_empty() else selected, preferences.settings_path)
-				show_mods()
 
 
 func load_app_settings() -> void:

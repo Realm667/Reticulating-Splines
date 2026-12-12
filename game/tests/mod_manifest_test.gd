@@ -118,6 +118,8 @@ func _check_catalog() -> void:
 	var catalog := folder.path_join("catalog")
 	var base := {"version": "1", "main": "main.js"}
 	folder = catalog
+	DirAccess.make_dir_recursive_absolute(catalog)
+	check(ModCatalog.scan(catalog, GAME_VERSION).is_empty(), "An empty directory has no mods")
 	_mod("z-first", base.merged({"name": "Z", "id": "zed"}))
 	_mod("b-needs-zed", base.merged({"name": "B", "dependencies": ["zed", "not-here"]}))
 	_mod("a-plain", base.merged({"name": "A"}))

@@ -1,6 +1,6 @@
 class_name ModsSettingsPanel
 extends VBoxContainer
-## The Mods tab of Settings: each mod in the mods folder, with a check box
+## Retained for the hidden Mods tab: each mod in the mods folder, with a check box
 ## that turns it on or off, its state, and the facts of its info.json. A
 ## change applies at once. ApplicationMods keeps the mods. This file does not
 ## refer to the application classes: they preload the Settings scene.
@@ -108,8 +108,8 @@ func show_mods(rows: Array[Dictionary], folder: String) -> void:
 	if selected != null:
 		selected.select(Column.NAME)
 
-	_show_details(_row(str(selected.get_metadata(Column.NAME))) if selected != null else {})
 	_showing = false
+	_show_selection(selected)
 
 
 func _row(id: String) -> Dictionary:
@@ -130,9 +130,13 @@ func _on_item_edited() -> void:
 
 
 func _on_item_selected() -> void:
-	var item := tree.get_selected()
+	if not _showing:
+		_show_selection(tree.get_selected())
 
+
+func _show_selection(item: TreeItem) -> void:
 	if item == null:
+		_show_details({})
 		return
 
 	selected_id = str(item.get_metadata(Column.NAME))

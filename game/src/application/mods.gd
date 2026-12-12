@@ -2,8 +2,8 @@ class_name ApplicationMods
 extends RefCounted
 ## The mods in the mods folder of the user data folder. Each enabled mod runs
 ## in its own script runtime, in load order, and can use files only in its own
-## folder. The player turns mods on and off in the Mods tab of Settings, or
-## with the mods console command. The settings file keeps the ids of the
+## folder. The mods console command and the retained settings panel use the
+## same status and controls. The settings file keeps the ids of the
 ## disabled mods; a new mod is enabled. See docs/mods.md.
 
 signal changed
@@ -52,7 +52,7 @@ func reload() -> void:
 ## and its dependencies run.
 func sync() -> void:
 	for manifest in manifests:
-		if _running.has(manifest.id) and _running[manifest.id].manifest == manifest and not _may_run(manifest):
+		if _active_context(manifest) != null and not _may_run(manifest):
 			_stop(manifest.id)
 
 	for manifest in manifests:
@@ -112,13 +112,22 @@ func context(id: String) -> ScriptContext:
 	return _running.get(id)
 
 
+# A duplicate id must never claim or stop the other folder's runtime.
+func _active_context(item: ModManifest) -> ScriptContext:
+	var active := context(item.id)
+
+	return active if active != null and active.manifest == item else null
+
+
 ## The runtimes of the mods that run, in load order.
 func contexts() -> Array[ScriptContext]:
 	var result: Array[ScriptContext] = []
 
 	for item in manifests:
-		if _running.has(item.id) and _running[item.id].manifest == item:
-			result.append(_running[item.id])
+		var active := _active_context(item)
+
+		if active != null:
+			result.append(active)
 
 	return result
 
@@ -134,10 +143,14 @@ func running_info() -> Array:
 
 
 func state(item: ModManifest) -> State:
-	if _running.has(item.id) and _running[item.id].manifest == item:
+	if _active_context(item) != null:
 		return State.RUNNING
 
-	if disabled.has(item.id) and item.error.is_empty():
+	return _inactive_state(item)
+
+
+func _inactive_state(item: ModManifest) -> State:
+	if not is_enabled(item.id) and item.error.is_empty():
 		return State.DISABLED
 
 	if not item.error.is_empty() or _failures.has(item.id):
@@ -146,9 +159,13 @@ func state(item: ModManifest) -> State:
 	return State.WAITING
 
 
-## What the Mods window shows about the mod.
+## Shared by the console and the settings panel.
 func status_text(item: ModManifest) -> String:
-	match state(item):
+	return _status_text(item, state(item))
+
+
+func _status_text(item: ModManifest, current: State) -> String:
+	match current:
 		State.RUNNING:
 			return "Running"
 		State.DISABLED:
@@ -156,13 +173,17 @@ func status_text(item: ModManifest) -> String:
 		State.FAILED:
 			return item.error if not item.error.is_empty() else _failures[item.id]
 
+	return "Waits for the mod %s." % ", ".join(_missing_dependencies(item))
+
+
+func _missing_dependencies(item: ModManifest) -> PackedStringArray:
 	var missing := PackedStringArray()
 
 	for dependency in item.dependencies:
 		if not _running.has(dependency):
 			missing.append(dependency)
 
-	return "Waits for the mod %s." % ", ".join(missing)
+	return missing
 
 
 ## The rows of the Mods window: the mod info, with enabled, state, failed, status and folder.
@@ -174,7 +195,7 @@ func rows() -> Array[Dictionary]:
 		row.enabled = is_enabled(item.id)
 		row.state = state(item)
 		row.failed = row.state == State.FAILED
-		row.status = status_text(item)
+		row.status = _status_text(item, row.state)
 		row.folder = item.folder
 		result.append(row)
 
@@ -182,14 +203,9 @@ func rows() -> Array[Dictionary]:
 
 
 func _may_run(item: ModManifest) -> bool:
-	if not item.error.is_empty() or disabled.has(item.id) or _failures.has(item.id):
-		return false
-
-	for dependency in item.dependencies:
-		if not _running.has(dependency):
-			return false
-
-	return true
+	return _inactive_state(item) == State.WAITING and (
+		item.dependencies.is_empty() or _missing_dependencies(item).is_empty()
+	)
 
 
 func _start(item: ModManifest) -> void:

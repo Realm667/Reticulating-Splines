@@ -37,6 +37,7 @@ func _run() -> void:
 	_check_sandbox(main)
 	_check_events_and_storage(main)
 	_check_enable_and_disable(main)
+	_check_recovery(main)
 	main.queue_free()
 	await process_frame
 	print("Mods: %d checks, %d failures" % [checks, failures])
@@ -203,3 +204,64 @@ func _check_enable_and_disable(main: CityApplication) -> void:
 	main.console_window.commands.execute("reset")
 	check(_state(main, "alpha") == ApplicationMods.State.RUNNING and main.console_window.commands.has("alpha-hello"),
 		"A reset loads the mods again")
+
+
+func _check_recovery(main: CityApplication) -> void:
+	var mods := main.scripting.mods
+	var dialog := main.main_overlays.settings_dialog
+	var panel := dialog.mods_panel
+	var tab := dialog.tabs.get_tab_idx_from_control(panel.get_parent())
+	check(dialog.tabs.is_tab_hidden(tab) and not dialog.tabs.is_tab_hidden(
+		dialog.tabs.get_tab_idx_from_control(dialog.visual_tab)), "Only the retained mod panel is hidden")
+	var changes := [0]
+	mods.changed.connect(func() -> void: changes[0] += 1)
+
+	for cycle in 3:
+		dialog.hide()
+		main.settings.open_settings_dialog()
+		var before: int = changes[0]
+		var independent := mods.context("alpha")
+		panel.mod_enabled_changed.emit("off-mod", false)
+		check(changes[0] == before + 1 and independent == mods.context("alpha"), "Single toggle after reopen")
+		panel.mod_enabled_changed.emit("off-mod", true)
+		panel.reload_requested.emit()
+		check(changes[0] == before + 3 and independent.runtime == null, "Reload closes old contexts once")
+		check(not mods.is_enabled("beta"), "Unrelated disabled choice survives reload")
+		check(_js(mods.context("alpha"), "seenMods.join()") == '"alpha,off-mod"', "No repeated load event")
+
+	_write("broken/main.js", "globalThis.calls = 0; game.on('probe', () => ++calls);")
+	_write("missing-mod/info.json", JSON.stringify({"name": "Source", "version": "1", "main": "main.js"}))
+	_write("missing-mod/main.js", "")
+	_write("zz-copy/info.json", JSON.stringify({"id": "alpha", "name": "Duplicate", "version": "1", "main": "main.js"}))
+	_write("zz-copy/main.js", "")
+	_write("future/info.json", JSON.stringify({"name": "Future", "version": "1", "main": "main.js", "gameVersion": "999.0"}))
+	_write("future/main.js", "")
+	mods.reload()
+	check(_state(main, "future") == ApplicationMods.State.FAILED, "Incompatible version")
+	check(_state(main, "waiter") == ApplicationMods.State.RUNNING, "New dependency starts the waiting mod")
+	main.scripting.emit("probe")
+	check(_js(mods.context("broken"), "calls") == "1", "Recovered listener receives one event")
+	var rows := mods.rows()
+	var listing := mods.list_text()
+
+	for i in rows.size():
+		var item := mods.manifests[i]
+		var row := rows[i]
+		check(row.state == mods.state(item) and row.status == mods.status_text(item)
+			and listing.contains(row.status) and row.enabled == mods.is_enabled(item.id), "Console and panel agree")
+		if item.folder.get_file() == "zz-copy":
+			check(row.failed and mods.context("alpha").manifest != item, "Duplicate never owns the first runtime")
+
+	var isolated := ModsSettingsPanel.new()
+	root.add_child(isolated)
+	isolated.show_mods(rows, mods.folder)
+	for item in isolated.tree.get_root().get_children():
+		if item.get_metadata(0) == "waiter":
+			item.select(0)
+			break
+
+	isolated.show_mods(rows, mods.folder)
+	check(isolated.selected_id == "waiter" and isolated.tree.get_selected().get_metadata(0) == "waiter", "Selection retained")
+	isolated.show_mods([], mods.folder)
+	check(isolated.tree.get_root().get_child_count() == 0, "Empty component")
+	isolated.queue_free()
