@@ -79,7 +79,9 @@ func observe(city: CityState, before: CityState, source: CityMapSource,
 		regions[Vector2i(entry.position) / edge] = true
 	if regions.is_empty() or city.buildings == before.buildings:
 		return
-	for index in city.buildings.size():
+	# The displayed snapshot can lag several growth and edit passes. Compare
+	# those actual building bytes, then project only changed tiles.
+	for index in NativeCityChanges.changed_cells(before.buildings, city.buildings, 1, 0xff):
 		var old := int(before.buildings[index])
 		var now := int(city.buildings[index])
 		if not grows(old, now):

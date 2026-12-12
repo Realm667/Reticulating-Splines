@@ -187,25 +187,4 @@ func distance(a: int, b: int) -> int:
 func green_link() -> int:
 	if map.homes.is_empty() or map.parks.size() + map.trees.size() < 50:
 		return 0
-	var green := labels(GREEN)
-	var neighborhoods := labels(HOMES)
-	var shared := {}
-	for i in map.homes:
-		for d in 4:
-			var n := map.neighbor(i, d)
-			if n < 0 or green[n] == 0:
-				continue
-			if not shared.has(green[n]):
-				shared[green[n]] = neighborhoods[i]
-			elif shared[green[n]] != neighborhoods[i]:
-				shared[green[n]] = -1
-	if not shared.values().has(-1):
-		return 0
-	var sizes := {}
-	var best := 0
-	for g in green:
-		if shared.get(g) == -1:
-			var count := int(sizes.get(g, 0)) + 1
-			best = maxi(best, count)
-			sizes[g] = count
-	return best
+	return NativeCityArrays.green_link(map.edge, map.homes, labels(GREEN), labels(HOMES))

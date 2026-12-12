@@ -314,32 +314,16 @@ func _annual_metrics(year_value: int, fiscal: Dictionary) -> Dictionary:
 
 
 static func _annual_land(city: CityState) -> Dictionary:
-	var sums := {}
-	var developed := 0
 	var raw := city.document.find_chunk("XPLT")
 	var pollution := raw.decoded_payload if raw != null else PackedByteArray()
-	var edge := city.map_size
-	var grid_edge := CityDataGrid.edge(pollution, edge)
-	var scale := edge / maxi(1, grid_edge)
-	var turns := city.compass_rotation()
-	var buildings := city.buildings
-	var flags := city.tile_flags
-	for i in buildings.size():
-		if not CityAchievementMap.built(buildings[i]):
-			continue
-		developed += 1
-		if grid_edge == 0 or not CityAchievementGeography.is_shore(flags, i, edge):
-			continue
-		var point := Vector2i(i / edge, i % edge)
-		var sample := (point.x / scale) * grid_edge + point.y / scale
-		for turn in turns:
-			point = CityRotationCommand.rotate_point(point, edge, false)
-		var key := "%d,%d" % [point.x / 16, point.y / 16]
-		var sample_sum: Array = sums.get(key, [0, 0])
-		sample_sum[0] += int(pollution[sample])
-		sample_sum[1] += 1
-		sums[key] = sample_sum
-	return {"built": developed, "shores": sums}
+	var values := NativeCityArrays.annual_land(city.map_size, city.compass_rotation(), city.buildings,
+		city.tile_flags, pollution, CityDataGrid.edge(pollution, city.map_size))
+	# Keep the existing keys, arrays and first-seen order of saved yearly reports.
+	var sums := {}
+	for index in range(1, values.size(), 4):
+		var key := "%d,%d" % [values[index], values[index + 1]]
+		sums[key] = [values[index + 2], values[index + 3]]
+	return {"built": values[0] if not values.is_empty() else 0, "shores": sums}
 
 
 static func _industry(document: Sc2File) -> Dictionary:

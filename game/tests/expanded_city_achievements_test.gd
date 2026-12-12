@@ -12,6 +12,7 @@ func _initialize() -> void:
 	_test_utilities()
 	_test_events()
 	_test_real_maps()
+	_test_shore_and_green_link()
 	_test_real_networks()
 	_test_bridges()
 	assert(_verified.size() == Goals.DETAILS.size(), "Every new goal must be exercised")
@@ -127,6 +128,24 @@ func _test_real_maps() -> void:
 	assert(metro.subway_loop() == 0)
 	var metrics := map.metrics()
 	assert(metrics.home_heights == 4 and metrics.homes == 40)
+
+
+func _test_shore_and_green_link() -> void:
+	var city := CityState.from_document(EmptyCityTemplate.create())
+	for x in range(4, 54):
+		assert(city.set_building_id(x, 12, T.TREES_1))
+	for x in [4, 53]:
+		assert(city.set_building_id(x, 13, T.RESIDENTIAL_1X1_LAST))
+		assert(city.set_zone_id(x, 13, 1))
+		assert(city.set_tile_flag(x, 14, Sc2TileFlags.WATER, true))
+	var map := CityAchievementMap.new(city)
+	assert(CityAchievementGeography.new(map).green_link() == 50)
+	var report := CityAchievementObservations._annual_land(city)
+	assert(report.built == 2 and report.shores.keys() == ["0,0", "3,0"])
+	assert(report.shores["0,0"] == [0, 1] and report.shores["3,0"] == [0, 1])
+	assert(city.set_building_id(20, 12, 0))
+	assert(city.set_building_id(61, 12, T.TREES_1))
+	assert(CityAchievementGeography.new(CityAchievementMap.new(city)).green_link() == 0)
 
 
 func _test_real_networks() -> void:

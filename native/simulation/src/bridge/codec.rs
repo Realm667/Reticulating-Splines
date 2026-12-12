@@ -47,6 +47,31 @@ pub struct NativeCityArrays {}
 #[godot_api]
 impl NativeCityArrays {
     #[func]
+    fn annual_land(
+        edge: i32,
+        turns: i32,
+        buildings: PackedByteArray,
+        flags: PackedByteArray,
+        pollution: PackedByteArray,
+        grid: i32,
+    ) -> PackedInt32Array {
+        let blocks = sc2k_sim::sim::reports::geography::annual_land(
+            edge.max(0) as usize,
+            turns.rem_euclid(4) as usize,
+            buildings.as_slice(),
+            flags.as_slice(),
+            pollution.as_slice(),
+            grid.max(0) as usize,
+        );
+        PackedInt32Array::from(blocks.as_slice())
+    }
+
+    #[func]
+    fn green_link(edge: i32, homes: PackedInt32Array, green: PackedInt32Array, neighborhoods: PackedInt32Array) -> i32 {
+        sc2k_sim::sim::reports::geography::green_link(edge.max(0) as usize, homes.as_slice(), green.as_slice(), neighborhoods.as_slice())
+    }
+
+    #[func]
     fn nearby_homes(edge: i32, origins: PackedInt32Array, homes: PackedInt32Array, radius: i32) -> i32 {
         sc2k_sim::sim::reports::geography::nearby_homes(edge.max(0) as usize, origins.as_slice(), homes.as_slice(), radius.max(0) as usize)
             as i32
