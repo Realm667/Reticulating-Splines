@@ -1,6 +1,9 @@
 extends "res://tests/support/scene_test_case.gd"
 
 
+const PoseFixture := preload("res://tests/support/city_life_pose_fixture.gd")
+
+
 func _initialize() -> void:
 	call_deferred("_run")
 
@@ -134,7 +137,7 @@ func _check_first_draw() -> void:
 		figure.position = point
 		entries.append({"figure": figure, "sprite": sprite, "origin": point, "opacity": 1.0, "occluders": []})
 		CityLifeCanvas.stamp(expected, Vector2i.ZERO, sprite, point, [])
-	canvas.gpu.render(canvas, entries)
+	canvas.gpu.render(canvas, PoseFixture.convert(entries, canvas))
 	for frame in 2:
 		await RenderingServer.frame_post_draw
 		var actual := viewport.get_texture().get_image()
@@ -173,11 +176,11 @@ func _check_hd_subpixel_motion(raster_scale: int, walking := false) -> void:
 	figure.previous_position = figure.position - Vector2.RIGHT
 	figure.has_previous_position = true
 	var entries: Array[Dictionary] = [{"figure": figure, "sprite": sprite, "origin": Vector2i(6, 3), "opacity": 1.0, "occluders": []}]
-	canvas.gpu.render(canvas, entries)
+	canvas.gpu.render(canvas, PoseFixture.convert(entries, canvas))
 	assert(is_equal_approx(canvas.gpu.buffers[0][3], 6.25), "HD origin was rounded to the original grid")
 	# Publication advances previous_position. Replay both endpoints of this pose.
 	figure.previous_position = figure.position - Vector2.RIGHT
-	canvas.gpu.render(canvas, entries)
+	canvas.gpu.render(canvas, PoseFixture.convert(entries, canvas))
 	assert(canvas.gpu.upload_bytes == 0, "Showing an identical pose must reuse both GPU streams")
 	var previous := -1.0
 	for fraction in [0.0, 0.25, 0.5, 0.75, 1.0]:
@@ -498,12 +501,13 @@ func _check_instances(hdr: bool, count := 150) -> void:
 		if phase == 0:
 			canvas._occlusion_signature = [7, 1, null, 1, 1]
 			var steps := 0
-			while not canvas.gpu.prepare_masks(canvas, entries, 250):
+			var poses := PoseFixture.convert(entries, canvas)
+			while not canvas.gpu.prepare_masks(canvas, poses, 250):
 				steps += 1
 				assert(steps <= entries.size(), "Budgeted mask preparation failed to progress")
 				await process_frame
 			assert(steps > 0 and canvas.gpu.groups.is_empty(), "Cold masks must prepare before publishing a new draw")
-		canvas.gpu.render(canvas, entries)
+		canvas.gpu.render(canvas, PoseFixture.convert(entries, canvas))
 		assert(canvas.gpu.mask_slots.size() <= CityLifeGpu.MASK_CAPACITY and canvas.gpu.cropped.size() <= CityLifeGpu.MASK_CAPACITY)
 		if phase == 1:
 			assert(canvas.gpu.upload_bytes <= canvas.gpu.groups.size() * CityLifeGpu.GROUP * 96, "Cross-group depth sorting must reuse global mask slots without image uploads")
@@ -521,13 +525,13 @@ func _check_instances(hdr: bool, count := 150) -> void:
 			var actual := viewport.get_texture().get_image()
 			assert(actual.get_data() == expected.get_data(), "Instanced figures differ: phase %s zoom %s HDR %s" % [phase, zoom, hdr])
 		# Repeated draws reuse the same world mask pages and upload only small streams.
-		canvas.gpu.render(canvas, entries)
+		canvas.gpu.render(canvas, PoseFixture.convert(entries, canvas))
 		assert(canvas.gpu.upload_bytes <= canvas.gpu.groups.size() * CityLifeGpu.GROUP * 96)
 	# Interpolation reads the previous published position without changing movement.
 	for entry in entries:
 		entry.figure.previous_position = entry.figure.position - Vector2(4,0)
 		entry.figure.has_previous_position = true
-	canvas.gpu.render(canvas, entries)
+	canvas.gpu.render(canvas, PoseFixture.convert(entries, canvas))
 	for group in canvas.gpu.groups:
 		(group.material as ShaderMaterial).set_shader_parameter("interpolation",0.5)
 	canvas.scale = Vector2.ONE
@@ -604,7 +608,7 @@ func _check_inclines() -> void:
 			reference.show()
 			await RenderingServer.frame_post_draw
 			var expected := viewport.get_texture().get_image()
-			canvas.gpu.render(canvas, entries)
+			canvas.gpu.render(canvas, PoseFixture.convert(entries, canvas))
 			reference.hide()
 			canvas.show()
 			await RenderingServer.frame_post_draw
@@ -661,7 +665,7 @@ func _check_origin_changes(hdr: bool) -> void:
 		canvas.position = Vector2(offset - camera) * zoom
 		canvas.scale = Vector2.ONE * zoom
 		reference.scale = canvas.scale
-		canvas.gpu.render(canvas, entries)
+		canvas.gpu.render(canvas, PoseFixture.convert(entries, canvas))
 		await RenderingServer.frame_post_draw
 		var expected := expected_viewport.get_texture().get_image()
 		assert(not expected.is_invisible())
@@ -674,7 +678,7 @@ func _check_origin_changes(hdr: bool) -> void:
 			entry.shear = shear
 			entry.figure.previous_position = entry.figure.position + Vector2(-12, 9)
 			entry.figure.has_previous_position = true
-		canvas.gpu.render(canvas, entries)
+		canvas.gpu.render(canvas, PoseFixture.convert(entries, canvas))
 		for index in entries.size():
 			var entry := entries[index]
 			var bounds := canvas.gpu.groups[index / CityLifeGpu.GROUP].multimesh.custom_aabb

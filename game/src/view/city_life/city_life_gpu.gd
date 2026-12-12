@@ -41,6 +41,17 @@ var upload_bytes := 0
 var artwork_scale := 1
 
 
+class Pose extends RefCounted:
+	var figure: CityLifeController.Figure
+	var sprite: Image
+	var origin: Vector2i
+	var lane: Vector3i
+	var occluders: Array
+	var mask_origin: Vector2i
+	var opacity: float
+	var shear: float
+
+
 func _init() -> void:
 	identities.resize(MASK_CAPACITY)
 
@@ -71,7 +82,7 @@ func prepare(sprites: CityLifeSprites, lights: CityLifeLights) -> void:
 	emission = ImageTexture.create_from_image(lamp_image)
 
 
-func render(canvas: CityLifeCanvas, entries: Array[Dictionary], masks_prepared := false) -> void:
+func render(canvas: CityLifeCanvas, entries: Array[Pose], masks_prepared := false) -> void:
 	origin = canvas.source_bounds.position
 	upload_bytes = 0
 	var count := entries.size()
@@ -108,7 +119,7 @@ func render(canvas: CityLifeCanvas, entries: Array[Dictionary], masks_prepared :
 			upload_bytes += parameters.size() * 4
 
 
-func _instance_streams(entries: Array[Dictionary]) -> Array[PackedFloat32Array]:
+func _instance_streams(entries: Array[Pose]) -> Array[PackedFloat32Array]:
 	# Record interpolation only after every mask is ready. Reading and writing
 	# typed script fields here avoids five dynamic FFI accesses per figure.
 	_pose_rows.resize(entries.size() * 3)
@@ -121,14 +132,14 @@ func _instance_streams(entries: Array[Dictionary]) -> Array[PackedFloat32Array]:
 		var anchor: Vector2i = entry.origin
 		_pose_rows[row] = Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y)
 		_pose_rows[row + 1] = Vector4(point.x, point.y, previous.x, previous.y)
-		_pose_rows[row + 2] = Vector4(anchor.x, anchor.y, entry.opacity, entry.get("shear", 0.0))
+		_pose_rows[row + 2] = Vector4(anchor.x, anchor.y, entry.opacity, entry.shear)
 		figure.previous_position = point
 		figure.has_previous_position = true
 		row += 3
 	return NativeVisualRaster.figure_snapshots(_pose_rows, _mask_origins, _mask_layers, origin, artwork_scale, GROUP)
 
 
-func prepare_masks(canvas: CityLifeCanvas, entries: Array[Dictionary], budget_usec := 0) -> bool:
+func prepare_masks(canvas: CityLifeCanvas, entries: Array[Pose], budget_usec := 0) -> bool:
 	_select_mask_bank(canvas._occlusion_signature)
 	var count := entries.size()
 	# Publish only complete batches. Each retry resolves all entries in the
@@ -152,8 +163,7 @@ func prepare_masks(canvas: CityLifeCanvas, entries: Array[Dictionary], budget_us
 			_mask_origins[index] = Vector2.ZERO
 			_mask_layers[index] = -1
 			continue
-		var figure: CityLifeController.Figure = entry.figure
-		var key := Vector3i(figure.tile.x, figure.tile.y, figure.enter % 2)
+		var key := entry.lane
 		var version: int = candidates[0].image.get_instance_id()
 		var cached: MaskEntry = cropped.get(key)
 		if cached != null and cached.version == version and identities[cached.slot] == cached.identity:
@@ -163,11 +173,10 @@ func prepare_masks(canvas: CityLifeCanvas, entries: Array[Dictionary], budget_us
 		var started := Time.get_ticks_usec()
 		if cached == null:
 			if _next_mask_slot >= MASK_CAPACITY and eviction_order.is_empty():
-				for current: Dictionary in entries:
+				for current in entries:
 					if current.occluders.is_empty():
 						continue
-					var occupant: CityLifeController.Figure = current.figure
-					live[Vector3i(occupant.tile.x, occupant.tile.y, occupant.enter % 2)] = true
+					live[current.lane] = true
 				eviction_order = mask_slots.keys()
 			cached = MaskEntry.new()
 			if _next_mask_slot == MASK_CAPACITY:
@@ -191,7 +200,7 @@ func prepare_masks(canvas: CityLifeCanvas, entries: Array[Dictionary], budget_us
 			cropped[key] = cached
 		if cached.version != version:
 			prepared = true
-			var point: Vector2i = entry.mask_origin if entry.has("mask_origin") else canvas._occluder_bounds.get(key, Rect2i(entry.origin, Vector2i.ONE)).position - Vector2i(32, 32)
+			var point := entry.mask_origin
 			cached.version = version
 			cached.image = blank_mask
 			if not candidates.is_empty():

@@ -2,6 +2,9 @@ extends SceneTree
 ## Independent scalar references retain the former pixel and crowding rules.
 @warning_ignore_start("integer_division")
 
+const PoseFixture := preload("res://tests/support/city_life_pose_fixture.gd")
+
+
 func _initialize() -> void:
 	for scale_value in [1, 2, 4]:
 		for diagonal in [false, true]:
@@ -260,7 +263,7 @@ func _check_figure_buffers() -> void:
 		for index in entries.size():
 			entries[index].figure.previous_position = entries[index].figure.position - Vector2(-0.875, 0.75)
 			entries[index].figure.has_previous_position = index % 3 != 0
-		assert(gpu._instance_streams(ordered) == reference, "Packed poses changed transforms, shear, bounds or masks")
+		assert(gpu._instance_streams(PoseFixture.convert(ordered)) == reference, "Packed poses changed transforms, shear, bounds or masks")
 		for entry in entries:
 			assert(entry.figure.has_previous_position and entry.figure.previous_position == entry.figure.position)
 		assert(NativeVisualRaster.figure_snapshots(PackedVector4Array([Vector4.ZERO]), origins, layers, origin, scale_value, 64).is_empty())

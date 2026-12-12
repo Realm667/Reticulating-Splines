@@ -10,8 +10,9 @@ var atlas := CityLifeAtlas.new()
 var gpu: CityLifeGpu
 var gpu_enabled := DisplayServer.get_name() != "headless"
 var interpolation := 1.0
-var _entries: Array[Dictionary] = []
-var _gpu_entries: Dictionary[CityLifeController.Figure, Dictionary] = {}
+var _entries: Array[CityLifeGpu.Pose] = []
+var _entry_pool: Array[CityLifeGpu.Pose] = []
+var _cpu_entries: Array[Dictionary] = []
 var _pending_poses: Array = []
 var _pose_pool: Array[CityLifeController.Figure] = []
 var _pose_owners: Array[CityLifeController.Figure] = []
@@ -131,10 +132,8 @@ func render(app: CityApplication, figures: Array, sprites: CityLifeSprites, prep
 			_pending_poses.append(pose)
 			_pose_owners.append(figure)
 			poses[figure] = pose
-		for index in _entries.size():
-			var entry := _entries[index].duplicate()
+		for entry in _entries:
 			entry.figure = poses[entry.figure]
-			_entries[index] = entry
 	return false
 
 
@@ -168,7 +167,8 @@ func _render_poses(app: CityApplication, figures: Array, sprites: CityLifeSprite
 	if sprites.set_artwork(source_art):
 		_clear_stamp_sources()
 		_sprite_sizes.clear()
-		_gpu_entries.clear()
+		if _next_pose == 0:
+			_entry_pool.clear()
 		if gpu != null:
 			for node in gpu.groups + gpu.emissions:
 				if is_instance_valid(node):
@@ -213,15 +213,9 @@ func _render_poses(app: CityApplication, figures: Array, sprites: CityLifeSprite
 	if _next_pose == 0 and not ordered:
 		figures.sort_custom(_back_to_front)
 	road_layer.visible = light_active
-	if _gpu_entries.size() > CityLifeController.MAX_FIGURES + 64:
-		var active: Dictionary[CityLifeController.Figure, bool] = {}
-		for figure: CityLifeController.Figure in figures:
-			active[figure] = true
-		for figure in _gpu_entries.keys():
-			if not active.has(figure):
-				_gpu_entries.erase(figure)
 	if _next_pose == 0:
 		_entries.clear()
+		_cpu_entries.clear()
 	var entries := _entries
 	var budgeted := preparation_budget_usec > 0
 	var sliced := gpu_enabled and budgeted
@@ -269,9 +263,13 @@ func _render_poses(app: CityApplication, figures: Array, sprites: CityLifeSprite
 		var opacity := figure.opacity()
 		var shear := 0.0 if figure.walking else lights.cached_sprite_shear(city, figure.tile, figure.enter, figure.exit)
 		if gpu_enabled:
-			if not _gpu_entries.has(figure):
-				_gpu_entries[figure] = {"figure": figure}
-			var entry := _gpu_entries[figure]
+			# One slot per visible painter position. A cold slice owns its
+			# prefix until the complete sample has been published or discarded.
+			if entries.size() == _entry_pool.size():
+				_entry_pool.append(CityLifeGpu.Pose.new())
+			var entry := _entry_pool[entries.size()]
+			entry.figure = figure
+			entry.lane = lane_key
 			entry.sprite = sprite
 			entry.origin = origin
 			entry.occluders = candidates
@@ -281,7 +279,7 @@ func _render_poses(app: CityApplication, figures: Array, sprites: CityLifeSprite
 			entries.append(entry)
 		else:
 			var mask: Image = sprites.lamp_image(sprite, lights, figure.vehicle_kind, figure.direction) if light_active and not figure.walking else null
-			entries.append({"sprite": sprite, "origin": origin, "occluders": candidates, "opacity": opacity, "lamps": mask, "figure": figure, "shear": shear,
+			_cpu_entries.append({"sprite": sprite, "origin": origin, "occluders": candidates, "opacity": opacity, "lamps": mask, "figure": figure, "shear": shear,
 				"master": sprites.master_image(sprite), "master_lamps": sprites.lamp_image(sprite, lights, figure.vehicle_kind, figure.direction, true) if mask != null else null})
 		if budgeted and (cold or receiver_uploaded or lights.prepared_receivers != receivers):
 			preparation_usec += Time.get_ticks_usec() - preparation_started
@@ -305,13 +303,14 @@ func _render_poses(app: CityApplication, figures: Array, sprites: CityLifeSprite
 			if (road_layer as CityLifeHeadlights).groups.size() * CityLifeHeadlights.GROUP_SIZE < vehicles:
 				(road_layer as CityLifeHeadlights)._add_group()
 				return _pending_frame(app, previous_bounds)
+	if _entry_pool.size() > entries.size() + 64:
+		_entry_pool.resize(entries.size())
 	if has_pending_poses() and not _fixed_masks:
 		# A region can publish during preparation. The GPU has one layer per
 		# lane, so every user must address the same mask and origin.
-		var lanes: Dictionary[Vector3i, Dictionary] = {}
+		var lanes: Dictionary[Vector3i, CityLifeGpu.Pose] = {}
 		for entry in entries:
-			var pose: CityLifeController.Figure = entry.figure
-			var lane := Vector3i(pose.tile.x, pose.tile.y, pose.enter % 2)
+			var lane := entry.lane
 			if _occluders.has(lane):
 				entry.occluders = _occluders[lane]
 				entry.mask_origin = _occluder_bounds[lane].position - Vector2i(32, 32)
@@ -334,7 +333,7 @@ func _render_poses(app: CityApplication, figures: Array, sprites: CityLifeSprite
 		gpu.render(self, entries, preparation_budget_usec > 0)
 		perf_pubs += 1
 	else:
-		atlas.compose(bounds, entries, light_active)
+		atlas.compose(bounds, _cpu_entries, light_active)
 	if light_active and gpu == null:
 		(material as ShaderMaterial).set_shader_parameter("vehicle_emission", emission_texture)
 	sync_view(app)
@@ -348,7 +347,8 @@ func _select_occlusion_bank(signature: Array, raster_scale: int) -> void:
 		return
 	if not _occlusion_signature.is_empty() and signature[0] != _occlusion_signature[0]:
 		_occlusion_banks.clear()
-	_gpu_entries.clear()
+	if _next_pose == 0:
+		_entry_pool.clear()
 	var view := occlusion_bank_key(signature)
 	var bank: Dictionary = _occlusion_banks.get(view, {})
 	if bank.is_empty() or bank.signature != signature or bank.lights.raster_scale != raster_scale:
