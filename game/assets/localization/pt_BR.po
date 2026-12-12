@@ -33216,8 +33216,8 @@ msgid "Requires a population peak of %s and year %d."
 msgstr "Requer pico populacional de %s e o ano %d."
 
 #. Expanded building upgrades; supplementary AI-assisted translation.
-msgid "Existing service continues during construction. Power plant age is unchanged."
-msgstr "O serviço continua durante as obras. A idade da usina permanece igual."
+msgid "Existing service continues during construction."
+msgstr "O serviço continua durante as obras."
 
 #. Mods and city copies. Supplementary AI-assisted translation.
 msgid "The mod setting changed for this session only. Could not save settings (%s)."

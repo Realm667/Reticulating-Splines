@@ -26,13 +26,33 @@ func _run() -> void:
 	var bytes := document.find_chunk("XEXP").decoded_payload.duplicate()
 	BinaryData.write_u32_be(bytes, 4, 100000)
 	document.find_chunk("XEXP").set_decoded_payload(bytes)
-	for locale: String in ["en", "de", "es", "fr", "it", "ko", "pt_BR"]:
+	_check_upkeep(city)
+	var query := app.city_dialogs.query_dialog
+	for locale: String in AppLocalization.codes():
 		AppLocalization.select(locale)
 		app.query_choices.open_query(Vector2i(12, 12))
 		await process_frame
 		var button := app.city_dialogs.query_dialog.upgrade_button
 		assert(button.visible and not button.disabled, "upgrade available " + locale)
 		assert(Rect2(Vector2.ZERO, Vector2(root.size)).encloses(button.get_global_rect()), "upgrade reachable " + locale)
+	root.size = Vector2i(960, 600)
+	root.content_scale_factor = 2.0
+	for locale: String in AppLocalization.codes():
+		AppLocalization.select(locale)
+		app.query_choices.open_query(Vector2i(12, 12))
+		for frame in 4:
+			await process_frame
+		var area := Rect2(Vector2.ZERO, Vector2(root.size) / root.content_scale_factor)
+		for control: Control in [query.upgrade_button, query.rename_button, query.ok_button, query.title_label, query.tabs]:
+			assert(area.encloses(control.get_global_rect()), "Query control outside compact viewport " + locale)
+		assert(query.ok_button.has_focus() and query.tabs.size.y > 0)
+		app.query_choices.close_query(false)
+
+	root.content_scale_factor = 1.0
+	root.size = Vector2i(1280, 850)
+	app.query_choices.open_query(Vector2i(12, 12))
+	await process_frame
+	assert(query.neighborhood_view.is_visible_in_tree() and query.neighborhood_view.global_position.x > query.tabs.global_position.x)
 	app.city_dialogs.query_dialog.upgrade_button.pressed.emit()
 	assert(BuildingUpgrades.info(city, Vector2i(12, 12)).target == 1, "real UI action")
 	assert(app.city_dialogs.query_dialog.upgrade_button.disabled, "construction blocks second request")
@@ -69,3 +89,23 @@ func _run() -> void:
 	await process_frame
 	print("building_upgrades_ui_test: PASS")
 	quit()
+
+
+func _check_upkeep(source: CityState) -> void:
+	var point := Vector2i(12, 12)
+	for funding: int in [50, 100]:
+		var city := CityState.from_document(source.document.duplicate_document())
+		var police := Sc2MiscLayout.BUDGETS + Sc2BudgetLayout.POLICE * Sc2BudgetLayout.RECORD_SIZE
+		city.document.set_misc_i32(police + Sc2BudgetLayout.FUNDING, funding)
+		for annual in [false, true]:
+			if annual:
+				var result := MicrosimAnnualPhase.run(city, 0, 0, 0, SimRandom.new(1), SimLfsrRandom.new(1))
+				assert(result.ok and result.updated_police_records == 1)
+			var quote := BuildingUpgrades.info(city, point)
+			assert(quote.upkeep == funding * 1000 and quote.next_upkeep == funding * 1500)
+			var info := QueryInfo.inspect(city, point)
+			var raw := QueryText.format_text(info)
+			var overview := QueryText.upgrade_overview(raw, quote)
+			assert(raw.contains(info.lines[-1]) and not overview.contains(info.lines[-1]))
+			assert(overview.count("$%.2f" % float(funding)) == 1)
+			assert(overview.count("$%.2f" % (funding * 1.5)) == 1)

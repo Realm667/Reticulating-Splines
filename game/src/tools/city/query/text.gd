@@ -13,6 +13,20 @@ static func format_text(info: QueryResult) -> String:
 	return text
 
 
+static func upgrade_overview(query_text: String, value: Dictionary) -> String:
+	# Specific queries include a cached annual statistic. Only the Expanded
+	# overview replaces it with the current funded quote. Keep raw data intact.
+	var lines := query_text.split("\n")
+	var summary := PackedStringArray([lines[0]])
+	for i in range(1, lines.size()):
+		if lines[i] == "Advanced tile data":
+			break
+		if lines[i].get_slice(":", 0).strip_edges() != "Annual Cost":
+			summary.append(lines[i])
+
+	return "\n".join(summary) + BuildingUpgrades.details(value)
+
+
 static func specific_sound_events(tile_id: int, statistic_0: int) -> Array[int]:
 	var result: Array[int] = []
 	result.assign(Array(NativeCityTools.query_sound_events(tile_id, statistic_0)))

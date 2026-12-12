@@ -79,11 +79,12 @@ static func details(value: Dictionary) -> String:
 		lines.append(TranslationServer.translate("Construction: level %d, %d days remaining.") % [value.target, value.remaining])
 	elif int(value.level) < 2:
 		lines.append(TranslationServer.translate("Next level: %s; cost $%d; %d months.") % [future, value.cost, int(value.days) / 25])
-		lines.append(TranslationServer.translate("Annual upkeep after completion: $%.2f") % (float(value.next_upkeep) / 1000.0))
 		lines.append(TranslationServer.translate("Requires a population peak of %s and year %d.") % [DisplayNumberFormat.format(25000 if int(value.level) == 0 else 100000), 1920 if int(value.level) == 0 else 1950])
+	if int(value.level) < 2:
+		lines.append(TranslationServer.translate("Annual upkeep after completion: $%.2f") % (float(value.next_upkeep) / 1000.0))
 	if int(value.get("life", -1)) >= 0:
 		lines.append(TranslationServer.translate("Remaining power plant life: %d years; an upgrade does not extend it.") % value.life)
-	lines.append(TranslationServer.translate("Existing service continues during construction. Power plant age is unchanged."))
+	lines.append(TranslationServer.translate("Existing service continues during construction."))
 	return "\n" + "\n".join(lines)
 
 

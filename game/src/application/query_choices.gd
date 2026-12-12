@@ -265,9 +265,7 @@ func open_query(point: Vector2i) -> void:
 	app.city_dialogs.query_dialog.set_max_length(app.document_state.city.document.name_limit())
 	var query_text := QueryText.format_text(result)
 	if not upgrade_query.is_empty():
-		var advanced := query_text.find("Advanced tile data")
-		query_text = query_text.left(advanced) if advanced >= 0 else query_text
-		query_text += BuildingUpgrades.details(upgrade_query)
+		query_text = QueryText.upgrade_overview(query_text, upgrade_query)
 	app.city_dialogs.query_dialog.show_query(
 		str(result.title),
 		str(result.title) if is_specific else "",

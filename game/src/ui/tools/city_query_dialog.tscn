@@ -39,7 +39,6 @@ size_flags_vertical = 3
 theme_override_constants/separation = 10
 
 [node name="Text" type="VBoxContainer" parent="Center/QueryDialog/Content/Body"]
-custom_minimum_size = Vector2(580, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
@@ -59,7 +58,11 @@ layout_mode = 2
 horizontal_scroll_mode = 0
 metadata/_tab_index = 0
 
-[node name="Rows" type="VBoxContainer" parent="Center/QueryDialog/Content/Body/Text/Tabs/Overview"]
+[node name="Summary" type="VBoxContainer" parent="Center/QueryDialog/Content/Body/Text/Tabs/Overview"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Rows" type="VBoxContainer" parent="Center/QueryDialog/Content/Body/Text/Tabs/Overview/Summary"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 6
@@ -101,9 +104,10 @@ layout_mode = 2
 size_flags_vertical = 3
 script = ExtResource("3_1vuln")
 
-[node name="Buttons" type="HBoxContainer" parent="Center/QueryDialog/Content"]
+[node name="Buttons" type="HFlowContainer" parent="Center/QueryDialog/Content"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 4
 
 [node name="Rename" type="Button" parent="Center/QueryDialog/Content/Buttons"]
 layout_mode = 2

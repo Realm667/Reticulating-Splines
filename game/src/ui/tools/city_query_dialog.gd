@@ -15,6 +15,7 @@ var summary_rows: VBoxContainer
 var details_grid: Tree
 var things_grid: Tree
 var neighborhood_view: NeighborhoodPreview
+var _image_frame: PanelContainer
 var rename_button: Button
 var action_button: Button
 var ok_button: Button
@@ -27,11 +28,13 @@ func _ready() -> void:
 	var title_bar: DialogTitleBar = $Center/QueryDialog/Content/TitleBar
 	title_label = title_bar.title_label
 	title_label.text = "Query"
+	title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_image_frame = $Center/QueryDialog/Content/Body/ImageFrame
 	title_bar.close_requested.connect(func() -> void:
 		close_requested.emit(false))
 	name_input = get_node("Center/QueryDialog/Content/Body/Text/NameInput")
 	tabs = get_node("Center/QueryDialog/Content/Body/Text/Tabs")
-	summary_rows = get_node("Center/QueryDialog/Content/Body/Text/Tabs/Overview/Rows")
+	summary_rows = get_node("Center/QueryDialog/Content/Body/Text/Tabs/Overview/Summary/Rows")
 	details_grid = get_node("Center/QueryDialog/Content/Body/Text/Tabs/Technical details")
 	things_grid = get_node("Center/QueryDialog/Content/Body/Text/Tabs/Object details")
 	neighborhood_view = get_node("Center/QueryDialog/Content/Body/ImageFrame/Column/Preview")
@@ -75,6 +78,7 @@ func show_query(
 	selection_texture: Texture2D = null,
 ) -> void:
 	title_label.text = tr("Query — %s") % (query_title if is_specific else tr(query_title))
+	title_label.tooltip_text = title_label.text
 	name_input.visible = is_specific
 	name_input.text = initial_name if is_specific else ""
 	name_input.editable = false
@@ -101,9 +105,15 @@ func show_query(
 
 
 func _fit() -> void:
-	# Keep the query actions reachable at 1080p with literal classic 2x UI.
 	var panel: PanelContainer = $Center/QueryDialog
-	panel.custom_minimum_size.y = minf(600, maxf(240, size.y - 24))
+	var body: HBoxContainer = $Center/QueryDialog/Content/Body
+	# Narrow layouts scroll the preview with the overview, never the actions.
+	var compact := size.x < 860 or size.y < 360
+	var parent := summary_rows.get_parent() if compact else body
+	if _image_frame.get_parent() != parent:
+		_image_frame.reparent(parent, false)
+	_image_frame.visible = not compact or neighborhood_view.visible
+	panel.custom_minimum_size = Vector2(minf(860, size.x - 16), minf(600, size.y - 24))
 	panel.reset_size()
 
 
@@ -155,10 +165,13 @@ func _populate_summary(details: String, info: QueryResult) -> void:
 			card.add_child(row)
 			var label := Label.new()
 			label.text = tr(line.left(split))
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			label.custom_minimum_size.x = 145
+			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(label)
 			var value := _summary_label(line.substr(split + 1).strip_edges())
 			value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			value.size_flags_stretch_ratio = 0.85
 			row.add_child(value)
 		else:
 			card.add_child(_summary_label(line))
