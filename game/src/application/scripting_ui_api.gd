@@ -524,7 +524,14 @@ func _alert(arguments: Array) -> Variant:
 	dialog.dialog_text = str(argument(arguments, 0, ""))
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
-	app.add_child(dialog)
+	# A mod can report a disaster while a bridge or tool prompt owns the
+	# exclusive window. Nest the alert so dismissing it restores that prompt.
+	var root := app.get_window()
+	var modal := root.get_last_exclusive_window()
+	if modal != null and modal != root:
+		modal.add_child(dialog)
+	else:
+		app.add_child(dialog)
 	dialog.popup_centered()
 	last_alert = dialog
 

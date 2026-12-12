@@ -104,6 +104,7 @@ def main():
     catalogs(folder / "generated")
     random_graphs(folder / "generated")
     env = dict(os.environ, APPDATA=str(folder), LOCALAPPDATA=str(folder), XDG_DATA_HOME=str(folder),
+               TEMP=str(folder), TMP=str(folder), TMPDIR=str(folder),
                XDG_CONFIG_HOME=str(folder), XDG_CACHE_HOME=str(folder), HOME=str(folder),
                RS_SCRATCH=str(folder), RS_SECONDS=str(args.seconds), RS_MULTIPLAYER_URL="http://127.0.0.1:1")
     cmd = [args.godot, "--headless", "--audio-driver", "Dummy", "--path", ROOT / "game",

@@ -67,6 +67,17 @@ func _check_disaster_response(main: CityApplication) -> void:
 	alert.hide()
 	main.console_window.commands.execute("sim.endDisaster()")
 	assert(ConsoleLog.entries_since(0).any(func(entry: ConsoleLog.Entry) -> bool: return entry.text.begins_with("[disaster-response] Fire ended.")))
+	var prompt := ConfirmationDialog.new()
+	main.add_child(prompt)
+	prompt.popup_centered()
+	main.console_window.commands.execute("sim.startDisaster('Fire', 64, 64)")
+	var nested := main.scripting.api.ui_api.last_alert
+	assert(nested.visible and nested.get_parent() == prompt, "A script alert must respect an open modal tool prompt")
+	nested.hide()
+	assert(prompt.visible and root.get_last_exclusive_window() == prompt)
+	prompt.hide()
+	prompt.queue_free()
+	main.console_window.commands.execute("sim.endDisaster()")
 
 
 func _check_stats(main: CityApplication) -> void:
