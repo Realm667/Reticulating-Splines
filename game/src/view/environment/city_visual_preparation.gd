@@ -39,9 +39,19 @@ var _draw_warmup: SubViewport
 var _warmed_layouts: Dictionary[int, Array] = {}
 var direction := -1
 var directions: Dictionary[int, Direction] = {}
+var _visited := 0
+var _turn_job: CityRenderTask
+var _turn_cache: CityRegionCache
+var _turn_followup: CityRegionCache
+var _turn_attempts := 0
+var _preview_memory_low := false
+var _retained_bytes := 0
+var _water_previews: Array[WeakRef] = []
+var _preview_bytes := 0
 
 
 class Direction extends RefCounted:
+	var visited := false
 	var banks: Array[CityRegionCache] = []
 	var lights: Dictionary[int, CityNightGround] = {}
 	var prepared_lights: Dictionary[int, bool] = {}
@@ -55,6 +65,17 @@ func _init(application: CityApplication) -> void:
 
 
 func reset() -> void:
+	if _turn_job != null:
+		_turn_job.finish()
+		_turn_job = null
+	_turn_cache = null
+	_turn_followup = null
+	_visited = 0
+	_turn_attempts = 0
+	_preview_memory_low = false
+	_retained_bytes = 0
+	_water_previews.clear()
+	_preview_bytes = 0
 	if is_instance_valid(_draw_warmup):
 		_draw_warmup.queue_free()
 	_draw_warmup = null
@@ -209,6 +230,18 @@ func begin() -> void:
 	_progress(0.0, "")
 
 
+func _new_direction() -> Direction:
+	var retained := Direction.new()
+	for index in VARIANTS:
+		var cache := CityRegionCache.new()
+		cache.gpu_enabled = CityRegionCache.gpu_supported(app.preferences.city_renderer)
+		cache.resident = true
+		cache.background_preparation = true
+		cache.work_budget = work_budget
+		retained.banks.append(cache)
+	return retained
+
+
 func select_direction() -> void:
 	# Called before any map refresh can configure the old direction with rotated
 	# tiles. Each bank keeps its owned before-image and native atlas context.
@@ -224,17 +257,19 @@ func select_direction() -> void:
 		lighting.ground.hide()
 	lighting.ground = null
 	if not directions.has(next):
-		var retained := Direction.new()
-		for index in VARIANTS:
-			var cache := CityRegionCache.new()
-			cache.gpu_enabled = CityRegionCache.gpu_supported(app.preferences.city_renderer)
-			cache.resident = true
-			cache.background_preparation = true
-			cache.work_budget = work_budget
-			retained.banks.append(cache)
-		directions[next] = retained
+		directions[next] = _new_direction()
 	direction = next
 	var selected := directions[next]
+	if not selected.visited:
+		selected.visited = true
+		_visited += 1
+	if _turn_cache != null and _turn_cache in selected.banks:
+		for cache: CityRegionCache in [_turn_cache, _turn_followup]:
+			if cache != null:
+				cache.prepare_entire_city = false
+				cache._viewport_valid = false
+		_turn_cache = null
+		_turn_followup = null
 	banks = selected.banks
 	prepared_light_views = selected.prepared_lights
 	light_rescan = selected.light_rescan
@@ -271,7 +306,7 @@ func _preparation_variants() -> Array[int]:
 	# Warm all zoom sizes on first entry. Once directions compete for memory,
 	# do not evict a visited direction to speculate on unvisited zoom sizes.
 	# Existing sizes remain resident and keep receiving local edits.
-	if directions.size() <= 1:
+	if _visited <= 1:
 		return required_variants()
 	return [_index(app.static_render.city_view_size())]
 
@@ -371,7 +406,7 @@ func _prepare_step() -> void:
 	var cache := banks[stages[stage]]
 	if _stage_started_ms == 0:
 		_stage_started_ms = Time.get_ticks_msec()
-		print("City graphics: stage %d/%d started (map %d, renderer %s, graphics %d, traffic %d)" % [
+		print_verbose("City graphics: stage %d/%d started (map %d, renderer %s, graphics %d, traffic %d)" % [
 			stage + 1, total, app.document_state.city.map_size, "GPU" if cache.gpu_enabled else "CPU", preparing_view, preparing_traffic])
 	_configure(stages[stage])
 	if cache.prepare_entire_city != _prepare_whole_city():
@@ -411,7 +446,7 @@ func _prepare_step() -> void:
 			# Preparing every region/light at every size scales with total map area.
 			ground.resident = _prepare_whole_city()
 			if not lighting_started:
-				print("City graphics: stage %d/%d started scanning lights" % [stage + 1, total])
+				print_verbose("City graphics: stage %d/%d started scanning lights" % [stage + 1, total])
 				lighting_started = true
 			ground.sync(app, 0.0, 0.0, true, maxi(1, work_budget.remaining()), true)
 			# The active renderer may already be discovering fixtures for this view.
@@ -448,7 +483,7 @@ func _prepare_step() -> void:
 		cache.update_viewport(app.map_view.visible_source_rect())
 		# Keep the native geometry/atlas context for later edits and zoom returns.
 		cache.background_preparation = true
-		print("City graphics: stage %d/%d finished in %d ms" % [stage + 1, total, Time.get_ticks_msec() - _stage_started_ms])
+		print_verbose("City graphics: stage %d/%d finished in %d ms" % [stage + 1, total, Time.get_ticks_msec() - _stage_started_ms])
 		_stage_started_ms = 0
 		stage += 1
 		completed = stage
@@ -578,6 +613,148 @@ func _background() -> void:
 	app.render_caches.region_cache = previous_cache
 
 
+func finish_frame() -> void:
+	# Previews are optional. Wait for simulation, actors and visible regions
+	# before spending any of this frame's spare time. Keep the byte limit
+	# shared with regular uploads and leave headroom for the render thread.
+	if (not ready and _turn_cache == null) or app.document_state.city == null or app.main_menu.visible or app.tool_state.landscape_editor:
+		return
+	if directions.size() == 4 and _turn_job == null and _turn_cache == null and _water_previews.is_empty():
+		return
+	var now := Time.get_ticks_usec()
+	var spare := 14500 - (now - work_budget.frame_started)
+	if spare < 350 or work_budget.upload_bytes >= VisualWorkBudget.UPLOAD_LIMIT:
+		return
+	var previous := work_budget.deadline
+	work_budget.deadline = now + mini(2500, spare)
+	_prefetch_turn()
+	if not _water_previews.is_empty() and work_budget.remaining() >= 500:
+		_upload_preview_water()
+	work_budget.deadline = previous
+
+
+static func _rotate_copy(city: CityState, turns: int) -> CityState:
+	for step in absi(turns):
+		if not CityRotationCommand.apply(city, turns > 0).ok:
+			return null
+	return city
+
+
+func _prefetch_turn() -> void:
+	# Only maps small enough for whole-city warming may speculate. A single
+	# private snapshot uses the regular upload scheduler and eviction limit.
+	var start := _turn_job == null and _turn_cache == null
+	if start and (directions.size() >= 4 or _turn_attempts >= 3 or _preview_memory_low):
+		return
+	if not _prepare_whole_city() or not work_budget.available():
+		return
+	var current := app.render_caches.region_cache
+	if current == null or not current.gpu_enabled or not current.resident or not current.covered():
+		return
+	if _turn_cache != null:
+		var cache := _turn_cache
+		cache.tick(true)
+		if not cache.gpu_enabled or not cache.last_error.is_empty() or (not cache._gpu_pending() and cache.prefetch_covered()):
+			if cache.gpu_enabled and cache.last_error.is_empty() and cache._sprites.water_reflections \
+					and cache.display_city != null and _turn_followup != null:
+				# Only queue the current zoom's camera rectangle. A later
+				# edit or eviction must be able to free the region immediately.
+				for key in cache.visible:
+					if cache.entries.has(key) and cache.entries[key].water != null:
+						_water_previews.append(weakref(cache.entries[key].water))
+			cache.prepare_entire_city = false
+			cache._viewport_valid = false
+			_turn_cache = _turn_followup
+			_turn_followup = null
+		return
+	if _turn_job != null:
+		if _turn_job.is_running():
+			return
+		var preview: CityState = _turn_job.finish()
+		_turn_job = null
+		if preview == null or directions.has(preview.compass_rotation()):
+			return
+		var retained := _new_direction()
+		var view := app.static_render.city_view_size()
+		var index := _index(view)
+		directions[preview.compass_rotation()] = retained
+		# A private rotation can have the same revision numbers as a later
+		# live edit. Force the first selection through the exact payload diff.
+		var signature := CityIsometricRenderer.static_visual_signature(preview, view)
+		signature.append("preview")
+		_turn_cache = _prepare_turn_bank(preview, signature, retained, index)
+		# The overview can use the same artwork with baked traffic. Keep
+		# separate atlases, and never race two speculative upload streams.
+		var alternate := index ^ 1
+		# Use the same headroom check for both traffic variants. Otherwise
+		# the last direction can be present at 50% but empty at 10%.
+		if alternate in required_variants() and _retained_bytes + _preview_bytes < RETAINED_GPU_LIMIT * 0.75:
+			_turn_followup = _prepare_turn_bank(preview, signature, retained, alternate)
+		return
+	if app.coop.active() or (app.regions != null and app.regions.active()) or _retained_bytes + _preview_bytes > RETAINED_GPU_LIMIT * 0.75:
+		return
+	# Check once per prospective direction, before copying any city data.
+	# Unknown physical headroom is a reason to stick to on-demand banks.
+	if not _preview_headroom(OS.get_memory_info()):
+		_preview_memory_low = true
+		return
+	for turns: int in [-1, 2, 1]:
+		if directions.has(posmod(direction + turns, 4)):
+			continue
+		var city := app.document_state.city
+		var copy := CityState.new()
+		copy.document = city.document.duplicate_document(true)
+		copy.map_size = city.map_size
+		copy.visible_altitude_levels = city.visible_altitude_levels
+		city.copy_mirrors_to(copy)
+		_turn_attempts += 1
+		_turn_job = CityRenderTask.new()
+		if _turn_job.start(_rotate_copy.bind(copy, turns)) != OK:
+			_turn_job = null
+		return
+
+
+static func _preview_headroom(info: Dictionary) -> bool:
+	return int(info.get("free", -1)) >= 2 * RETAINED_GPU_LIMIT
+
+
+func _upload_preview_water() -> void:
+	# A preview never reserves more than a quarter of the atlas cap across
+	# the entire session, even if an entry disappears before the turn.
+	if _preview_bytes >= RETAINED_GPU_LIMIT / 4 or _retained_bytes + _preview_bytes >= RETAINED_GPU_LIMIT * 0.75:
+		_water_previews.clear()
+		return
+	var region := (_water_previews.back() as WeakRef).get_ref() as WaterReflectionRegion
+	if region == null or not region.textures.is_empty():
+		_water_previews.pop_back()
+		return
+	var bytes := 0
+	for image: Image in [region.surface, region.reflected, region.emission, region.seasons, region.seabed, region.lights]:
+		if image != null:
+			bytes += image.get_data_size()
+	if work_budget.upload_bytes + bytes > VisualWorkBudget.UPLOAD_LIMIT and work_budget.upload_bytes > 0:
+		return
+	_water_previews.pop_back()
+	if bytes > VisualWorkBudget.UPLOAD_LIMIT or _preview_bytes + bytes > RETAINED_GPU_LIMIT / 4:
+		return
+	region.upload()
+	_preview_bytes += bytes
+	work_budget.upload_bytes += bytes
+
+
+func _prepare_turn_bank(preview: CityState, signature: Array, retained: Direction, index: int) -> CityRegionCache:
+	var sprites := archives[index]
+	var cache := retained.banks[index]
+	cache.artwork_palette = app.asset_state.palette if not sprites.high_resolution.is_empty() else null
+	cache.configure(preview, app.asset_state.palette_index_encoding, sprites, signature, index / 2,
+		CityViewMode.Mode.CITY, app.view_state.surface_visibility, app.view_state.show_underground_pipes,
+		app.view_state.show_underground_subways, Rect2i(), app.view_state.show_underground_water_mains,
+		[], false, app.view_state.show_underground_tunnels)
+	cache.prepare_entire_city = true
+	cache.update_viewport(app.map_view.visible_source_rect())
+	return cache
+
+
 func _trim_banks(limit := RETAINED_GPU_LIMIT) -> void:
 	_trim_lights()
 	var bytes := 0
@@ -589,7 +766,8 @@ func _trim_banks(limit := RETAINED_GPU_LIMIT) -> void:
 			var selected := cache == banks[_index(app.static_render.city_view_size())] if not banks.is_empty() else false
 			var preparing := busy and stage < stages.size() and cache == banks[stages[stage]]
 			if cache != app.render_caches.region_cache and not selected and not preparing and not cache._gpu_pending():
-				ranked.append({"state": retained, "index": index, "visit": retained.visits.get(index, 0)})
+				ranked.append({"state": retained, "index": index, "visit": retained.visits.get(index, 0) if retained.visited else -1})
+	_retained_bytes = bytes
 	if bytes <= limit:
 		return
 	ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.visit < b.visit)
@@ -598,9 +776,15 @@ func _trim_banks(limit := RETAINED_GPU_LIMIT) -> void:
 			break
 		var retained: Direction = candidate.state
 		var index: int = candidate.index
+		if _turn_followup == retained.banks[index]:
+			_turn_followup = null
+		if _turn_cache == retained.banks[index]:
+			_turn_cache = _turn_followup
+			_turn_followup = null
 		bytes -= _retained_graphics_bytes(retained.banks[index])
 		retained.banks[index].close()
 		retained.evicted[index] = true
+	_retained_bytes = bytes
 
 
 func _retained_graphics_bytes(cache: CityRegionCache) -> int:

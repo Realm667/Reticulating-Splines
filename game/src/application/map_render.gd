@@ -227,6 +227,7 @@ func close_region_cache() -> void:
 
 func refresh_region_map(force: bool, dirty := Rect2i()) -> void:
 	var prepared := (app.visual_preparation.ready or app.visual_preparation.busy) and app.view_state.overlay_mode == CityViewMode.Mode.CITY
+	var switched_bank := false
 	# Prepared banks belong to the surface view. Reconfiguring one for pipes
 	# races the background surface refresh and destroys its retained buildings.
 	if not prepared and app.visual_preparation.owns(caches.region_cache):
@@ -235,6 +236,7 @@ func refresh_region_map(force: bool, dirty := Rect2i()) -> void:
 		app.visual_preparation.refresh(dirty)
 		var selected := app.visual_preparation.selected_cache(app.static_render.city_view_size())
 		if caches.region_cache != selected:
+			switched_bank = true
 			var previous_source := caches.region_cache.texture() if caches.region_cache != null and caches.region_cache.covered() else null
 			close_region_cache()
 			caches.region_cache = selected
@@ -307,6 +309,10 @@ func refresh_region_map(force: bool, dirty := Rect2i()) -> void:
 	if _jump_pending():
 		return
 	caches.static_display_city = caches.region_cache.display_city
+	# Previews and zoom returns can have all pixels resident but a mesh list
+	# for a different camera. Publish the current area on the first frame.
+	if switched_bank and caches.region_cache.gpu_enabled and not caches.region_cache.entries.is_empty():
+		caches.region_cache.update_viewport(app.map_view.visible_source_rect())
 	var source := caches.region_cache.texture()
 	app.map_view.set_city_view(caches.static_display_city, source, null, true, true, caches.region_cache.sign_layout_token)
 	app.menus.sync_map_style()

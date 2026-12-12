@@ -186,7 +186,7 @@ static func _disable_gpu(cache: CityRegionCache, error: String) -> void:
 	cache._layout_generation += 1
 
 
-static func _tick_gpu(cache: CityRegionCache) -> bool:
+static func _tick_gpu(cache: CityRegionCache, preview := false) -> bool:
 	if cache.gpu_workers.is_empty() and not cache._gpu_has_work:
 		var changed := cache._changed
 		cache._changed = false
@@ -209,6 +209,10 @@ static func _tick_gpu(cache: CityRegionCache) -> bool:
 		var budget := cache.work_budget if cache.background_preparation else null
 		var published_at := Time.get_ticks_usec()
 		var limit := budget.region_limit() if budget != null else (4 if cache.background_preparation and current else 8)
+		# A private preview has no active layer to rebind. Amortize the
+		# queue handoff, retaining the shared byte ceiling and time gate.
+		if preview and budget != null:
+			limit = maxi(limit, 3 if budget.remaining() >= 1500 else 2)
 		var regions: Array[CityGpuRegionResult] = []
 		if budget == null or budget.available():
 			regions = worker.take_regions(limit, maxi(1, VisualWorkBudget.UPLOAD_LIMIT - budget.upload_bytes) if budget != null else VisualWorkBudget.UPLOAD_LIMIT)

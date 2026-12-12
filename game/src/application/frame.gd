@@ -19,6 +19,7 @@ func process(delta: float) -> void:
 	_process_frame(delta)
 	if app.moving_sprites.interpolation_refresh_pending:
 		app.moving_sprites.refresh_moving_things()
+	app.visual_preparation.finish_frame()
 
 
 func _process_frame(delta: float) -> void:

@@ -28,6 +28,8 @@ func _run() -> void:
 	app.map_view.zoom_factor = 0.5
 	app.map_view.center_on_tile(Vector2i(64, 64))
 	var prepare := app.visual_preparation
+	assert(not prepare._preview_headroom({}) and not prepare._preview_headroom({"free": 512 * 1024 * 1024}))
+	assert(prepare._preview_headroom({"free": 3 * 1024 * 1024 * 1024}))
 	var city := app.document_state.city
 	var saved: Dictionary = {}
 	var archives: Array = []
@@ -40,6 +42,33 @@ func _run() -> void:
 				"lights": app.visual_environment.night_lighting.ground}
 			if turn == 0:
 				archives = prepare.archives.duplicate()
+				var before := city.document.content_snapshot()
+				var target := posmod(direction - 1, 4)
+				var deadline := Time.get_ticks_msec() + 30000
+				while not prepare._preview_memory_low and (not prepare.directions.has(target) or prepare._turn_cache != null):
+					prepare.work_budget.begin_frame(0.016)
+					prepare.process()
+					prepare.finish_frame()
+					assert(Time.get_ticks_msec() < deadline, "Rotation preview did not finish")
+					await process_frame
+				assert(city.compass_rotation() == direction and before == city.document.content_snapshot())
+				assert(prepare._visited == 1, "A speculative direction changed the zoom preparation policy")
+				if prepare._preview_memory_low:
+					assert(not prepare.directions.has(target), "A low memory session must prepare on demand")
+				else:
+					assert(prepare.directions[target].banks[0].prefetch_covered())
+				# The live city may change after the preview has been made. Its
+				# revision number alone cannot identify the private snapshot.
+				city.set_land_altitude(55, 55, 5)
+				city.set_terrain_id(55, 55, 1)
+				app.map_render.refresh_map(false)
+				await _settle(app)
+				saved[direction].entries = bank.entries.duplicate()
+				saved[direction].builds = bank.completed_regions
+				app.map_view.zoom_factor = 0.1
+				app.camera_input.on_city_zoom_changed(10)
+			if turn == 1:
+				_compare_fresh(app, bank)
 		else:
 			assert(bank == saved[direction].bank, "Rotation replaced an unchanged direction bank")
 			assert(bank.completed_regions == saved[direction].builds, "Rotation rebuilt unchanged regions")
@@ -49,6 +78,14 @@ func _run() -> void:
 				"Rotation discarded a prepared light receiver")
 		assert(prepare.archives == archives, "Directions duplicated decoded artwork")
 		app.camera_input.rotate_city(false)
+		if turn == 0 and not prepare._preview_memory_low:
+			assert(app.render_caches.region_cache.covered(), "Cold clockwise rotation lost its prepared map")
+			assert(not app.map_view.city_source.meshes.is_empty(), "Cold rotation published an empty source")
+			assert(app.render_caches.region_cache.published_view_covers(app.map_view.visible_source_rect()),
+				"Rotation after zoom published the preview's old viewport")
+		if turn == 0:
+			app.map_view.zoom_factor = 0.5
+			app.camera_input.on_city_zoom_changed(50)
 	assert(prepare.directions.size() == 4)
 	# A build, demolition and terrain change must reach each retained orientation.
 	city.set_building_id(64, 64, BuildingTileIds.EMPTY)
