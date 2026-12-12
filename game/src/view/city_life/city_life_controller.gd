@@ -496,14 +496,15 @@ func _advance(city: CityState, elapsed: float, prepare := true, reuse_occupancy 
 			continue
 		figure.distance += progress - figure.progress
 		figure.progress = progress
-		var old_bucket := _bucket(figure.position)
-		var next_bucket := _bucket(position)
-		if old_bucket != next_bucket:
-			_remove_from_bucket(figure, old_bucket)
-			_add_to_bucket(figure, next_bucket)
+		if position != figure.position:
+			var old_bucket := _bucket(figure.position)
+			var next_bucket := _bucket(position)
+			if old_bucket != next_bucket:
+				_remove_from_bucket(figure, old_bucket)
+				_add_to_bucket(figure, next_bucket)
 		figure.position = position
 		figure.diagonal = path.diagonal
-		figure.direction = figure.heading()
+		figure.direction = path.start_heading if progress < 0.5 else path.end_heading
 		if progress < 1.0:
 			continue
 		var next: Vector2i = figure.tile + CityLifePaths.DIRECTIONS[figure.exit]
@@ -534,8 +535,9 @@ func _crowded(figure: Figure, position: Vector2, spawning: bool = true) -> bool:
 	# inside this rectangle; only impossible buckets are excluded. The exact
 	# distance, heading and right-of-way predicates below remain unchanged.
 	var reach := base_spacing + (1.5 if not figure.walking else 0.0)
-	var first := _bucket(position - Vector2.ONE * reach)
-	var last := _bucket(position + Vector2.ONE * reach)
+	var extent := Vector2(reach, reach)
+	var first := _bucket(position - extent)
+	var last := _bucket(position + extent)
 	var buckets := _walker_buckets if figure.walking else _buckets
 	for x in range(first.x, last.x + 1):
 		for y in range(first.y, last.y + 1):
@@ -566,7 +568,9 @@ func _crowded(figure: Figure, position: Vector2, spawning: bool = true) -> bool:
 
 
 static func _bucket(position: Vector2) -> Vector2i:
-	return Vector2i(floori(position.x / 16.0), floori(position.y / 16.0))
+	# A wider cell reduces multi-cell probes and transfers between buckets.
+	# The exact spacing test still decides every collision.
+	return Vector2i((position / 32.0).floor())
 
 
 func _add_to_bucket(figure: Figure, key: Vector2i) -> void:

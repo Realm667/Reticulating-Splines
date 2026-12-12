@@ -247,12 +247,16 @@ class Segment extends RefCounted:
 	var diagonal: bool
 	var straight: bool
 	var walking: bool
+	var start_heading: int
+	var end_heading: int
 
 
 	func _init(city: CityState, tile: Vector2i, enter: int, exit: int, is_walking: bool) -> void:
 		walking = is_walking
 		diagonal = CityLifePaths.diagonal(city, tile)
 		straight = exit == (enter + 2) % 4 or diagonal
+		start_heading = CityLifePaths.heading(enter, exit, 0.0, diagonal)
+		end_heading = CityLifePaths.heading(enter, exit, 1.0, diagonal)
 		var incoming := -Vector2(DIRECTIONS[enter])
 		var outgoing := Vector2(DIRECTIONS[exit])
 		var lane := 0.39 if walking else 0.13
