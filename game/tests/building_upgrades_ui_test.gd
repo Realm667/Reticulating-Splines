@@ -58,6 +58,13 @@ func _run() -> void:
 	assert(removed.ok)
 	app.query_choices.run_upgrade()
 	assert(city.funds() == funds - removed.cost, "stale query cannot spend on replaced parcel")
+	var other := Sc2xDocument.create_empty(64, "Classic").document
+	assert(app.city_session.activate_document(other))
+	var snapshot := other.content_snapshot()
+	app.query_choices.run_upgrade()
+	assert(other.content_snapshot() == snapshot and other.find_chunk("XUPG") == null, "Old action cannot affect a new city")
+	app.query_choices.open_query(Vector2i(12, 12))
+	assert(not app.city_dialogs.query_dialog.upgrade_button.visible, "Classic has no upgrade action")
 	app.queue_free()
 	await process_frame
 	print("building_upgrades_ui_test: PASS")

@@ -173,6 +173,12 @@ pub fn unlocked(city: &City, level: i64) -> bool {
         }
 }
 
+// Both the query and the command price the next stage from the completed level.
+fn quote(tile: i64, level: i64) -> (i64, i64) {
+    let (percent, days) = if level == 0 { (175, 75) } else { (250, 150) };
+    ((cost(tile) * percent + 99) / 100, days)
+}
+
 pub fn apply(city: &mut City, point: Vec2i, expected: i64, expected_level: i64) -> BuildingResult {
     let Some((tile, rect)) = parcel(city, point) else {
         return BuildingResult::rejected("This building cannot be upgraded.", 0);
@@ -188,7 +194,7 @@ pub fn apply(city: &mut City, point: Vec2i, expected: i64, expected_level: i64) 
     if !unlocked(city, level + 1) {
         return BuildingResult::rejected("This upgrade is not unlocked.", 0);
     }
-    let price = (cost(tile) * if level == 0 { 175 } else { 250 } + 99) / 100;
+    let (price, days) = quote(tile, level);
     if city.funds() < price {
         return BuildingResult::rejected("Insufficient funds.", 0);
     }
@@ -208,7 +214,7 @@ pub fn apply(city: &mut City, point: Vec2i, expected: i64, expected_level: i64) 
         write_u32_be(city.xupg.mutate(), 4, next);
         offset
     };
-    let finish = city.age_in_days() + if level == 0 { 75 } else { 150 };
+    let finish = city.age_in_days() + days;
     write_u32_be(city.xupg.mutate(), (offset + 20) as i64, level + 1);
     write_u32_be(city.xupg.mutate(), (offset + 24) as i64, finish);
     city.set_funds(city.funds() - price);
@@ -381,7 +387,7 @@ pub fn info(city: &City, point: Vec2i) -> super::value::Value {
     let r = at(&city.xupg.data, point);
     let level = r.map_or(0, |r| r.level);
     let target = r.map_or(0, |r| r.target);
-    let price = (cost(tile) * if level == 0 { 175 } else { 250 } + 99) / 100;
+    let (price, days) = quote(tile, level);
     let available = target == 0 && unlocked(city, level + 1) && city.funds() >= price;
     let facility_id = facility(city, rect);
     let life = if (tiles::GAS_POWER..=tiles::COAL_POWER).contains(&tile) && super::overlay::is_facility(facility_id) {
@@ -401,7 +407,7 @@ pub fn info(city: &City, point: Vec2i) -> super::value::Value {
         ("cost", price),
         ("upkeep", annual_extra(city, tile, 2 + level)),
         ("next_upkeep", annual_extra(city, tile, 3 + level)),
-        ("days", if level == 0 { 75 } else { 150 }),
+        ("days", days),
         ("paid", i64::from(r.is_none_or(|r| r.paid))),
     ] {
         values.push((k, v.to_value()));

@@ -22,6 +22,7 @@ func _run() -> void:
 	var point := Vector2i(12, 12)
 	var built := BuildingCommand.apply(city, 13, 0, point, lfsr, rng)
 	check(built.ok, "place police: " + built.error)
+	_check_thresholds(city, point, 0, 25000, 1920, 875, 75)
 	var info := BuildingUpgrades.info(city, point)
 	check(not info.is_empty() and info.level == 0 and info.cost == 875, "first level quote")
 	if info.is_empty():
@@ -50,6 +51,7 @@ func _run() -> void:
 	loaded.set_misc_u32(Sc2MiscLayout.CITY_DAYS, 75)
 	NativeSimulationBridge.run("milestones", city, null, null, null)
 	check(BuildingUpgrades.info(city, point).level == 1, "completion")
+	_check_thresholds(city, point, 1, 100000, 1950, 1250, 150)
 	var original := loaded.find_chunk("XUPG").decoded_payload.duplicate()
 	for turn in 4:
 		check(CityRotationCommand.apply(city, false).ok, "rotate")
@@ -108,3 +110,26 @@ func _run() -> void:
 	check(not CityState.from_document(broken).is_valid(), "capability is required")
 	print("building_upgrades_test: %d failures" % failures)
 	quit(0 if failures == 0 else 1)
+
+
+func _check_thresholds(source: CityState, point: Vector2i, level: int, peak: int, year: int, price: int, days: int) -> void:
+	var doc := source.document.duplicate_document()
+	var city := CityState.from_document(doc)
+	var bytes := ExpandedRules.data(city).duplicate()
+	BinaryData.write_u32_be(bytes, 4, 0)
+	doc.find_chunk("XEXP").set_decoded_payload(bytes)
+	doc.set_misc_u32(Sc2MiscLayout.START_YEAR, year - 1)
+	doc.set_misc_u32(Sc2MiscLayout.NORMAL_POPULATION, peak)
+	check(not BuildingUpgrades.info(city, point).available, "Earlier year")
+	doc.set_misc_u32(Sc2MiscLayout.START_YEAR, year)
+	doc.set_misc_u32(Sc2MiscLayout.NORMAL_POPULATION, peak - 1)
+	check(not BuildingUpgrades.info(city, point).available, "Below population threshold")
+	doc.set_misc_u32(Sc2MiscLayout.NORMAL_POPULATION, peak)
+	city.set_funds(price - 1)
+	var quote := BuildingUpgrades.info(city, point)
+	check(not quote.available and not BuildingUpgrades.apply(city, point, quote.identity, level).ok, "Insufficient funds")
+	city.set_funds(price)
+	quote = BuildingUpgrades.info(city, point)
+	check(quote.available and quote.cost == price and quote.days == days, "Exact quote at both thresholds")
+	var edit := BuildingUpgrades.apply(city, point, quote.identity, level)
+	check(edit.ok and city.funds() == 0 and BuildingUpgrades.info(city, point).remaining == days, "Quote matches work")
