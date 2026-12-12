@@ -406,15 +406,14 @@ func _prepare_step() -> void:
 					return
 			_deferred_light_frames = 0
 			var lighting := app.visual_environment.night_lighting
-			lighting._select_ground(preparing_view)
-			var ground := lighting.ground
+			var ground := lighting.receiver_for_view(preparing_view)
 			# Large cities warm the camera and its margin, then expand on demand.
 			# Preparing every region/light at every size scales with total map area.
 			ground.resident = _prepare_whole_city()
 			if not lighting_started:
 				print("City graphics: stage %d/%d started scanning lights" % [stage + 1, total])
 				lighting_started = true
-			ground.sync(app, 0.0, 0.0, true, maxi(1, work_budget.remaining()))
+			ground.sync(app, 0.0, 0.0, true, maxi(1, work_budget.remaining()), true)
 			# The active renderer may already be discovering fixtures for this view.
 			if ground.resident and not ground.discovery_started:
 				ground.begin_city_discovery(app.document_state.city)
@@ -573,7 +572,7 @@ func _background() -> void:
 	# Geometry tracking finds local additions/removals, including offscreen
 	# streets. Traffic repaint generations must not enumerate the whole city.
 	light_rescan.erase(view)
-	ground.sync(app, 0.0, 0.0, true, maxi(1, work_budget.remaining()))
+	ground.sync(app, 0.0, 0.0, true, maxi(1, work_budget.remaining()), true)
 	preparing_view = -1
 	preparing_traffic = -1
 	app.render_caches.region_cache = previous_cache

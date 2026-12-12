@@ -750,6 +750,14 @@ func _check_ground_buffer(main: CityApplication, ground: CityNightGround) -> voi
 	assert(not ground.visible and not ground.cache.is_empty(), "Daytime failed to prepare hidden night receivers")
 	var daytime := ground.cache.duplicate()
 	ground.sync(main, 0.45)
+	var visibility_events := []
+	var changed := func() -> void: visibility_events.append(ground.visible)
+	ground.visibility_changed.connect(changed)
+	ground.sync(main, 0.0, 0.0, true, 250, true)
+	ground.visibility_changed.disconnect(changed)
+	assert(ground.visible and visibility_events.is_empty(), "Preload invalidated the active drawing groups")
+	assert(is_equal_approx(ground.material.get_shader_parameter("strength"), 0.45))
+	assert(is_equal_approx(ground.fixtures.modulate.a, 1.0))
 	for tile in daytime:
 		assert(ground.cache[tile].texture == daytime[tile].texture, "Night discarded a prepared GPU texture")
 	for i in 160:

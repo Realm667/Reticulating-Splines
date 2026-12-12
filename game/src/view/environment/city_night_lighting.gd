@@ -128,17 +128,22 @@ func process(active: bool, night: float, options: Dictionary, elapsed := 0.0, pr
 	shader.set_shader_parameter("sample_offset", Vector2.ONE * PADDING * reduction / Vector2(size))
 
 
-func _select_ground(view_size: int) -> void:
+func receiver_for_view(view_size: int) -> CityNightGround:
 	# Each original-art size has different foreground silhouettes. Keep its
 	# finished receivers when zoom switches to another size, rather than reset.
 	if not ground_views.has(view_size):
 		var receiver := CityNightGround.new()
+		receiver.hide()
 		receiver.fades = fades
 		receiver.texture_budget = int(CityNightGround.MAX_TEXTURE_BYTES / 3.0)
 		app.map_view.add_child(receiver)
 		app.map_view.layers.ground_receivers.append(receiver)
 		ground_views[view_size] = receiver
-	var next: CityNightGround = ground_views[view_size]
+	return ground_views[view_size]
+
+
+func _select_ground(view_size: int) -> void:
+	var next := receiver_for_view(view_size)
 	if ground == next:
 		return
 	if ground != null:

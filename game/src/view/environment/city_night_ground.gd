@@ -151,9 +151,12 @@ func reset() -> void:
 	signals.queue_redraw()
 
 
-func sync(app: CityApplication, strength: float, elapsed := 0.0, prepare := false, budget_usec := 4000) -> void:
+func sync(app: CityApplication, strength: float, elapsed := 0.0, prepare := false, budget_usec := 4000, background := false) -> void:
 	var started := Time.get_ticks_usec()
-	visible = strength > 0.001 and app.view_state.surface_visibility.networks and app.view_state.surface_visibility.buildings
+	# Preload and the visible view can share this receiver. Hiding it even
+	# briefly would invalidate every retained drawing group before each draw.
+	if not background:
+		visible = strength > 0.001 and app.view_state.surface_visibility.networks and app.view_state.surface_visibility.buildings
 	if not visible and not prepare:
 		return
 	var previous_second := floori(clock)
@@ -162,12 +165,14 @@ func sync(app: CityApplication, strength: float, elapsed := 0.0, prepare := fals
 		signals.queue_redraw()
 		for batch in _draw_batches:
 			batch[2].queue_redraw()
-	fixtures.modulate.a = smoothstep(0.0, 0.25, strength)
+	if not background:
+		fixtures.modulate.a = smoothstep(0.0, 0.25, strength)
 	var map := app.map_view
 	var city := app.document_state.city
 	fade_edge = city.map_size
 	fade_rotation = city.compass_rotation()
-	sync_fade_clock()
+	if not background:
+		sync_fade_clock()
 	# Source publications and traffic repaints do not change world coordinates.
 	# visual_revision also changes when decorative traffic switches at 25/50%.
 	# It must not discard completed receivers. Foreground publications refresh
@@ -263,6 +268,8 @@ func sync(app: CityApplication, strength: float, elapsed := 0.0, prepare := fals
 			queue_redraw()
 			fixtures.queue_redraw()
 			_refresh_signals()
+	if background:
+		return
 	var scale_value := map.camera._view_scale()
 	position = map.camera._draw_offset(scale_value)
 	scale = Vector2.ONE * scale_value
