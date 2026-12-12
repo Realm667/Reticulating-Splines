@@ -34,6 +34,8 @@ func _run() -> void:
 	assert(not dialog.setup_options().expanded and not dialog.terrain_options().native_maps)
 	assert(not dialog.rules_tabs.is_tab_disabled(0) and not dialog.game_type_input.visible)
 	for original: Sc2File in [EmptyCityTemplate.create(128), Sc2xDocument.create_empty(64, "Classic SC2X").document]:
+		if original.is_sc2x():
+			original.source_path = AppPaths.path("cities/Classic SC2X.sc2x")
 		original.set_misc_u32(Sc2MiscLayout.NORMAL_POPULATION, 4000000)
 		original.set_misc_i32(Sc2MiscLayout.FUNDS, 1000000)
 		assert(app.city_session.activate_document(original))
@@ -57,7 +59,18 @@ func _run() -> void:
 		assert(ExpandedRules.enabled(app.document_state.current_document), "Both legacy and Classic SC2X cities can switch")
 		assert(before == original.content_snapshot(), "Conversion must preserve the Classic source")
 		assert(app.city_dialogs.city_save_dialog.visible)
-		app.city_dialogs.city_save_dialog.hide()
+		var save := app.city_dialogs.city_save_dialog as CitySaveDialog
+		if original.is_sc2x():
+			assert(save.current_file.to_lower() != original.source_path.get_file().to_lower())
+			assert(not FileAccess.file_exists(save.current_path))
+			var reserved := save.current_path
+			var collision := ApplicationCityFiles._free_sc2x_path(save.current_dir, reserved.get_file().get_basename(), reserved)
+			assert(collision != reserved and collision.get_extension() == "sc2x")
+			save.hide()
+			app.city_files.on_save_path_selected(original.source_path)
+			assert(save.visible and save.source_warning.visible and save.current_path != original.source_path)
+			assert(not app.city_files.save_in_progress and not FileAccess.file_exists(original.source_path))
+		save.hide()
 		assert(app.document_state.current_save_path.is_empty())
 		assert(app.reports.annual_review.city == app.document_state.city)
 	var city := app.document_state.city

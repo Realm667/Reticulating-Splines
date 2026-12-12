@@ -41535,6 +41535,10 @@ msgstr "Il servizio continua durante i lavori. L’età della centrale resta inv
 msgid "The mod setting changed for this session only. Could not save settings (%s)."
 msgstr "La modifica alla mod vale solo per questa sessione. Salvataggio non riuscito (%s)."
 
+#. Mods and city copies. Supplementary AI-assisted translation.
+msgid "Choose another filename. The original city is protected."
+msgstr "Scegli un altro nome di file. La città originale è protetta."
+
 #. Expanded building upgrades; supplementary AI-assisted translation.
 msgid "This building cannot be upgraded."
 msgstr "Questo edificio non può essere ampliato."

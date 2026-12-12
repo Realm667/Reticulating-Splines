@@ -11741,6 +11741,10 @@ msgstr ""
 msgid "The mod setting changed for this session only. Could not save settings (%s)."
 msgstr ""
 
+#. Mods and city copies. Supplementary AI-assisted translation.
+msgid "Choose another filename. The original city is protected."
+msgstr ""
+
 #. Expanded building upgrades; supplementary AI-assisted translation.
 msgid "This building cannot be upgraded."
 msgstr ""

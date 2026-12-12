@@ -7,6 +7,7 @@ signal cloud_save_requested(path: String)
 var sync: Node
 var cloud_enabled: CheckBox
 var cloud_status: Label
+var source_warning: Label
 var manage: Button
 var account_window: CloudWindow
 var saved_path := ""
@@ -26,6 +27,12 @@ func _ready() -> void:
 	display_mode = FileDialog.DISPLAY_LIST
 	var group := HBoxContainer.new()
 	var native_footer := get_ok_button().get_parent_control()
+	source_warning = Label.new()
+	source_warning.text = "Choose another filename. The original city is protected."
+	source_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	source_warning.theme_type_variation = "ErrorLabel"
+	source_warning.hide()
+	get_vbox().add_child(source_warning)
 	var footer := HBoxContainer.new()
 	get_vbox().add_child(footer)
 	get_ok_button().reparent(footer)

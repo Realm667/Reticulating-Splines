@@ -253,8 +253,13 @@ func open_save_dialog() -> void:
 	else:
 		app.city_dialogs.city_save_dialog.filters = PackedStringArray([sc2_filter, sc2kfix_filter])
 
-	app.city_dialogs.city_save_dialog.current_file = save_name + (".sc2x" if document.is_extended() or sc2kfix else ".SC2")
 	var cloud_dialog := app.city_dialogs.city_save_dialog as CitySaveDialog
+	cloud_dialog.source_warning.hide()
+	if not document.sc2x_converted_from.is_empty() and document.is_extended() and not app.coop.active():
+		var stem := save_name + " - " + tr("Expanded") if ExpandedRules.enabled(document) else save_name
+		cloud_dialog.current_file = _free_sc2x_path(save_directory, stem, document.sc2x_converted_from).get_file()
+	else:
+		cloud_dialog.current_file = save_name + (".sc2x" if document.is_extended() or sc2kfix else ".SC2")
 	var cloud_path: String = app.coop.multiplayer_save_path if app.coop.active() else document_state.current_save_path
 	cloud_dialog.prepare_cloud(cloud_path, not app.coop.active() or app.coop.session.hosting)
 	app.city_dialogs.city_save_dialog.popup_centered_ratio(0.8)
@@ -282,7 +287,7 @@ func save_city_as(path: String) -> bool:
 	if app.coop.active() or document_state.current_document == null:
 		return false
 	var document := document_state.current_document
-	if not document.sc2x_converted_from.is_empty() and path.simplify_path().to_lower() == document.sc2x_converted_from.simplify_path().to_lower():
+	if _is_source_path(path, document.sc2x_converted_from):
 		return false
 	return _save_copy(path)
 
@@ -531,6 +536,19 @@ func _activate_read_city(read: ReadCity) -> void:
 		document_state.current_city_saved_once = false
 
 
+static func _is_source_path(path: String, source: String) -> bool:
+	return not source.is_empty() and path.simplify_path().to_lower() == source.simplify_path().to_lower()
+
+
+static func _free_sc2x_path(directory: String, stem: String, source := "") -> String:
+	var destination := directory.path_join(stem + ".sc2x")
+	var suffix := 2
+	while _is_source_path(destination, source) or FileAccess.file_exists(destination) or DirAccess.dir_exists_absolute(destination):
+		destination = directory.path_join("%s (%d).sc2x" % [stem, suffix])
+		suffix += 1
+	return destination
+
+
 func _save_classic_import(read: ReadCity) -> bool:
 	var achievement_ledger := CityAchievementLedger.read(read.document)
 	achievement_ledger.classic_population = read.document.misc_u32(Sc2MiscLayout.NORMAL_POPULATION) \
@@ -538,11 +556,7 @@ func _save_classic_import(read: ReadCity) -> bool:
 	achievement_ledger.store(read.document)
 	var directory := AppPaths.path("cities")
 	var stem := read.classic_source.get_file().get_basename()
-	var destination := directory.path_join(stem + ".sc2x")
-	var suffix := 2
-	while FileAccess.file_exists(destination) or DirAccess.dir_exists_absolute(destination):
-		destination = directory.path_join("%s (%d).sc2x" % [stem, suffix])
-		suffix += 1
+	var destination := _free_sc2x_path(directory, stem)
 	if DirAccess.make_dir_recursive_absolute(directory) != OK:
 		app.interface.show_error(tr("Could not create the city folder."))
 		return false
@@ -564,8 +578,13 @@ func _loaded_scenario(document: Sc2File) -> ScenarioState:
 
 
 func on_save_path_selected(path: String) -> void:
-	if document_state.current_document != null and not document_state.current_document.sc2x_converted_from.is_empty() and path.simplify_path().to_lower() == document_state.current_document.sc2x_converted_from.simplify_path().to_lower():
-		app.interface.show_error(tr("Choose a new filename; the multiplayer save stays unchanged."))
+	var document := document_state.current_document
+	if document != null and _is_source_path(path, document.sc2x_converted_from):
+		var dialog := app.city_dialogs.city_save_dialog as CitySaveDialog
+		dialog.source_warning.show()
+		dialog.current_file = _free_sc2x_path(path.get_base_dir(), path.get_file().get_basename(), path).get_file()
+		if not dialog.visible:
+			dialog.popup_centered_ratio(0.8)
 		return
 	pending_cloud_choice = int((app.city_dialogs.city_save_dialog as CitySaveDialog).wants_cloud())
 	if app.coop.active():

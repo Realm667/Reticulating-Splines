@@ -33223,6 +33223,10 @@ msgstr "O serviço continua durante as obras. A idade da usina permanece igual."
 msgid "The mod setting changed for this session only. Could not save settings (%s)."
 msgstr "A configuração do mod só vale para esta sessão. Não foi possível salvá-la (%s)."
 
+#. Mods and city copies. Supplementary AI-assisted translation.
+msgid "Choose another filename. The original city is protected."
+msgstr "Escolha outro nome de arquivo. A cidade original está protegida."
+
 #. Expanded building upgrades; supplementary AI-assisted translation.
 msgid "This building cannot be upgraded."
 msgstr "Este edifício não pode ser ampliado."
