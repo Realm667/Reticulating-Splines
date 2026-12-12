@@ -390,8 +390,10 @@ func _check_receiver_index() -> void:
 	var changes: Array[Rect2i] = []
 	for index in 80:
 		changes.append(Rect2i((index * 117) % 9600 - 200, (index * 53) % 2000 - 300, 33, 65))
-	for step in 3:
+	var original: NativeRectIndex
+	for step in 5:
 		if step == 1:
+			original = ground._receiver_grid
 			var index := ground._receiver_grid
 			ground._store(Vector2i.ZERO, ground.cache[Vector2i.ZERO].duplicate())
 			assert(not ground._receiver_grid_dirty and ground._receiver_grid == index, "Pixel refresh rebuilt unchanged spatial geometry")
@@ -401,6 +403,13 @@ func _check_receiver_index() -> void:
 			moved.origin = Vector2i(-200, -300)
 			ground._store(Vector2i.ONE, moved)
 			ground._store(Vector2i(-1, -1), moved.duplicate())
+		elif step == 3:
+			ground._release(Vector2i(-1, -1))
+			ground._store(Vector2i.ZERO, ground.cache[Vector2i.ONE].duplicate())
+			ground._release(Vector2i.ONE)
+		elif step == 4:
+			for i in CityNightGround.RECEIVER_DELTA_LIMIT:
+				ground._release(Vector2i(2 + i / 50, i % 50))
 		var expected := {}
 		var started := Time.get_ticks_usec()
 		for tile in ground.cache:
@@ -416,6 +425,10 @@ func _check_receiver_index() -> void:
 		ground.invalidate_regions(changes)
 		var indexed_usec := Time.get_ticks_usec() - started
 		assert(ground.dirty == expected, "Spatial query missed or over-invalidated a moved/removed/boundary receiver")
+		if step in [2, 3]:
+			assert(ground._receiver_grid == original, "A small edit rebuilt the full receiver index")
+		elif step == 4:
+			assert(ground._receiver_grid != original and ground._receiver_changes.is_empty())
 		print("RECEIVER_INDEX step=%d scan_usec=%d indexed_usec=%d matches=%d" % [step, scan_usec, indexed_usec, expected.size()])
 	ground.reset()
 	ground.invalidate_regions(changes)

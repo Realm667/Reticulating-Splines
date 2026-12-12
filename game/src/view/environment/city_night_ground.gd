@@ -38,6 +38,12 @@ var texture_users: Dictionary[int, Dictionary] = {}
 var _receiver_grid: NativeRectIndex
 var _receiver_keys: Array[Vector2i] = []
 var _receiver_grid_dirty := true
+# Keep a small overlay for lamps inserted, moved or removed since the
+# last spatial snapshot. New lamps arrive in small batches during preload.
+const RECEIVER_DELTA_LIMIT := 256
+var _receiver_changes: Dictionary[Vector2i, bool] = {}
+var _delta_keys: Array[Vector2i] = []
+var _delta_grid: NativeRectIndex
 var texture_bytes := 0
 var texture_budget := MAX_TEXTURE_BYTES
 var discovery_started := false
@@ -107,6 +113,9 @@ func reset() -> void:
 	_clear_draw_batches()
 	_receiver_grid = null
 	_receiver_keys.clear()
+	_receiver_changes.clear()
+	_delta_keys.clear()
+	_delta_grid = null
 	_receiver_grid_dirty = true
 	fixture_points.clear()
 	collection_active = false
@@ -209,7 +218,7 @@ func sync(app: CityApplication, strength: float, elapsed := 0.0, prepare := fals
 	if discovery_active and budget_usec > 0:
 		discover_city_step(city, maxi(100, budget_usec / 4))
 	var built := 0
-	var attempts := 0 if collection_active or budget_usec <= 0 or Time.get_ticks_usec() - started >= budget_usec else mini(BUILD_BUDGET, pending.size())
+	var attempts := 0 if collection_active or budget_usec <= 0 else mini(BUILD_BUDGET, pending.size() - cursor)
 	templates.defer_updates = true
 	# Refresh in place: an old complete texture remains until its replacement is ready.
 	while attempts > 0:
@@ -218,6 +227,8 @@ func sync(app: CityApplication, strength: float, elapsed := 0.0, prepare := fals
 		attempts -= 1
 		if not _regions_ready(app, tile):
 			pending.append(tile)
+			if Time.get_ticks_usec() - started >= budget_usec:
+				break
 			continue
 		queued.erase(tile)
 		var occlusion := _occlusion_inputs(app, tile)
@@ -236,14 +247,22 @@ func sync(app: CityApplication, strength: float, elapsed := 0.0, prepare := fals
 	# completed pixels once, before any retained draw command samples them.
 	templates.flush()
 	templates.defer_updates = false
-	if cursor > 0:
+	# Consume the FIFO in place. Copying a several-thousand-element tail
+	# after each receiver could take most of the next frame's allowance.
+	if cursor == pending.size():
+		pending.clear()
+		cursor = 0
+	elif cursor >= 256 and cursor * 2 >= pending.size():
 		pending = pending.slice(cursor)
 		cursor = 0
 	if built > 0:
 		_trim_cache()
-		queue_redraw()
-		fixtures.queue_redraw()
-		_refresh_signals()
+		# _store already redraws the affected batch. Its membership only
+		# changes on collection or geometry edits, both handled separately.
+		if _draw_batches.is_empty():
+			queue_redraw()
+			fixtures.queue_redraw()
+			_refresh_signals()
 	var scale_value := map.camera._view_scale()
 	position = map.camera._draw_offset(scale_value)
 	scale = Vector2.ONE * scale_value
@@ -351,7 +370,7 @@ func _collect(city: CityState, budget_usec := 0) -> void:
 	if not resident:
 		pending.clear()
 		queued.clear()
-	cursor = 0
+		cursor = 0
 	collection += 1
 	for tile in visible_tiles:
 		last_used[tile] = collection
@@ -381,11 +400,12 @@ func _entry_textures(entry: Dictionary) -> Dictionary:
 
 
 func _store(tile: Vector2i, entry: Dictionary) -> void:
-	var rebuild_index: bool = _receiver_grid_dirty or not cache.has(tile) or cache[tile].origin != entry.origin
-	_release(tile)
+	var moved: bool = not cache.has(tile) or cache[tile].origin != entry.origin
+	_release(tile, true)
 	cache[tile] = entry
 	_redraw_batch(tile)
-	_receiver_grid_dirty = rebuild_index
+	if moved:
+		_track_receiver(tile, true)
 	if fades != null and fades.peek(tile, fade_edge, fade_rotation) == CityLightFade.UNSEEN:
 		unseen[tile] = true
 		fade_pending = true
@@ -400,12 +420,13 @@ func _store(tile: Vector2i, entry: Dictionary) -> void:
 			texture_bytes += bytes
 
 
-func _release(tile: Vector2i) -> void:
+func _release(tile: Vector2i, replacing := false) -> void:
 	unseen.erase(tile)
 	if not cache.has(tile):
 		return
 	_redraw_batch(tile)
-	_receiver_grid_dirty = true
+	if not replacing:
+		_track_receiver(tile, false)
 	for id: int in _entry_textures(cache[tile]):
 		if not texture_users.has(id):
 			continue
@@ -454,26 +475,52 @@ func invalidate_all() -> void:
 		_mark_dirty(tile, true)
 
 
+func _track_receiver(tile: Vector2i, present: bool) -> void:
+	if _receiver_grid_dirty:
+		return
+	_receiver_changes[tile] = present
+	_delta_grid = null
+	_receiver_grid_dirty = _receiver_changes.size() >= RECEIVER_DELTA_LIMIT
+
+
+func _index_receivers(keys: Array[Vector2i]) -> NativeRectIndex:
+	var rectangles := PackedInt32Array()
+	rectangles.resize(keys.size() * 4)
+	for index in keys.size():
+		var origin: Vector2i = cache[keys[index]].origin
+		rectangles[index * 4] = origin.x
+		rectangles[index * 4 + 1] = origin.y
+		rectangles[index * 4 + 2] = 64
+		rectangles[index * 4 + 3] = 64
+	return NativeRectIndex.build(rectangles, 1, 128)
+
+
 func invalidate_regions(changes: Array[Rect2i]) -> void:
 	if changes.is_empty():
 		return
 	if _receiver_grid_dirty:
 		_receiver_keys.assign(cache.keys())
-		var rectangles := PackedInt32Array()
-		rectangles.resize(_receiver_keys.size() * 4)
-		for index in _receiver_keys.size():
-			var origin: Vector2i = cache[_receiver_keys[index]].origin
-			rectangles[index * 4] = origin.x
-			rectangles[index * 4 + 1] = origin.y
-			rectangles[index * 4 + 2] = 64
-			rectangles[index * 4 + 3] = 64
-		_receiver_grid = NativeRectIndex.build(rectangles, 1, 128)
+		_receiver_grid = _index_receivers(_receiver_keys)
+		_receiver_changes.clear()
+		_delta_keys.clear()
+		_delta_grid = null
 		_receiver_grid_dirty = false
+	elif not _receiver_changes.is_empty() and _delta_grid == null:
+		_delta_keys.clear()
+		for tile in _receiver_changes:
+			if _receiver_changes[tile]:
+				_delta_keys.append(tile)
+		_delta_grid = _index_receivers(_delta_keys)
 	for changed in changes:
 		for index in _receiver_grid.candidates(changed):
 			var tile := _receiver_keys[index]
-			if not dirty.has(tile) and Rect2i(cache[tile].origin, Vector2i(64, 64)).intersects(changed):
+			if not _receiver_changes.has(tile) and not dirty.has(tile) and Rect2i(cache[tile].origin, Vector2i(64, 64)).intersects(changed):
 				_mark_dirty(tile)
+		if _delta_grid != null:
+			for index in _delta_grid.candidates(changed):
+				var tile := _delta_keys[index]
+				if not dirty.has(tile) and Rect2i(cache[tile].origin, Vector2i(64, 64)).intersects(changed):
+					_mark_dirty(tile)
 
 
 func _forget_helpers(tile: Vector2i) -> void:
@@ -488,7 +535,9 @@ func _regions_ready(app: CityApplication, tile: Vector2i) -> bool:
 	var regions := app.render_caches.region_cache
 	if regions == null:
 		return true
-	var center := CityLifePaths.point(app.document_state.city, tile, 0, 2, 0.5, false)
+	var center: Vector2 = fixture_points.get(tile, Vector2.INF)
+	if not center.is_finite():
+		center = CityLifePaths.point(app.document_state.city, tile, 0, 2, 0.5, false)
 	for key in regions._keys_for_bounds(Rect2i(Vector2i(center) - Vector2i(40, 40), Vector2i(80, 80))):
 		if not regions.entries.has(key):
 			return false
@@ -509,10 +558,19 @@ func _occlusion_inputs(app: CityApplication, tile: Vector2i) -> PackedInt64Array
 	var commands := (regions.occlusion_candidates(area, true) if regions != null
 		else app.moving_sprites.static_occlusion_candidates(area))
 	var result := PackedInt64Array()
+	result.resize(commands.size() * 9)
+	var at := 0
 	for command in commands:
-		result.append_array(PackedInt64Array([command.sprite_id, int(command.flip), command.position.x,
-			command.position.y, command.depth_order, command.train_foreground_reference_sprite_id,
-			command.train_deck_thickness, command.train_deck_reference_sprite_id, int(command.train_foreground_requires_depth)]))
+		result[at] = command.sprite_id
+		result[at + 1] = int(command.flip)
+		result[at + 2] = command.position.x
+		result[at + 3] = command.position.y
+		result[at + 4] = command.depth_order
+		result[at + 5] = command.train_foreground_reference_sprite_id
+		result[at + 6] = command.train_deck_thickness
+		result[at + 7] = command.train_deck_reference_sprite_id
+		result[at + 8] = int(command.train_foreground_requires_depth)
+		at += 9
 	return result
 
 

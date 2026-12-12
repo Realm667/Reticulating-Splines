@@ -28,6 +28,8 @@ var progress := 0.0
 var lighting_started := false
 var _stage_started_ms := 0
 var preparing_lights: Array[Vector2i] = []
+var _next_light_progress_ms := 0
+var _deferred_light_frames := 0
 var light_rescan: Dictionary[int, bool] = {}
 var evicted_banks: Dictionary[int, bool] = {}
 var bank_visits: Dictionary[int, int] = {}
@@ -395,8 +397,14 @@ func _prepare_step() -> void:
 		var needs_lights := preparing_view in required_light_views()
 		if needs_lights and not prepared_light_views.has(preparing_view):
 			if not work_budget.available():
-				_progress((stage + GRAPHICS_FRACTION) / total, detail)
-				return
+				# Cache bookkeeping can consume the whole allowance even when
+				# every region is present. Permit one receiver after repeated
+				# stalls, but never override the upload limit.
+				_deferred_light_frames += 1
+				if _deferred_light_frames < 4 or work_budget.upload_bytes >= VisualWorkBudget.UPLOAD_LIMIT:
+					_progress((stage + GRAPHICS_FRACTION) / total, detail)
+					return
+			_deferred_light_frames = 0
 			var lighting := app.visual_environment.night_lighting
 			lighting._select_ground(preparing_view)
 			var ground := lighting.ground
@@ -414,7 +422,15 @@ func _prepare_step() -> void:
 				fraction = lerpf(GRAPHICS_FRACTION, LIGHT_SCAN_END, ground.preparation_scan_progress())
 				_progress((stage + fraction) / total, tr("Scanning streets…"))
 				return
-			preparing_lights.assign(ground.discovered if _prepare_whole_city() else ground.visible_tiles)
+			var targets := ground.discovered if _prepare_whole_city() else ground.visible_tiles
+			# While the entire cache is smaller than the target list we know
+			# completion is impossible. Sample the progress label at 10 Hz.
+			# As soon as completion is possible, verify every target immediately.
+			var now := Time.get_ticks_msec()
+			if ground.cache.size() < targets.size() and now < _next_light_progress_ms:
+				return
+			_next_light_progress_ms = now + 100
+			preparing_lights.assign(targets)
 			var built_lights := 0
 			for tile in preparing_lights:
 				built_lights += int(ground.cache.has(tile))
