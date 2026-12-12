@@ -18,7 +18,6 @@ signal controls_reset_requested
 
 const CONTROLS_TAB := 4
 const DATA_TAB := 5
-const MODS_TAB := 6
 
 var pack_error_label: Label
 var soundfont_selector: OptionButton

@@ -20,7 +20,7 @@ var open_folder_button: Button
 var reload_button: Button
 # the id of the selected mod, kept when the list changes
 var selected_id := ""
-var _rows: Array[Dictionary] = []
+var _selected_folder := ""
 var _showing := false
 
 
@@ -78,7 +78,6 @@ func _init() -> void:
 ## Shows the rows of ApplicationMods.rows().
 func show_mods(rows: Array[Dictionary], folder: String) -> void:
 	_showing = true
-	_rows = rows
 	open_folder_button.tooltip_text = tr("Open %s. Each folder in it with an info.json file is a mod.") % folder
 	tree.clear()
 	var root := tree.create_item()
@@ -87,7 +86,7 @@ func show_mods(rows: Array[Dictionary], folder: String) -> void:
 	for row in rows:
 		var item := tree.create_item(root)
 		item.set_cell_mode(Column.NAME, TreeItem.CELL_MODE_CHECK)
-		item.set_editable(Column.NAME, true)
+		item.set_editable(Column.NAME, bool(row.get("can_toggle", true)))
 		item.set_checked(Column.NAME, bool(row.enabled))
 		item.set_text(Column.NAME, str(row.name))
 		item.set_text(Column.VERSION, str(row.version))
@@ -95,11 +94,12 @@ func show_mods(rows: Array[Dictionary], folder: String) -> void:
 		item.set_text(Column.STATUS, str(row.status).get_slice("\n", 0))
 		item.set_tooltip_text(Column.STATUS, str(row.status))
 		item.set_metadata(Column.NAME, str(row.id))
+		item.set_metadata(Column.STATUS, row)
 
 		if bool(row.get("failed", false)):
 			item.set_custom_color(Column.STATUS, ERROR_COLOR)
 
-		if str(row.id) == selected_id:
+		if str(row.id) == selected_id and (selected == null or str(row.folder) == _selected_folder):
 			selected = item
 
 	if selected == null and root.get_child_count() > 0:
@@ -112,18 +112,10 @@ func show_mods(rows: Array[Dictionary], folder: String) -> void:
 	_show_selection(selected)
 
 
-func _row(id: String) -> Dictionary:
-	for row in _rows:
-		if str(row.id) == id:
-			return row
-
-	return {}
-
-
 func _on_item_edited() -> void:
 	var item := tree.get_edited()
 
-	if _showing or item == null:
+	if _showing or item == null or not item.is_editable(Column.NAME):
 		return
 
 	mod_enabled_changed.emit(str(item.get_metadata(Column.NAME)), item.is_checked(Column.NAME))
@@ -139,8 +131,10 @@ func _show_selection(item: TreeItem) -> void:
 		_show_details({})
 		return
 
-	selected_id = str(item.get_metadata(Column.NAME))
-	_show_details(_row(selected_id))
+	var row: Dictionary = item.get_metadata(Column.STATUS)
+	selected_id = str(row.id)
+	_selected_folder = str(row.folder)
+	_show_details(row)
 
 
 func _show_details(row: Dictionary) -> void:

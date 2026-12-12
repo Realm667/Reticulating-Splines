@@ -30266,6 +30266,10 @@ msgstr "Erfordert einen Bevölkerungshöchststand von %s und das Jahr %d."
 msgid "Existing service continues during construction. Power plant age is unchanged."
 msgstr "Der bisherige Betrieb läuft während des Ausbaus weiter. Das Kraftwerksalter bleibt erhalten."
 
+#. Mods and city copies. Supplementary AI-assisted translation.
+msgid "The mod setting changed for this session only. Could not save settings (%s)."
+msgstr "Die Mod-Einstellung gilt nur für diese Sitzung. Speichern fehlgeschlagen (%s)."
+
 #. Expanded building upgrades; supplementary AI-assisted translation.
 msgid "This building cannot be upgraded."
 msgstr "Dieses Gebäude kann nicht ausgebaut werden."

@@ -88,7 +88,7 @@ func set_enabled(id: String, enabled: bool) -> String:
 	var error := AppSettingsStore.save_disabled_mods(disabled, settings_path)
 	sync()
 
-	return "" if error == OK else "Cannot save the settings: %s." % error_string(error)
+	return "" if error == OK else TranslationServer.translate("The mod setting changed for this session only. Could not save settings (%s).") % error_string(error)
 
 
 func is_enabled(id: String) -> bool:
@@ -192,6 +192,8 @@ func rows() -> Array[Dictionary]:
 
 	for item in manifests:
 		var row := item.info()
+		# A second folder must not toggle the runtime that owns the id.
+		row.can_toggle = item.error.is_empty()
 		row.enabled = is_enabled(item.id)
 		row.state = state(item)
 		row.failed = row.state == State.FAILED

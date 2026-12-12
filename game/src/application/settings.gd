@@ -48,8 +48,13 @@ func apply_building_mix(value: Dictionary) -> void:
 
 
 func open_mods_settings() -> void:
+	var dialog := app.main_overlays.settings_dialog
+	var index := dialog.tabs.get_tab_idx_from_control(dialog.mods_panel.get_parent())
+	if index < 0 or dialog.tabs.is_tab_hidden(index):
+		return
+
 	open_settings_dialog()
-	app.main_overlays.settings_dialog.tabs.current_tab = AppSettingsDialog.MODS_TAB
+	dialog.tabs.current_tab = index
 
 
 ## Shows the mods in the Mods tab of Settings.

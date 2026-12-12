@@ -11406,6 +11406,10 @@ msgstr "최고 인구 %s 및 연도 %d 필요."
 msgid "Existing service continues during construction. Power plant age is unchanged."
 msgstr "공사 중에도 기존 서비스가 유지됩니다. 발전소의 수명은 초기화되지 않습니다."
 
+#. Mods and city copies. Supplementary AI-assisted translation.
+msgid "The mod setting changed for this session only. Could not save settings (%s)."
+msgstr "모드 설정이 이번 세션에만 적용됩니다. 설정을 저장하지 못했습니다(%s)."
+
 #. Expanded building upgrades; supplementary AI-assisted translation.
 msgid "This building cannot be upgraded."
 msgstr "이 건물은 확장할 수 없습니다."

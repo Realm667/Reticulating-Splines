@@ -213,6 +213,10 @@ func _check_recovery(main: CityApplication) -> void:
 	var tab := dialog.tabs.get_tab_idx_from_control(panel.get_parent())
 	check(dialog.tabs.is_tab_hidden(tab) and not dialog.tabs.is_tab_hidden(
 		dialog.tabs.get_tab_idx_from_control(dialog.visual_tab)), "Only the retained mod panel is hidden")
+	dialog.hide()
+	var previous_tab := dialog.tabs.current_tab
+	main.settings.open_mods_settings()
+	check(not dialog.visible and dialog.tabs.current_tab == previous_tab, "Hidden panel cannot redirect to another tab")
 	var changes := [0]
 	mods.changed.connect(func() -> void: changes[0] += 1)
 
@@ -262,6 +266,15 @@ func _check_recovery(main: CityApplication) -> void:
 
 	isolated.show_mods(rows, mods.folder)
 	check(isolated.selected_id == "waiter" and isolated.tree.get_selected().get_metadata(0) == "waiter", "Selection retained")
+	for item in isolated.tree.get_root().get_children():
+		var data: Dictionary = item.get_metadata(ModsSettingsPanel.Column.STATUS)
+		if data.folder.get_file() == "zz-copy":
+			item.select(0)
+			check(not item.is_editable(0) and isolated.details.text.contains(data.name), "Duplicate has its own read-only details")
+			break
+
+	isolated.show_mods(rows, mods.folder)
+	check(isolated.selected_id == "alpha" and not isolated.tree.get_selected().is_editable(0), "Duplicate stays selected by folder")
 	isolated.show_mods([], mods.folder)
 	check(isolated.tree.get_root().get_child_count() == 0, "Empty component")
 	isolated.queue_free()
