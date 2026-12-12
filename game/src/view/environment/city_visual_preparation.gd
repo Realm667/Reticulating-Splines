@@ -653,7 +653,7 @@ func _prefetch_turn() -> void:
 		return
 	if _turn_cache != null:
 		var cache := _turn_cache
-		cache.tick(true)
+		cache.tick_preview()
 		if not cache.gpu_enabled or not cache.last_error.is_empty() or (not cache._gpu_pending() and cache.prefetch_covered()):
 			if cache.gpu_enabled and cache.last_error.is_empty() and cache._sprites.water_reflections \
 					and cache.display_city != null and _turn_followup != null:

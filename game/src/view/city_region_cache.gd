@@ -273,7 +273,15 @@ func _trim_retained_regions() -> void:
 	CityRegionScheduling._trim_retained_regions(self)
 
 
-func tick(preview := false) -> bool:
+func tick() -> bool:
+	return _advance_regions(false)
+
+
+func tick_preview() -> bool:
+	return _advance_regions(true)
+
+
+func _advance_regions(preview: bool) -> bool:
 	lighting_changes.clear()
 	foreground_changes.clear()
 	foreground_changes.append_array(_visibility_changes)
@@ -287,7 +295,7 @@ func tick(preview := false) -> bool:
 	occluder_changes.assign(foreground_changes)
 
 	if gpu_enabled:
-		return _tick_gpu(preview)
+		return CityRegionScheduling._tick_gpu(self, true) if preview else _tick_gpu()
 
 	if _task != null and not _task.is_running():
 		var result: CityRegionResult = _task.finish()
@@ -777,8 +785,8 @@ func _close_gpu_workers() -> void:
 	CityRegionScheduling._close_gpu_workers(self)
 
 
-func _tick_gpu(preview := false) -> bool:
-	return CityRegionScheduling._tick_gpu(self, preview)
+func _tick_gpu() -> bool:
+	return CityRegionScheduling._tick_gpu(self)
 
 
 func _gpu_atlas_bytes() -> int:
