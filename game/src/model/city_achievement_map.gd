@@ -184,26 +184,7 @@ func neighborhood(index: int, limit: int) -> Vector2i:
 func nearby_homes(origins: PackedInt32Array, distance: int) -> int:
 	if homes.is_empty() or origins.is_empty():
 		return 0
-	var mask := PackedByteArray()
-	mask.resize(zoning.size())
-	var queue := origins.duplicate()
-	for i in origins:
-		mask[i] = 1
-	var head := 0
-	while head < queue.size():
-		var i := int(queue[head])
-		head += 1
-		if mask[i] > distance:
-			continue
-		for direction in 4:
-			var n := neighbor(i, direction)
-			if n >= 0 and mask[n] == 0:
-				mask[n] = mask[i] + 1
-				queue.append(n)
-	var covered_homes := 0
-	for i in homes:
-		covered_homes += int(mask[i] > 0)
-	return covered_homes
+	return NativeCityArrays.nearby_homes(edge, origins, homes, distance)
 
 
 func supplied_hospitals() -> int:

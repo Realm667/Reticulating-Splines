@@ -46,6 +46,12 @@ pub struct NativeCityArrays {}
 
 #[godot_api]
 impl NativeCityArrays {
+    #[func]
+    fn nearby_homes(edge: i32, origins: PackedInt32Array, homes: PackedInt32Array, radius: i32) -> i32 {
+        sc2k_sim::sim::reports::geography::nearby_homes(edge.max(0) as usize, origins.as_slice(), homes.as_slice(), radius.max(0) as usize)
+            as i32
+    }
+
     /// Land, water, green, housing or shore components in city-file order.
     #[func]
     fn achievement_labels(
