@@ -45,6 +45,9 @@ func _ready() -> void:
 	speed_label = $Metrics/Speed
 	compass = $Metrics/Compass
 	zoom_label = $Metrics/Zoom
+	# Text, theme and size changes redraw the label, including externally set status messages.
+	for label: Label in [message_label, weather_label, reports_label, speed_label, zoom_label]:
+		label.draw.connect(_sync_overflow_tooltip.bind(label))
 	speed_label.theme_changed.connect(_fit_speed_label)
 	_fit_speed_label()
 	refresh_tooltips()
@@ -99,13 +102,11 @@ func _fit_speed_label() -> void:
 func set_environment(demand: Vector3i, weather_name: String) -> void:
 	weather_label.text = tr("Weather: %s") % tr(weather_name)
 	rci_graph.set_demand(demand)
-	refresh_tooltips()
 
 
 func clear_environment() -> void:
 	weather_label.text = "Weather: --"
 	rci_graph.clear_demand()
-	refresh_tooltips()
 
 
 # the fit levels of a large map are below 10% and need a fraction

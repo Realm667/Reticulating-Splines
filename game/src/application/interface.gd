@@ -304,7 +304,7 @@ func refresh_details() -> void:
 	if app.city_dialogs.ordinance_window != null:
 		app.city_dialogs.ordinance_window.refresh_city()
 
-	if app.city_dialogs.city_map_window != null:
+	if app.city_dialogs.city_map_window != null and app.city_dialogs.city_map_window.visible:
 		app.city_dialogs.city_map_window.refresh_city(
 			app.document_state.city,
 			app.asset_state.palette,
@@ -358,7 +358,6 @@ func refresh_status_summary(
 		app.city_status_bar.set_environment(demand, weather_name)
 
 	app.frame.sync_speed_ui()
-	app.city_status_bar.refresh_tooltips()
 
 
 func show_error(message: String) -> void:
