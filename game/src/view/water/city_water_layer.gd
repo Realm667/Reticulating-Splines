@@ -8,6 +8,7 @@ var nodes: Dictionary = {}
 var environment: Dictionary = {}
 var clock := 0.0
 var moving: Array[WaterReflectionSprite] = []
+var _reflect_ships := false
 var _palette: Texture2D
 var whole_context: CityGpuBuildContext
 var whole_sprites: Sc2SpriteArchive
@@ -30,6 +31,8 @@ func _process(delta: float) -> void:
 
 
 func set_environment(parameters: Dictionary) -> void:
+	var was_active := _reflect_ships
+	_reflect_ships = parameters.get("water_enabled", false) and parameters.get("water_reflections_enabled", true)
 	environment = parameters
 	_environment.update(parameters)
 	visible = environment.get("water_enabled", false) and not nodes.is_empty()
@@ -37,6 +40,8 @@ func set_environment(parameters: Dictionary) -> void:
 		return
 	for node: Sprite2D in nodes.values():
 		_apply(node.material as ShaderMaterial)
+		if _reflect_ships and not was_active:
+			_apply_moving(node, node.get_meta("region") as WaterReflectionRegion)
 
 
 func _apply(material: ShaderMaterial) -> void:
@@ -106,7 +111,7 @@ func sync(source: CityMapSource, view_scale: float, offset: Vector2, palette: Te
 				node.position = region.bounds.position * region.divisor
 				node.scale = Vector2.ONE * region.divisor
 				node.set_meta("region", region)
-				if not moving.is_empty() or not region.moving_signature.is_empty():
+				if _reflect_ships and (not moving.is_empty() or not region.moving_signature.is_empty()):
 					_apply_moving(node, region)
 				_apply(node.material as ShaderMaterial)
 			if region_changed or palette_changed:
@@ -127,9 +132,11 @@ func set_moving(visuals: Array[CityDynamicVisual]) -> void:
 	for visual in visuals:
 		if visual.water_reflection != null:
 			next.append(visual.water_reflection)
-	if next == moving:
+	if WaterReflectionSprite.same_placements(next, moving):
 		return
 	moving = next
+	if not _reflect_ships:
+		return
 	for node: Sprite2D in nodes.values():
 		_apply_moving(node, node.get_meta("region") as WaterReflectionRegion)
 

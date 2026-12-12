@@ -174,7 +174,10 @@ func _run() -> void:
 	visual.water_reflection = floating
 	layer.set_moving([visual])
 	assert(target.texture.get_image().get_pixelv(receiver).r > 0.79, "Moving boat reflection was omitted")
+	layer.set_environment({"water_enabled": true, "water_reflections_enabled": false})
 	layer.set_moving([])
+	assert(not region.moving_signature.is_empty(), "Hidden reflections should not recompose the water")
+	layer.set_environment({"water_enabled": true, "water_reflections_enabled": true})
 	assert(target.texture == region.textures.reflected, "Departed boat left a stale reflection")
 	layer.set_environment({"water_enabled": false})
 	assert(not layer.visible)
@@ -467,6 +470,18 @@ func _check_moving_texture_reuse() -> void:
 	var moved := WaterReflectionSprite.new()
 	moved.image = ship.image
 	moved.emission = ship.emission
+	moved.position = ship.position
+	region.compose_moving([moved])
+	assert(region.moving_signature[0] == ship, "An equivalent placement rebuilt the same water textures")
+	var unlit := WaterReflectionSprite.new()
+	unlit.position = ship.position
+	unlit.image = ship.image
+	unlit.emission = Image.create(2, 2, false, Image.FORMAT_RGBA8)
+	region.compose_moving([unlit])
+	assert(region.moving_signature[0] == unlit, "An emission-only change was missed")
+	moved.level = 1
+	assert(not WaterReflectionSprite.same_placements([moved], [ship]))
+	moved.level = 0
 	moved.position = Vector2i(4, 4)
 	var second := region.compose_moving([moved])
 	for key in ["reflected", "emission", "seasons"]:

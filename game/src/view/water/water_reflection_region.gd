@@ -13,7 +13,7 @@ var seasons: Image
 var seabed: Image
 var lights: Image
 var textures: Dictionary = {}
-var moving_signature: Array = []
+var moving_signature: Array[WaterReflectionSprite] = []
 var moving_textures: Dictionary = {}
 
 
@@ -63,7 +63,7 @@ func compose_moving(sprites: Array[WaterReflectionSprite]) -> Dictionary:
 	for sprite in sprites:
 		if area.intersects(Rect2i(sprite.position, sprite.image.get_size())):
 			overlapping.append(sprite)
-	if overlapping == moving_signature:
+	if WaterReflectionSprite.same_placements(overlapping, moving_signature):
 		return moving_textures
 	moving_signature = overlapping
 	if overlapping.is_empty():

@@ -9,6 +9,20 @@ var image: Image
 var emission: Image
 
 
+## Moving commands create fresh placements around immutable artwork. Painter
+## order, lighting and elevation all participate in the reflected result.
+static func same_placements(a: Array[WaterReflectionSprite], b: Array[WaterReflectionSprite]) -> bool:
+	if a.size() != b.size():
+		return false
+	for index in a.size():
+		var left := a[index]
+		var right := b[index]
+		if left != right and (left.position != right.position or left.level != right.level \
+				or left.image != right.image or left.emission != right.emission):
+			return false
+	return true
+
+
 static func create(source: Image, lights: Image, origin: Vector2i, water_level: int, palette: Sc2Palette = null) -> WaterReflectionSprite:
 	if source == null or water_level < 0:
 		return null
