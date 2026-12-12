@@ -59,15 +59,13 @@ func prepare(material: ShaderMaterial) -> void:
 
 func compose_moving(sprites: Array[WaterReflectionSprite]) -> Dictionary:
 	var overlapping: Array[WaterReflectionSprite] = []
-	var signature: Array = []
 	var area := Rect2i(bounds.position * divisor, bounds.size * divisor)
 	for sprite in sprites:
 		if area.intersects(Rect2i(sprite.position, sprite.image.get_size())):
 			overlapping.append(sprite)
-			signature.append(sprite)
-	if signature == moving_signature:
+	if overlapping == moving_signature:
 		return moving_textures
-	moving_signature = signature
+	moving_signature = overlapping
 	if overlapping.is_empty():
 		moving_textures.clear()
 		return moving_textures

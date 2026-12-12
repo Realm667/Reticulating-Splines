@@ -150,9 +150,15 @@ impl NativeSpriteCompositor {
         }
         let origin = Vector2i::new(region.x, region.y);
         let divisor = region.z;
-        let mut pixels = reflected.data.to_vec();
-        let mut lights = emission.data.to_vec();
-        let mut natural = seasons.data.to_vec();
+        // The image data is shared until the first write. Build the three
+        // outputs directly in Godot storage, without a Vec and a second copy
+        // of each complete water region on every movement step.
+        let mut color_data = reflected.data;
+        let mut light_data = emission.data;
+        let mut season_data = seasons.data;
+        let pixels = color_data.as_mut_slice();
+        let lights = light_data.as_mut_slice();
+        let natural = season_data.as_mut_slice();
         for (index, place) in placements.as_slice().chunks_exact(3).enumerate() {
             let image = ImageBytes::of(&images.at(index * 2));
             let light = ImageBytes::of(&images.at(index * 2 + 1));
@@ -189,9 +195,11 @@ impl NativeSpriteCompositor {
                 }
             }
         }
-        result.set("reflected", &rgba_image(surface.width, surface.height, &pixels));
-        result.set("emission", &rgba_image(surface.width, surface.height, &lights));
-        result.set("seasons", &rgba_image(surface.width, surface.height, &natural));
+        for (name, data) in [("reflected", color_data), ("emission", light_data), ("seasons", season_data)] {
+            let image =
+                Image::create_from_data(surface.width, surface.height, false, Format::RGBA8, &data).expect("validated water region");
+            result.set(name, &image);
+        }
         result
     }
 

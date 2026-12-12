@@ -106,7 +106,8 @@ func sync(source: CityMapSource, view_scale: float, offset: Vector2, palette: Te
 				node.position = region.bounds.position * region.divisor
 				node.scale = Vector2.ONE * region.divisor
 				node.set_meta("region", region)
-				_apply_moving(node, region)
+				if not moving.is_empty() or not region.moving_signature.is_empty():
+					_apply_moving(node, region)
 				_apply(node.material as ShaderMaterial)
 			if region_changed or palette_changed:
 				(node.material as ShaderMaterial).set_shader_parameter("animated_palette", palette)
@@ -135,8 +136,13 @@ func set_moving(visuals: Array[CityDynamicVisual]) -> void:
 
 func _apply_moving(node: Sprite2D, region: WaterReflectionRegion) -> void:
 	var composed := region.compose_moving(moving)
+	var reflection: Texture2D = composed.get("reflected", region.textures.reflected)
+	# All three textures are allocated and retired as a set. Moving a hull
+	# inside this region updates those textures without changing the bindings.
+	if node.texture == reflection:
+		return
 	var material := node.material as ShaderMaterial
-	node.texture = composed.get("reflected", region.textures.reflected)
+	node.texture = reflection
 	material.set_shader_parameter("environment_emission", composed.get("emission", region.textures.emission))
 	material.set_shader_parameter("environment_season_mask", composed.get("seasons", region.textures.seasons))
 

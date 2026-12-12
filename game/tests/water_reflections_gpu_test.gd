@@ -474,6 +474,9 @@ func _check_moving_texture_reuse() -> void:
 	var pixels := (second.reflected as ImageTexture).get_image()
 	assert(pixels.get_pixel(1, 1).a == 0.0, "Moving reflection left stale pixels")
 	assert(pixels.get_pixel(4, 4) == Color.RED)
+	for source: Image in [region.reflected, region.emission, region.seasons]:
+		assert(source.get_data() == Image.create(8, 8, false, Image.FORMAT_RGBA8).get_data(),
+			"Compositing a moving ship must leave the shared static pixels unchanged")
 	assert(region.compose_moving([]).is_empty(), "Removing the last ship retained its reflection")
 	assert(not region.compose_moving([ship]).is_empty(), "A returning ship lost its reflection")
 
