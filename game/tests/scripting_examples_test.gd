@@ -14,6 +14,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_check_storage_rewrites()
 	# copies, thus the files that the mods write stay out of the repository
 	for folder in MODS:
 		_copy(ProjectSettings.globalize_path(EXAMPLES.path_join(folder)), ModCatalog.default_folder().path_join(folder))
@@ -40,6 +41,18 @@ func _run() -> void:
 	await process_frame
 	print("PASS: example mods")
 	quit()
+
+
+func _check_storage_rewrites() -> void:
+	var path := AppPaths.path("rewrite-test/subfolder/storage.json")
+	var storage := ScriptStorage.new(path)
+	for value: String in ["Städte".repeat(512), "Köln", "島", "Zürich".repeat(1024), ""]:
+		assert(storage.set_value("city", value).is_empty())
+		assert(FileAccess.get_file_as_bytes(path) == JSON.stringify({"city": value}, "\t").to_utf8_buffer())
+		assert(ScriptStorage.new(path).get_value("city", null) == value, "Storage must be readable immediately")
+	assert(storage.remove("city") and ScriptStorage.new(path).values().is_empty())
+	assert(FileAccess.get_file_as_string(path) == JSON.stringify({}, "\t"))
+	assert(not ScriptStorage.new(path.get_base_dir()).set_value("invalid", true).is_empty())
 
 
 func _command(main: CityApplication, line: String) -> String:

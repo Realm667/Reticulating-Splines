@@ -46,13 +46,28 @@ func remove(key: String) -> bool:
 
 
 func save() -> String:
-	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
-	var file := FileAccess.open(path, FileAccess.WRITE)
+	# Truncating on every open can block a monthly mod callback for an
+	# entire second. Keep synchronous visibility and error reporting, even
+	# to readers outside this runtime. No file handle survives the call.
+	var bytes := JSON.stringify(_values, "\t").to_utf8_buffer()
+	var file := FileAccess.open(path, FileAccess.READ_WRITE)
+	if file != null and file.get_length() > bytes.size():
+		if file.resize(bytes.size()) == OK:
+			file.seek(0)
+		else:
+			file.close()
+			file = null
+	if file == null:
+		# First save, write-only files, or a backend without resize support.
+		DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+		file = FileAccess.open(path, FileAccess.WRITE)
 
 	if file == null:
 		return "Cannot write %s: %s." % [path, error_string(FileAccess.get_open_error())]
 
-	file.store_string(JSON.stringify(_values, "\t"))
+	var stored := file.store_buffer(bytes)
+	var error := file.get_error()
 	file.close()
-
+	if not stored or error != OK:
+		return "Cannot write %s: %s." % [path, error_string(error if error != OK else ERR_FILE_CANT_WRITE)]
 	return ""
