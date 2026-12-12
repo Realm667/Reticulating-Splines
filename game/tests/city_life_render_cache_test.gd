@@ -316,8 +316,12 @@ func _check_shared_geometry() -> void:
 	first.sync(city)
 	second.sync(city)
 	hidden.sync(city)
+	var old_planes := first._planes
 	city.set_building_id(10, 20, BuildingTileIds.ROAD_STRAIGHT_1)
 	var changed := first.sync(city)
+	assert(not is_same(old_planes[1], first._planes[1]))
+	for plane in [0, 2, 3, 4]:
+		assert(is_same(old_planes[plane], first._planes[plane]), "An unrelated mirror was copied")
 	var copy := second.sync(city)
 	assert(copy == changed and not second.reset)
 	copy.clear()
@@ -327,6 +331,8 @@ func _check_shared_geometry() -> void:
 	second.sync(city)
 	var delayed := hidden.sync(city)
 	assert(delayed.has(Vector2i(10, 20)) and delayed.has(Vector2i(60, 70)), "Hidden cache lost an intermediate edit")
+	city.set_terrain_id(42, 17, 1)
+	assert(first.sync(city).has(Vector2i(42, 17)), "A retained terrain snapshot missed an edit")
 	assert(first.sync(city).is_empty())
 	CityRotation.apply(city, true)
 	first.sync(city)

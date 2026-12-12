@@ -10,6 +10,7 @@ var _layout: Array = []
 var _planes: Array[PackedByteArray] = []
 static var _recent: Array[Dictionary] = []
 const SHARED_TRANSITIONS := 4
+const CHUNKS := ["ALTM", "XBLD", "XTER", "XZON", "XBIT"]
 
 
 func sync(city: CityState) -> Dictionary[Vector2i, bool]:
@@ -17,7 +18,7 @@ func sync(city: CityState) -> Dictionary[Vector2i, bool]:
 	edited = {}
 	reset = false
 	var layout := [city.get_instance_id(), city.map_size, city.compass_rotation(), city.visible_altitude_levels]
-	var revision := [layout, city.mirror_signature(["ALTM", "XBLD", "XTER", "XZON", "XBIT"])]
+	var revision := [layout, city.mirror_signature(CHUNKS)]
 	if revision == _signature:
 		return changed
 	# Several presentation caches observe the same completed city revision.
@@ -33,12 +34,30 @@ func sync(city: CityState) -> Dictionary[Vector2i, bool]:
 			return transition.changed.duplicate()
 	var previous := _signature
 	_signature = revision
-	# Native setters can mutate borrowed mirrors. Keep owned snapshots.
-	var planes: Array[PackedByteArray] = [city.altitude_words.to_byte_array(), city.buildings.duplicate(), city.terrain.duplicate(),
-		city.zones.duplicate(), city.tile_flags.duplicate(), city.object_altitude_overrides.to_byte_array()]
-	reset = layout != _layout or _planes.size() != planes.size()
+	# Snapshot only modified mirrors. Previous planes are already owned and
+	# immutable. The display altitude override has no chunk revision.
+	var planes: Array[PackedByteArray] = []
+	reset = layout != _layout or _planes.size() != CHUNKS.size() + 1
+	# A missing chunk uses a one-word hash instead of an id/revision pair.
+	# In that case the signature has variable offsets, so compare every plane.
+	var full_size := 1 + 2 * CHUNKS.size()
+	var paired: bool = not reset and revision[1].size() == full_size and previous[1].size() == full_size
+	for plane in CHUNKS.size():
+		var offset := 1 + 2 * plane
+		if paired and revision[1][offset] == previous[1][offset] and revision[1][offset + 1] == previous[1][offset + 1]:
+			planes.append(_planes[plane])
+			continue
+		match CHUNKS[plane]:
+			"ALTM": planes.append(city.altitude_words.to_byte_array())
+			"XBLD": planes.append(city.buildings.duplicate())
+			"XTER": planes.append(city.terrain.duplicate())
+			"XZON": planes.append(city.zones.duplicate())
+			"XBIT": planes.append(city.tile_flags.duplicate())
+	planes.append(city.object_altitude_overrides.to_byte_array())
 	if not reset:
 		for plane in planes.size():
+			if is_same(planes[plane], _planes[plane]):
+				continue
 			if planes[plane].size() != _planes[plane].size():
 				reset = true
 				break
