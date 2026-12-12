@@ -469,6 +469,16 @@ static func _check_density(city: CityState) -> void:
 	var full := CityState.from_document(expanded)
 	assert(CityLifePaths.density(full, Vector2i(64, 64), false) == 200)
 	assert(CityLifePaths.density(full, Vector2i(64, 64), true) == 160)
+	for sample_city: CityState in [city, full]:
+		var grid := CityLifePaths.ActivityGrid.new(sample_city, true)
+		for x in [-1, 0, 1, 62, 63, 64, 65, 66, 67, 68, 127, 128]:
+			for y in [-1, 0, 63, 64, 67, 68, 127, 128]:
+				var expected := 0
+				for offset: Vector2i in [Vector2i.ZERO, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+					var index := CityDataGrid.index(grid.data, 128, x + offset.x, y + offset.y)
+					if index >= 0:
+						expected = maxi(expected, grid.data[index])
+				assert(grid.sample(Vector2i(x, y)) == expected)
 
 
 static func _check_occlusion() -> void:
@@ -756,13 +766,17 @@ func _check_moving_preparation(app: CityApplication) -> void:
 			figure.position.x += 0.25
 	assert(published and not canvas.has_pending_poses(), "Moving actors must finish a cold sample under a one-microsecond budget")
 	assert(not canvas._entries.is_empty())
-	for entry in canvas._entries:
+	for index in canvas._entries.size():
+		var entry := canvas._entries[index]
 		assert(entry.figure.position == sampled[entry.figure.id], "One draw mixed input positions from different simulation ticks")
 		var lane := Vector3i(entry.figure.tile.x, entry.figure.tile.y, entry.figure.enter % 2)
 		if entry.occluders.is_empty():
-			assert(entry.prepared_mask == null, "An empty silhouette must not bind a mask")
+			assert(canvas.gpu._mask_layers[index] == -1, "An empty silhouette must not bind a mask")
+			assert(canvas.gpu._mask_origins[index] == Vector2.ZERO)
 		else:
 			var origin: Vector2i = canvas.gpu.cropped[lane].origin
+			assert(canvas.gpu._mask_layers[index] == canvas.gpu.cropped[lane].slot)
+			assert(canvas.gpu._mask_origins[index] == Vector2(origin))
 			assert(origin == entry.mask_origin, "A staged silhouette lost its world-space origin")
 	for figure in figures:
 		if not figure.walking:

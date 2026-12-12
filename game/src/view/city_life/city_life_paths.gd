@@ -2,6 +2,8 @@ class_name CityLifePaths
 extends RefCounted
 ## Display-only lane geometry. No transport queries or city writes.
 
+@warning_ignore_start("integer_division")
+
 const Tiles = preload("res://src/tools/shared/building_tile_ids.gd")
 const DIRECTIONS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const DIAGONAL_FORWARD := [Vector2(1, -1) * 0.7071067811865476, Vector2(1, 1) * 0.7071067811865476,
@@ -281,18 +283,53 @@ class Segment extends RefCounted:
 
 
 static func density(city: CityState, tile: Vector2i, walking: bool) -> int:
-	var chunk := city.document.find_chunk("XPOP" if walking else "XTRF")
-	if chunk == null:
-		return 0
-	var value := 0
-	# A sidewalk borrows activity from the neighboring blocks. Do not add
-	# repeated samples of one coarse cell as if they were extra inhabitants.
-	for offset in [Vector2i.ZERO, Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT] if walking else [Vector2i.ZERO]:
-		var p: Vector2i = tile + offset
-		var index := CityDataGrid.index(chunk.decoded_payload, city.map_size, p.x, p.y)
-		if index >= 0:
-			value = maxi(value, chunk.decoded_payload[index])
-	return value
+	return ActivityGrid.new(city, walking).sample(tile)
+
+
+# Resolve the grid once per spawn portion. Neighbors inside the same coarse
+# cell cannot change its maximum. Keep the four cardinal neighbors at edges.
+class ActivityGrid extends RefCounted:
+	var data := PackedByteArray()
+	var edge := 0
+	var scale := 1
+	var map_edge: int
+	var sidewalk: bool
+
+
+	func _init(city: CityState, walking: bool) -> void:
+		map_edge = city.map_size
+		sidewalk = walking
+		var chunk := city.document.find_chunk("XPOP" if walking else "XTRF")
+		if chunk != null:
+			data = chunk.decoded_payload
+			edge = CityDataGrid.edge(data, map_edge)
+			if edge > 0:
+				scale = map_edge / edge
+
+
+	func sample(tile: Vector2i) -> int:
+		if edge == 0:
+			return 0
+		if tile.x < 0 or tile.y < 0 or tile.x >= map_edge or tile.y >= map_edge:
+			if not sidewalk:
+				return 0
+			var nearest := tile.clamp(Vector2i.ZERO, Vector2i.ONE * (map_edge - 1))
+			if (nearest - tile).length_squared() != 1:
+				return 0
+			return data[(nearest.x / scale) * edge + nearest.y / scale]
+		var index := (tile.x / scale) * edge + tile.y / scale
+		var value := int(data[index])
+		if not sidewalk:
+			return value
+		if tile.x > 0 and tile.x % scale == 0:
+			value = maxi(value, data[index - edge])
+		if tile.x + 1 < map_edge and (tile.x + 1) % scale == 0:
+			value = maxi(value, data[index + edge])
+		if tile.y > 0 and tile.y % scale == 0:
+			value = maxi(value, data[index - 1])
+		if tile.y + 1 < map_edge and (tile.y + 1) % scale == 0:
+			value = maxi(value, data[index + 1])
+		return value
 
 
 static func target(density_value: int, strength: float, walking: bool) -> float:

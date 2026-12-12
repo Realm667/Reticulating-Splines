@@ -24,6 +24,8 @@ var mask_images: Array = []
 var mask_slots: Dictionary[Vector3i, int] = {}
 var _next_mask_slot := 0
 var cropped: Dictionary[Vector3i, MaskEntry] = {}
+var _mask_origins := PackedVector2Array()
+var _mask_layers := PackedInt32Array()
 var _mask_banks: Dictionary[int, Dictionary] = {}
 var _mask_signature: Array = []
 var _mask_binding_changed := false
@@ -81,17 +83,7 @@ func render(canvas: CityLifeCanvas, entries: Array[Dictionary], masks_prepared :
 			if is_instance_valid(node):
 				_apply_mask_pages(node.material as ShaderMaterial)
 		_mask_binding_changed = false
-	var mask_origins := PackedVector2Array()
-	var mask_layers := PackedInt32Array()
-	mask_origins.resize(count)
-	mask_layers.resize(count)
-	mask_layers.fill(-1)
-	for index in count:
-		var cached: MaskEntry = entries[index].prepared_mask
-		if cached != null:
-			mask_origins[index] = Vector2(cached.origin)
-			mask_layers[index] = cached.slot
-	var streams := NativeVisualRaster.figure_frame(entries, rectangles, mask_origins, mask_layers, origin, artwork_scale, GROUP)
+	var streams := NativeVisualRaster.figure_frame(entries, rectangles, _mask_origins, _mask_layers, origin, artwork_scale, GROUP)
 	for index in groups.size():
 		var visible_count := clampi(count - index * GROUP, 0, GROUP)
 		groups[index].multimesh.visible_instance_count = visible_count
@@ -118,6 +110,10 @@ func render(canvas: CityLifeCanvas, entries: Array[Dictionary], masks_prepared :
 func prepare_masks(canvas: CityLifeCanvas, entries: Array[Dictionary], budget_usec := 0) -> bool:
 	_select_mask_bank(canvas._occlusion_signature)
 	var count := entries.size()
+	# Publish only complete batches. Each retry resolves all entries in the
+	# current painter order, including lanes that changed during a cold slice.
+	_mask_origins.resize(count)
+	_mask_layers.resize(count)
 	# Mask addresses belong to world tiles, independently of painter-order groups.
 	# Reordering moving figures therefore does not upload unchanged silhouettes.
 	var live: Dictionary[Vector3i, bool] = {}
@@ -130,16 +126,18 @@ func prepare_masks(canvas: CityLifeCanvas, entries: Array[Dictionary], budget_us
 	for index in count:
 		var prepared := false
 		var entry := entries[index]
-		var figure: CityLifeController.Figure = entry.figure
-		var key := Vector3i(figure.tile.x, figure.tile.y, figure.enter % 2)
 		var candidates: Array = entry.occluders
 		if candidates.is_empty():
-			entry.prepared_mask = null
+			_mask_origins[index] = Vector2.ZERO
+			_mask_layers[index] = -1
 			continue
+		var figure: CityLifeController.Figure = entry.figure
+		var key := Vector3i(figure.tile.x, figure.tile.y, figure.enter % 2)
 		var version: int = candidates[0].image.get_instance_id()
 		var cached: MaskEntry = cropped.get(key)
 		if cached != null and cached.version == version and identities[cached.slot] == cached.identity:
-			entry.prepared_mask = cached
+			_mask_origins[index] = Vector2(cached.origin)
+			_mask_layers[index] = cached.slot
 			continue
 		var started := Time.get_ticks_usec()
 		if cached == null:
@@ -170,7 +168,6 @@ func prepare_masks(canvas: CityLifeCanvas, entries: Array[Dictionary], budget_us
 			mask_slots[key] = cached.slot
 			_ensure_mask_page(cached.slot / MASK_LAYERS)
 			cropped[key] = cached
-		entry.prepared_mask = cached
 		if cached.version != version:
 			prepared = true
 			var point: Vector2i = entry.mask_origin if entry.has("mask_origin") else canvas._occluder_bounds.get(key, Rect2i(entry.origin, Vector2i.ONE)).position - Vector2i(32, 32)
@@ -181,6 +178,8 @@ func prepare_masks(canvas: CityLifeCanvas, entries: Array[Dictionary], budget_us
 			cached.origin = point
 			cached.identity = cached.image.get_instance_id()
 		var slot := cached.slot
+		_mask_origins[index] = Vector2(cached.origin)
+		_mask_layers[index] = slot
 		var identity := cached.identity
 		var page := slot / MASK_LAYERS
 		var layer := slot % MASK_LAYERS

@@ -271,6 +271,8 @@ func _spawn(city: CityState, options: Dictionary, tile_limit := 0, reuse_occupan
 	if not reuse_occupancy or not _occupancy_current:
 		_rebuild_buckets()
 	var counts := _spawn_counts
+	var traffic := CityLifePaths.ActivityGrid.new(city, false)
+	var population := CityLifePaths.ActivityGrid.new(city, true)
 	# Keep the same traversal and RNG stream across portions. The controller
 	# cancels it when geometry, viewport or population options change.
 	var end := mini(tiles.size(), _spawn_cursor + tile_limit) if tile_limit > 0 else tiles.size()
@@ -286,7 +288,8 @@ func _spawn(city: CityState, options: Dictionary, tile_limit := 0, reuse_occupan
 			if walking and not CityLifePaths.walkable(city, tile):
 				continue
 			var strength: float = options.life_people_amount if walking else options.life_car_amount
-			var expected := CityLifePaths.target(CityLifePaths.density(city, tile, walking), strength, walking)
+			var density := population.sample(tile) if walking else traffic.sample(tile)
+			var expected := CityLifePaths.target(density, strength, walking)
 			var key := Vector3i(tile.x, tile.y, int(walking))
 			var count: int = counts.get(key, 0)
 			if count >= ceili(expected) or random.randf() >= clampf(expected - count, 0.0, 1.0) * 0.35:
