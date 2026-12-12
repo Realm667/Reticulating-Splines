@@ -76,9 +76,7 @@ func map_changed() -> bool:
 		return false
 	var changed := false
 	var size := city.map_size
-	for i in city.buildings.size():
-		if _before[i] == city.buildings[i]:
-			continue
+	for i in NativeCityChanges.changed_cells(_before, city.buildings, 1, 0xff):
 		var old_usage := CityAchievementMap.usage(_before[i], _before_zones[i])
 		var new_usage := CityAchievementMap.usage(city.buildings[i], city.zones[i])
 		if old_usage != 3 and new_usage not in [1, 2]:

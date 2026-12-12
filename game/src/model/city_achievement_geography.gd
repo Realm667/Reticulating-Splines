@@ -20,68 +20,9 @@ func _init(value: CityAchievementMap) -> void:
 func labels(kind: int) -> PackedInt32Array:
 	if _components.has(kind):
 		return _components[kind]
-	var result := PackedInt32Array()
-	result.resize(map.zoning.size())
-	# Mark eligible cells once. Negative cells have not yet joined a component.
-	var edge := map.edge
-	var flags := map.city.tile_flags
-	var buildings := map.city.buildings
-	var zoning := map.zoning
-	match kind:
-		LAND:
-			for i in result.size():
-				result[i] = -int(not (flags[i] & Sc2TileFlags.WATER))
-		WATER:
-			for i in result.size():
-				result[i] = -int(bool(flags[i] & Sc2TileFlags.WATER))
-		GREEN:
-			for i in result.size():
-				var id := buildings[i]
-				result[i] = -int((id >= T.TREES_1 and id <= T.SMALL_PARK) or id == T.BIG_PARK)
-		HOMES:
-			var home := zoning.find(1)
-			while home >= 0:
-				result[home] = -1
-				home = zoning.find(1, home + 1)
-		SHORE:
-			for i in result.size():
-				result[i] = -int(is_shore(flags, i, edge))
-	var group := 0
-	var seed := result.find(-1)
-	while seed >= 0:
-		group += 1
-		_fill_component(result, seed, edge, group)
-		seed = result.find(-1, seed + 1)
+	var result := NativeCityArrays.achievement_labels(map.edge, kind, map.city.tile_flags, map.city.buildings, map.zoning)
 	_components[kind] = result
 	return result
-
-
-static func _fill_component(labels_by_tile: PackedInt32Array, first: int, edge: int, group: int) -> void:
-	var seeds := PackedInt32Array([first])
-	var head := 0
-	while head < seeds.size():
-		var at := seeds[head]
-		head += 1
-		if labels_by_tile[at] >= 0:
-			continue
-		# Fill one contiguous span. Queue one seed per touching span on either
-		# neighboring row, preserving four-way connectivity at the city edges.
-		var row_start := at - at % edge
-		while at > row_start and labels_by_tile[at - 1] < 0:
-			at -= 1
-		var above_open := false
-		var below_open := false
-		while at < row_start + edge and labels_by_tile[at] < 0:
-			labels_by_tile[at] = group
-			var above := at >= edge and labels_by_tile[at - edge] < 0
-			var below := at + edge < labels_by_tile.size() and labels_by_tile[at + edge] < 0
-			if above and not above_open:
-				seeds.append(at - edge)
-			if below and not below_open:
-				seeds.append(at + edge)
-			above_open = above
-			below_open = below
-			at += 1
 
 
 static func is_shore(flags: PackedByteArray, i: int, edge: int) -> bool:
@@ -258,6 +199,8 @@ func green_link() -> int:
 				shared[green[n]] = neighborhoods[i]
 			elif shared[green[n]] != neighborhoods[i]:
 				shared[green[n]] = -1
+	if not shared.values().has(-1):
+		return 0
 	var sizes := {}
 	var best := 0
 	for g in green:

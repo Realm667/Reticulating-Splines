@@ -46,6 +46,25 @@ pub struct NativeCityArrays {}
 
 #[godot_api]
 impl NativeCityArrays {
+    /// Land, water, green, housing or shore components in city-file order.
+    #[func]
+    fn achievement_labels(
+        edge: i32,
+        kind: i32,
+        flags: PackedByteArray,
+        buildings: PackedByteArray,
+        zoning: PackedByteArray,
+    ) -> PackedInt32Array {
+        let labels = sc2k_sim::sim::reports::geography::labels(
+            edge.max(0) as usize,
+            kind,
+            flags.as_slice(),
+            buildings.as_slice(),
+            zoning.as_slice(),
+        );
+        PackedInt32Array::from(labels.as_slice())
+    }
+
     /// A content signature of `flags` with only the bits of `mask` in each
     /// byte. Equal masked content gives an equal signature.
     #[func]
