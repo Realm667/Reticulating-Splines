@@ -109,6 +109,24 @@ func _run() -> void:
 		app.camera_input.rotate_city(true)
 	await _settle(app)
 	var active := app.render_caches.region_cache
+	# Put a recently visited hidden bank in an alternate zoom slot. Even
+	# an older direction at the current zoom should outlive that variant.
+	var selected := prepare.banks.find(active)
+	var alternate := (selected + 2) % prepare.banks.size()
+	var hidden := prepare.directions[posmod(prepare.direction + 1, 4)]
+	var recent := hidden.banks[selected]
+	hidden.banks[selected] = hidden.banks[alternate]
+	hidden.banks[alternate] = recent
+	hidden.visits[alternate] = prepare.visit_serial + 1
+	var budget := 0
+	for retained in prepare.directions.values():
+		budget += prepare._retained_graphics_bytes(retained.banks[selected])
+	assert(prepare._retained_graphics_bytes(recent) > 0 and not recent._gpu_pending())
+	prepare._trim_banks(budget)
+	assert(recent.entries.is_empty() and prepare._retained_bytes <= budget)
+	for retained in prepare.directions.values():
+		if retained != hidden:
+			assert(not retained.banks[selected].entries.is_empty(), "Alternate zoom displaced a warm turn")
 	prepare._trim_banks(0)
 	assert(active.ready(), "Memory eviction discarded the visible direction")
 	for retained in prepare.directions.values():

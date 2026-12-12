@@ -759,18 +759,27 @@ func _trim_banks(limit := RETAINED_GPU_LIMIT) -> void:
 	_trim_lights()
 	var bytes := 0
 	var ranked: Array[Dictionary] = []
+	var current := _index(app.static_render.city_view_size()) if not banks.is_empty() else -1
 	for retained: Direction in directions.values():
 		for index in retained.banks.size():
 			var cache := retained.banks[index]
-			bytes += _retained_graphics_bytes(cache)
-			var selected := cache == banks[_index(app.static_render.city_view_size())] if not banks.is_empty() else false
+			var cost := _retained_graphics_bytes(cache)
+			bytes += cost
+			var selected := current >= 0 and cache == banks[current]
 			var preparing := busy and stage < stages.size() and cache == banks[stages[stage]]
-			if cache != app.render_caches.region_cache and not selected and not preparing and not cache._gpu_pending():
-				ranked.append({"state": retained, "index": index, "visit": retained.visits.get(index, 0) if retained.visited else -1})
+			if (cost > 0 or not cache.entries.is_empty()) and cache != app.render_caches.region_cache \
+					and not selected and not preparing and not cache._gpu_pending():
+				ranked.append({"state": retained, "index": index, "cost": cost,
+					"visit": retained.visits.get(index, 0) if retained.visited else -1})
 	_retained_bytes = bytes
 	if bytes <= limit:
 		return
-	ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.visit < b.visit)
+	# Growing atlases compete with alternate zoom and traffic layers. Preserve
+	# the current view across turns first, then use recency within each class.
+	ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if (a.index == current) != (b.index == current):
+			return b.index == current
+		return a.visit < b.visit)
 	for candidate in ranked:
 		if bytes <= limit:
 			break
@@ -781,7 +790,7 @@ func _trim_banks(limit := RETAINED_GPU_LIMIT) -> void:
 		if _turn_cache == retained.banks[index]:
 			_turn_cache = _turn_followup
 			_turn_followup = null
-		bytes -= _retained_graphics_bytes(retained.banks[index])
+		bytes -= int(candidate.cost)
 		retained.banks[index].close()
 		retained.evicted[index] = true
 	_retained_bytes = bytes
