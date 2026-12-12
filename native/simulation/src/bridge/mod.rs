@@ -33,6 +33,29 @@ impl NativeSimulation {
         ops::run(&request)
     }
 
+    /// Ordered tile indices for one annual forest pass. The city owns the write.
+    #[func]
+    fn forest_changed_tiles(
+        edge: i32,
+        year: i64,
+        buildings: PackedByteArray,
+        flags: PackedByteArray,
+        terrain: PackedByteArray,
+        zones: PackedByteArray,
+        underground: PackedByteArray,
+    ) -> PackedInt32Array {
+        let changed = sc2k_sim::sim::growth::forest::changed_tiles(
+            edge.max(0) as usize,
+            year,
+            buildings.as_slice(),
+            flags.as_slice(),
+            terrain.as_slice(),
+            zones.as_slice(),
+            underground.as_slice(),
+        );
+        PackedInt32Array::from(changed.as_slice())
+    }
+
     /// A new slice budget. Free it with `budget_free`.
     #[func]
     fn budget_create() -> i64 {
