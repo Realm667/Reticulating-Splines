@@ -50,12 +50,21 @@ func _node_added(node: Node) -> void:
 		if _windows.has(node):
 			return
 		_windows.append(node)
-		if node.has_node("TouchDismissInput"):
-			return
-		var guard := InputGuard.new()
-		guard.name = "TouchDismissInput"
-		guard.router = self
-		node.add_child.call_deferred(guard)
+		_attach_guard.call_deferred(node.get_instance_id())
+
+
+func _attach_guard(window_id: int) -> void:
+	# A short-lived prompt may already be gone by the next idle cycle.
+	# Allocate the child only when its parent is ready to take ownership.
+	if not is_instance_id_valid(window_id):
+		return
+	var window := instance_from_id(window_id) as Window
+	if window == null or not _windows.has(window) or window.has_node("TouchDismissInput"):
+		return
+	var guard := InputGuard.new()
+	guard.name = "TouchDismissInput"
+	guard.router = self
+	window.add_child(guard)
 
 
 func _input(event: InputEvent) -> void:

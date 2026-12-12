@@ -54,6 +54,14 @@ func _touch_dismissal() -> void:
 	var router := TouchDialogDismiss.new()
 	root.add_child(router)
 	router.attach(root)
+	var orphans := Node.get_orphan_node_ids()
+	var prompt := Window.new()
+	root.add_child(prompt)
+	prompt.free()
+	await process_frame
+	for orphan_id in Node.get_orphan_node_ids():
+		assert(orphan_id in orphans or not instance_from_id(orphan_id) is TouchDialogDismiss.InputGuard,
+			"Closing a prompt before deferred attachment leaked an input guard")
 	var backdrop := Button.new()
 	backdrop.size = Vector2(800, 600)
 	var clicks: Array = []
@@ -70,6 +78,7 @@ func _touch_dismissal() -> void:
 	root.add_child(dialog)
 	dialog.popup()
 	await process_frame
+	assert(dialog.get_node_or_null("TouchDismissInput") is TouchDialogDismiss.InputGuard)
 	var inside := root.get_final_transform() * (Vector2(dialog.position) + Vector2(dialog.size) * 0.5)
 	_touch(0, inside, true)
 	_touch(0, inside, false)
