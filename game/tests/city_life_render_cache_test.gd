@@ -174,18 +174,31 @@ func _check_path_invalidation() -> void:
 	for key in [near, far]:
 		life._paths[key] = CityLifePaths.Segment.new(city, Vector2i(key.x, key.y), 0, 2, false)
 	var retained := life._paths.duplicate()
+	for key in [near, far]:
+		var actor := CityLifeController.Figure.new()
+		actor.tile = Vector2i(key.x, key.y)
+		actor.exit = 2
+		life.figures.append(actor)
+	life._advance(city, 0.01)
+	assert(life.figures[0].path == retained[near] and life.figures[1].path == retained[far])
 	city.set_tile_flag(64, 64, Sc2TileFlags.POWERED, true)
 	assert(life._sync_path_geometry(city).is_empty())
 	assert(life._paths == retained, "A power/status update discarded unchanged lane geometry")
+	assert(life.figures[0].path == retained[near])
 	city.set_land_altitude(64, 65, 3)
 	assert(life._sync_path_geometry(city).has(Vector2i(64, 64)))
 	assert(not life._paths.has(near) and life._paths[far] == retained[far], "Local slope edits discarded distant paths or retained stale neighbors")
+	assert(life.figures[0].path == null and life.figures[1].path == retained[far])
+	life._advance(city, 0.01)
+	assert(life.figures[0].path == life._paths[near] and life.figures[0].path != retained[near])
 	var refreshed := CityLifePaths.Segment.new(city, Vector2i(64, 64), 0, 2, false)
 	for step in 21:
 		assert(refreshed.point(step / 20.0).is_equal_approx(CityLifePaths.point(city, Vector2i(64, 64), 0, 2, step / 20.0, false)))
 	assert(CityRotation.apply(city, true).ok)
 	life._sync_path_geometry(city)
 	assert(life._paths.is_empty(), "Rotation retained paths in the previous coordinate space")
+	assert(life.figures[0].path == null and life.figures[1].path == null)
+	life.figures.clear()
 	# Catch-up shares buckets, but must retain the original eviction rate.
 	for index in 5000:
 		life._paths[Vector3i(index, 0, 0)] = refreshed

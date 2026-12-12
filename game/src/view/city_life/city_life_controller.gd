@@ -38,6 +38,7 @@ var _buckets: Dictionary[Vector2i, Array] = {}
 var _bus_signature: Array = []
 var _bus_tiles: Dictionary[Vector2i, bool] = {}
 var _path_geometry := CityLifeGeometry.new()
+var _retired_paths: Array[Vector3i] = []
 var _paths: Dictionary[Vector3i, CityLifePaths.Segment] = {}
 # Two four-bit masks per lane: queried directions, then established connections.
 var _connections: Dictionary[Vector3i, int] = {}
@@ -428,6 +429,8 @@ func _vehicle_kind(tile: Vector2i) -> int:
 func _sync_path_geometry(city: CityState) -> Dictionary[Vector2i, bool]:
 	var changed := _path_geometry.sync(city)
 	if _path_geometry.reset:
+		for figure in figures:
+			figure.path = null
 		_paths.clear()
 		_connections.clear()
 		_choices_by_tile.clear()
@@ -438,10 +441,28 @@ func _sync_path_geometry(city: CityState) -> Dictionary[Vector2i, bool]:
 			_bus_choices.erase(tile)
 			_connections.erase(Vector3i(tile.x, tile.y, 0))
 			_connections.erase(Vector3i(tile.x, tile.y, 1))
-		for key in _paths.keys():
-			if changed.has(Vector2i(key.x, key.y)):
-				_paths.erase(key)
+		for figure in figures:
+			if changed.has(figure.tile):
+				figure.path = null
+		# Each tile has four approaches, four exits and two travel modes.
+		# Probe the affected keys directly for small edits. Larger edits scan
+		# the cache once, with erases deferred until iteration is complete.
+		if changed.size() * 32 < _paths.size():
+			for tile in changed:
+				for lane in 32:
+					_paths.erase(Vector3i(tile.x, tile.y, lane))
+		else:
+			for key in _paths:
+				if changed.has(Vector2i(key.x, key.y)):
+					_retired_paths.append(key)
+			_drop_retired_paths()
 	return changed
+
+
+func _drop_retired_paths() -> void:
+	for key in _retired_paths:
+		_paths.erase(key)
+	_retired_paths.clear()
 
 
 func _connected(city: CityState, tile: Vector2i, direction: int, walking: bool) -> bool:
@@ -466,14 +487,13 @@ func _advance(city: CityState, elapsed: float, prepare := true, reuse_occupancy 
 		var occupied: Dictionary[Vector2i, bool] = {}
 		for figure in figures:
 			occupied[figure.tile] = true
-		var removed := 0
-		for key in _paths.keys():
+		for key in _paths:
 			if occupied.has(Vector2i(key.x, key.y)):
 				continue
-			_paths.erase(key)
-			removed += 1
-			if removed >= 64:
+			_retired_paths.append(key)
+			if _retired_paths.size() >= 64:
 				break
+		_drop_retired_paths()
 	if prepare and (not reuse_occupancy or not _occupancy_current):
 		_rebuild_buckets()
 	for figure in figures:
@@ -486,11 +506,15 @@ func _advance(city: CityState, elapsed: float, prepare := true, reuse_occupancy 
 			figure.wait = maxf(0.0, figure.wait - elapsed)
 			continue
 		var progress := minf(figure.progress + elapsed * figure.speed, 1.0)
-		var key := Vector3i(figure.tile.x, figure.tile.y, figure.enter * 8 + figure.exit * 2 + int(figure.walking))
-		var path: CityLifePaths.Segment = _paths.get(key)
+		# A figure cannot change lanes until it reaches the next tile.
+		var path := figure.path
 		if path == null:
-			path = CityLifePaths.Segment.new(city, figure.tile, figure.enter, figure.exit, figure.walking)
-			_paths[key] = path
+			var key := Vector3i(figure.tile.x, figure.tile.y, figure.enter * 8 + figure.exit * 2 + int(figure.walking))
+			path = _paths.get(key)
+			if path == null:
+				path = CityLifePaths.Segment.new(city, figure.tile, figure.enter, figure.exit, figure.walking)
+				_paths[key] = path
+			figure.path = path
 		var position := path.point(progress)
 		if not figure.walking and _crowded(figure, position, false):
 			continue
@@ -513,6 +537,7 @@ func _advance(city: CityState, elapsed: float, prepare := true, reuse_occupancy 
 			continue
 		figure.enter = (figure.exit + 2) % 4
 		_leave_tile(figure)
+		figure.path = null
 		figure.tile = next
 		var destination := Vector3i(next.x, next.y, int(figure.walking))
 		_spawn_counts[destination] = _spawn_counts.get(destination, 0) + 1
@@ -611,6 +636,7 @@ func _rebuild_buckets(vehicles_only := false) -> void:
 
 class Figure extends RefCounted:
 	var id := 0
+	var path: CityLifePaths.Segment
 	var walking := false
 	var vehicle_kind := CityLifeSprites.Vehicle.CAR
 	var tile := Vector2i.ZERO
