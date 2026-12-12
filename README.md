@@ -23,18 +23,19 @@ single-player simulation rules. Multiplayer adds its own shared-control,
 ownership and municipal-account rules. Reticulating Splines does not patch or
 run the original SimCity 2000 executable.
 
-## v1.0.0-beta.2
+## v1.0.0-beta.4
 
-[Download v1.0.0-beta.2 and read the release notes](https://github.com/Realm667/Reticulating-Splines/releases/tag/v1.0.0-beta.2)
+[Browse downloads and release notes](https://github.com/Realm667/Reticulating-Splines/releases)
 
 Choose the Windows or Linux archive for your CPU, the Universal macOS package, or the Android ARM64 APK.
 
-- Save terrain drafts in SC2 or SC2X and reopen them in the landscape editor. Expanded regions also support designing terrain when buying an area.
-- City music continues when the simulation is paused. Road, highway and tunnel confirmations use the selected language.
-- The main scene loads on the main thread. Camera pans prioritize newly visible regions, and figures and headlights update more regularly under load.
-- City signs scale with zoom, achievements support sorting, and feedback opens GitHub Issues.
+- Large cities reuse more drawing work when you pan, zoom or rotate. The loading bar shows which part of the city is being prepared.
+- Vehicles and pedestrians follow your CPU or GPU renderer selection. Weather can follow game speed and pause with the simulation.
+- Letter shortcuts respond immediately. Enter classic cheats in **Window → Console** with `cheat <code>`.
+- The water overlay explains dry pipes and unpowered pumps. Expanded building queries show funded upkeep during upgrades, and converting a Classic city suggests an unused copy name.
+- The console reports mod dependency cycles more precisely. See the [mod guide](docs/mods.md) for installation and reloading.
 
-Multiplayer is experimental. The default branch, **`reticulating-splines`**, is the development checkout. Use the release tag for the exact Beta 2 source.
+Multiplayer is experimental. The default branch, **`reticulating-splines`**, is the development checkout. Use the release tag for the exact Beta 4 source.
 
 ## Included features
 
