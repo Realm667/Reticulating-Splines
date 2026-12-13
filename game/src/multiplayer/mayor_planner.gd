@@ -3,6 +3,7 @@ extends RefCounted
 ## each turn. The checkpoint stores sites and deadlines, never pending edits.
 @warning_ignore_start("integer_division")
 
+const Transit = preload("res://src/multiplayer/mayor_transit.gd")
 const Renewal = preload("res://src/multiplayer/mayor_renewal.gd")
 const Sites = preload("res://src/multiplayer/mayor_sites.gd")
 const Corridors = preload("res://src/multiplayer/mayor_corridors.gd")
@@ -56,11 +57,16 @@ static func valid(value: Variant, size: int) -> bool:
 					return false
 		elif not CoopWorld.whole_number(value[key], -2147483648, 2147483647):
 			return false
+	if not Transit.valid(value, size):
+		return false
 	if value.has("rebuild"):
 		if not CoopWorld.whole_number(value.rebuild, 0, size * size - 1) or not value.has("rebuild_due"):
 			return false
 		var choice := int(value.get("new_kind", 0))
-		if choice / 256 == G.SERVICES:
+		if choice / 256 == G.RECREATION:
+			if choice % 256 != CityToolIds.Recreation.BIG_PARK:
+				return false
+		elif choice / 256 == G.SERVICES:
 			if choice % 256 not in [CityToolIds.Services.POLICE_STATION, CityToolIds.Services.FIRE_STATION]:
 				return false
 		elif choice / 256 != G.REWARDS or choice % 256 < CityToolIds.Rewards.PLYMOUTH or choice % 256 > 16:
@@ -157,6 +163,10 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 			order = sites.freight()
 			if not order.is_empty():
 				return order
+			if developed >= 500 or plan.has("line_a"):
+				order = Transit.new(self).next()
+				if not order.is_empty():
+					return order
 			order = sites.invest()
 			if not order.is_empty() or reason == "wait":
 				return order
@@ -718,6 +728,10 @@ func utilities() -> Dictionary:
 			return fix
 		plan.transit_check = day + 30
 	if developed >= 40 and (not plan.has("routes") or plan.routes.is_empty() or plan.routes.back()[Corridors.DONE]):
+		if developed > 200 and powered < developed and city.funds() >= 100:
+			var bridge := Sites.new(self).reconnect()
+			if not bridge.is_empty():
+				return bridge
 		var plant_order := Sites.new(self).supply()
 		if not plant_order.is_empty():
 			return plant_order
@@ -776,6 +790,11 @@ func reservoirs() -> Dictionary:
 		if not order.is_empty():
 			return order
 	return {}
+
+
+func feed_possible(p: Vector2i) -> bool:
+	var i := tile(p)
+	return i >= 0 and (city.underground[i] == 0 or city.is_piped(p.x, p.y))
 
 
 func road_at(p: Vector2i) -> bool:
@@ -913,6 +932,18 @@ func build(group: int, tool: int, start: Vector2i, finish := Vector2i(-1, -1)) -
 		"finish": [finish.x, finish.y], "path": [], "dragged": start != finish, "connection": 0}
 
 
+static func trend(series: PackedInt64Array) -> int:
+	if series.size() != Sc2GraphLayout.DECADE_COUNT:
+		return 0
+	var change := 0
+	for years in [1, 5, 10]:
+		var total := 0
+		for i in 2 * years:
+			total += series[i]
+		change += series[0] - total / (2 * int(years))
+	return change
+
+
 func complete(command: Dictionary, result: Dictionary) -> void:
 	if not result.ok:
 		if plan.has("rebuild"):
@@ -936,13 +967,22 @@ func complete(command: Dictionary, result: Dictionary) -> void:
 		plan.failures = mini(failures, 6)
 		plan.next = day + 50 * int(plan.failures)
 		return
-	if plan.has("rebuild") and command.get("group") in [G.REWARDS, G.SERVICES]:
+	if plan.has("rebuild") and command.get("group") in [G.REWARDS, G.SERVICES, G.RECREATION]:
 		plan.erase("rebuild")
 		plan.renew_due = day + 75
 		plan.erase("survey_due")
 	if command.kind == "mayor_poll":
 		plan.poll = day / CityCalendar.DAYS_PER_YEAR
 		plan.approval = own.engine.mayor_approval
+		plan.support = (int(plan.get("support", 100 * int(plan.approval))) * 9 + int(plan.approval) * 100) / 10
+		if day >= 3000:
+			var crime := city.graph_series(7)
+			var pollution := city.graph_series(5)
+			if crime and pollution:
+				# Half-year samples, most recent first. Require several
+				# horizons so one seasonal reading cannot drive capital works.
+				plan.safety_trend = trend(crime.decade)
+				plan.smoke_trend = trend(pollution.decade)
 		plan.next = day
 	if command.kind == "build" and command.group == G.BULLDOZER and not plan.has("origin") and plan.has("terrace"):
 		plan.erase("survey")

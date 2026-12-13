@@ -111,7 +111,7 @@ func repair() -> Dictionary:
 		var feed: Vector2i = ai.point(int(row[FEED]))
 		if not ai.wire(city.building_id(feed.x, feed.y)):
 			return ai.build(G.POWER, 0, feed)
-		if not city.is_piped(feed.x, feed.y):
+		if not city.is_piped(feed.x, feed.y) and ai.feed_possible(feed):
 			return ai.build(G.WATER, 0, feed)
 	return {}
 
@@ -305,7 +305,7 @@ func outskirts(rush: bool) -> Dictionary:
 			var p := a + step
 			while p != b:
 				var source := p - normal
-				if city.is_powered(source.x, source.y) and not ai.road_at(source):
+				if city.is_powered(source.x, source.y) and not ai.road_at(source) and ai.feed_possible(p):
 					var near := p + normal
 					for depth: int in [3, 2, 1]:
 						var far := p + normal * depth
@@ -384,7 +384,7 @@ func evaluate(area: Rect2i, allow_slope := false, needs_street := false) -> Vect
 			elif not ai.clear_site(p, 1, 1, allow_slope):
 				return Vector2i(-1, -1)
 			var source := p + outward
-			if p != a and city.is_powered(source.x, source.y) and not ai.road_at(source):
+			if p != a and city.is_powered(source.x, source.y) and not ai.road_at(source) and ai.feed_possible(p):
 				var priority := 12 * int(city.is_piped(source.x, source.y)) + 10 - (p - (a + b) / 2).abs().length_squared() / 2
 				if priority > quality:
 					quality = priority

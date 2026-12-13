@@ -110,6 +110,15 @@ func metropolitan_limits() -> void:
 			routes.append([65 * int(size) + 8 + 6 * y, 0, 9, 2, 0, CityToolIds.Group.COMMERCIAL, 0, 1, 0])
 		var plan := {"blocks": blocks, "routes": routes, "streets": streets}
 		check(CoopSession.Mayors.Planner.valid(JSON.parse_string(JSON.stringify(plan)), size), "large city checkpoint")
+		var renewal := {"rebuild": 5 * size + 8, "rebuild_due": 2000, "previous": CityToolIds.Group.POWER,
+			"new_kind": 256 * CityToolIds.Group.REWARDS + CityToolIds.Rewards.FOREST}
+		check(CoopSession.Mayors.Planner.valid(renewal, size), "replacement can resume")
+		renewal.new_kind = 0
+		check(not CoopSession.Mayors.Planner.valid(renewal, size), "unrelated demolition rejected")
+		var line := {"line_a": 5 * size + 8, "line_b": 5 * size + 22, "line_until": 42, "line_side": -1}
+		check(CoopSession.Mayors.Planner.valid(line, size), "transit can resume")
+		line.line_b += size
+		check(not CoopSession.Mayors.Planner.valid(line, size), "invalid highway rejected")
 		blocks.back()[0] = int(size) * int(size) - 1
 		check(not CoopSession.Mayors.Planner.valid(plan, size), "block crossing map edge")
 

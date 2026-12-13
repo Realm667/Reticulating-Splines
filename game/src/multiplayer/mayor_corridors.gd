@@ -161,7 +161,7 @@ func connected(s: Strip) -> bool:
 	var p := s.junction + s.side
 	if ai.road_at(p):
 		var id := city.building_id(p.x, p.y)
-		if id not in [B.ROAD_STRAIGHT_1, B.ROAD_STRAIGHT_2] and not ai.wire(id):
+		if not ai.feed_possible(p) or (id not in [B.ROAD_STRAIGHT_1, B.ROAD_STRAIGHT_2] and not ai.wire(id)):
 			return false
 		p -= s.forward
 	return city.is_powered(p.x, p.y) and not ai.road_at(p)

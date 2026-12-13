@@ -265,15 +265,20 @@ func investment() -> Vector2i:
 			if city.document.misc_u32(Sc2MiscLayout.TREATMENT_SUFFICIENT) == 0 and tiles(B.WATER_TREATMENT) < ai.developed / 350:
 				return Vector2i(G.WATER, CityToolIds.Water.TREATMENT)
 			var issues := MayorApprovalPhase.complaint_weights(city)
-			if tiles(B.PRISON) == 0 and issues.size() == 7 and issues[2] > 12:
+			if city.population() < 2000000 and ai.day >= int(plan.get("prison_due", 0)) and tiles(B.PRISON) == 0 and issues.size() == 7 and issues[2] > 12:
 				return Vector2i(G.SERVICES, CityToolIds.Services.PRISON)
 			var patrols := tiles(B.POLICE_STATION) / 9
-			var demand := normal / 3000 + mini(54, city.population() / 75000)
+			var demand := normal / 3000 + mini(100, city.population() / 52000 + maxi(0, int(plan.get("safety_trend", 0))))
+			var spares := spare_records()
+			if spares <= maxi(4, (4200000 - city.population()) / 62000 + 4):
+				demand = 0
 			if issues.size() == 7 and issues[2] > 10 and patrols < demand:
 				return Vector2i(G.SERVICES, CityToolIds.Services.POLICE_STATION)
-		if tiles(B.FIRE_STATION) / 9 < normal / 6000:
+			if demand and tiles(B.FIRE_STATION) / 9 < normal / 6000:
 				return Vector2i(G.SERVICES, CityToolIds.Services.FIRE_STATION)
-		if city.population() >= 4250000 and int(plan.get("approval", 0)) < 85:
+		if city.population() >= 4180000 and (int(plan.get("support", 0)) < 8550 or int(plan.get("smoke_trend", 0)) > 2 or spare_records() <= 4):
+			if ai.zones.z > 600 and workers(3) + workers(5) >= workers(1) + 200 and tiles(B.BIG_PARK) / 9 < 95:
+				return Vector2i(G.RECREATION, CityToolIds.Recreation.BIG_PARK)
 			return Vector2i(-1, -1)
 		return Vector2i(G.REWARDS, arcology())
 	if ai.surplus >= 500:
@@ -284,6 +289,15 @@ func investment() -> Vector2i:
 		if normal >= 25000 and tiles(B.MUSEUM) / 9 < normal / 25000:
 			return Vector2i(G.EDUCATION, CityToolIds.Education.MUSEUM)
 	return Vector2i(-1, -1)
+
+
+func spare_records() -> int:
+	var records := city.document.find_chunk("XMIC").decoded_payload
+	var free := 0
+	for offset in range(10 * Sc2MicrosimLayout.RECORD_SIZE, records.size(), Sc2MicrosimLayout.RECORD_SIZE):
+		if not records[offset + Sc2MicrosimLayout.TILE_ID]:
+			free += 1
+	return free
 
 
 func invest() -> Dictionary:
@@ -302,6 +316,17 @@ func invest() -> Dictionary:
 		var rebuild: Dictionary = ai.Renewal.new(ai).retire(choice.y)
 		if not rebuild.is_empty():
 			return rebuild
+	if choice.x == G.SERVICES and choice.y == CityToolIds.Services.POLICE_STATION and city.population() >= 800000:
+		var patrol: Dictionary = ai.Renewal.new(ai).prepare(choice.x, choice.y)
+		if not patrol.is_empty():
+			return patrol
+		if city.population() > 4100000 and ai.day < int(plan.get("patrol_due", 0)):
+			plan.civic_due = ai.day + 300
+			return {}
+		plan.patrol_due = ai.day + 1500
+	if choice.x == G.RECREATION and city.population() >= 4180000:
+		plan.invest_due = ai.day + 120
+		return ai.Renewal.new(ai).prepare(choice.x, choice.y)
 	var order := locate(choice.x, choice.y)
 	if order.get("kind") == "build" and order.group == choice.x:
 		plan.invest_due = ai.day + 60
@@ -309,7 +334,9 @@ func invest() -> Dictionary:
 			plan.air_due = ai.day + 1500
 	elif order.is_empty() and not plan.has("site_scan"):
 		plan.invest_due = ai.day + 90
-		if choice.x == G.SERVICES or choice.x == G.WATER:
+		if choice.x == G.SERVICES and choice.y == CityToolIds.Services.PRISON:
+			plan.prison_due = ai.day + 6000
+		elif choice.x == G.SERVICES or choice.x == G.WATER:
 			plan.civic_due = ai.day + 600
 			if choice.x == G.SERVICES and choice.y <= CityToolIds.Services.FIRE_STATION:
 				return ai.Renewal.new(ai).prepare(choice.x, choice.y)
@@ -462,4 +489,34 @@ func finish_bank() -> Dictionary:
 					return ai.build(G.WATER, CityToolIds.Water.PUMP, site)
 	plan.erase("bank_site")
 	plan.bank_due = ai.day + 35
+	return {}
+
+
+# A subnetwork can lose its feed even when citywide utilization is low.
+# Look for a single missing crossing between powered and dark consumers.
+func reconnect() -> Dictionary:
+	if ai.day < int(plan.get("tie_due", 0)):
+		return {}
+	var total := city.buildings.size()
+	var cursor := clampi(int(plan.get("tie_walk", 0)), 0, total - 1)
+	var end := mini(total, cursor + SLICE)
+	plan.tie_walk = end % total
+	plan.tie_due = ai.day + (60 if end == total else 4)
+	for i in range(cursor, end):
+		if city.buildings[i] not in [B.ROAD_STRAIGHT_1, B.ROAD_STRAIGHT_2]:
+			continue
+		if ai.owner and ai.world.owners[i] != ai.owner:
+			continue
+		var p: Vector2i = ai.point(i)
+		for step: Vector2i in RegionRules.DIRECTIONS:
+			var dark: int = ai.tile(p + step)
+			if dark < 0 or not city.tile_flags[dark] & Sc2TileFlags.POWERABLE or city.tile_flags[dark] & Sc2TileFlags.POWERED:
+				continue
+			if not city.is_powered(p.x - step.x, p.y - step.y):
+				continue
+			var copy := CityState.copy_for_edit(city)
+			var edit := NetworkCommand.apply(copy, G.POWER, P.WIRES, p, p, -1, 0)
+			if edit.ok and PowerPhase.run(copy, SimRandom.new(1)).ok and copy.tile_flags[dark] & Sc2TileFlags.POWERED:
+				plan.tie_due = ai.day + 20
+				return ai.build(G.POWER, P.WIRES, p)
 	return {}

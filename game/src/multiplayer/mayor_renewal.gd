@@ -60,13 +60,15 @@ func prepare(group: int, tool: int) -> Dictionary:
 	var districts := D.new(ai)
 	for index in range(cursor, end):
 		var row: Array = blocks[index]
-		if row[D.FRONTAGE] or row[D.USE] == G.WATER or not row[D.FINISHED]:
+		if row[D.USE] == G.WATER or not row[D.FINISHED]:
 			continue
 		var area := districts.rect(row).grow(-1)
 		if mini(area.size.x, area.size.y) < width:
 			continue
 		var category := int(row[D.USE]) - G.RESIDENTIAL
-		if category < 0 or category > 2 or ai.zones[category] < (950 if category == 0 else 500):
+		if category < 0 or category > 2 or ai.zones[category] < (950 if category == 0 else 350):
+			continue
+		if group == G.RECREATION and category != 2:
 			continue
 		var feed: Vector2i = ai.point(int(row[D.FEED]))
 		if not city.is_powered(feed.x, feed.y) or not city.is_piped(feed.x, feed.y):
@@ -88,8 +90,10 @@ func prepare(group: int, tool: int) -> Dictionary:
 			score += local_value("XCRM", centre) * 2 - strength * 2
 			if category == 2:
 				score += 150
-			if strength >= 160:
+			if strength >= 210:
 				continue
+		if group == G.RECREATION:
+			score += 4 * pollution
 		if score > best:
 			best = score
 			corner = start
@@ -131,6 +135,12 @@ func replace(p: Vector2i, group: int, tool: int, old: int) -> Dictionary:
 	var water := WaterPhase.run(copy)
 	if not power.ok or not water.ok or power.supplied_consumers < power.consumers or water.watered_consumers < water.consumers:
 		return {}
+	# The power tally only includes components reached from a plant.
+	# Compare flags as well, so an island cannot vanish from both totals.
+	for i in city.tile_flags.size():
+		if city.tile_flags[i] & Sc2TileFlags.POWERED and not copy.tile_flags[i] & Sc2TileFlags.POWERED:
+			if not bounds.has_point(ai.point(i)):
+				return {}
 	var order: Dictionary = ai.build(G.BULLDOZER, 0, p, p + Vector2i.ONE * (width - 1))
 	if order.get("kind") != "build":
 		return {}
@@ -216,7 +226,7 @@ func policy() -> Dictionary:
 # One site per inspection. Use the actual extension rules, including
 # construction in progress, and retain the old service during the work.
 func upgrade() -> Dictionary:
-	if not ExpandedRules.enabled(city.document) or ai.day < int(plan.get("upgrade_due", 0)):
+	if city.population() < 2200000 or not ExpandedRules.enabled(city.document) or ai.day < int(plan.get("upgrade_due", 0)):
 		return {}
 	plan.upgrade_due = ai.day + 25
 	if ai.surplus < 4000 or city.funds() < ai.reserve() + 10000:
