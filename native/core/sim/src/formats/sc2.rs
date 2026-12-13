@@ -210,7 +210,12 @@ pub fn parse(bytes: &[u8]) -> Result<Form, String> {
         let compressed = expected_size >= 0 && !RAW_CHUNKS.contains(&id.as_str());
 
         let decoded = if compressed {
-            rle::decode(&stored, Some(expected_size as usize)).map_err(|error| format!("Chunk {}: {}", id, error))?
+            if form_type == b"SCDH" {
+                rle::decode_classic(&stored, expected_size as usize)
+            } else {
+                rle::decode(&stored, Some(expected_size as usize))
+            }
+            .map_err(|error| format!("Chunk {}: {}", id, error))?
         } else {
             if expected_size >= 0 && stored.len() as i64 != expected_size {
                 return Err(format!("Chunk {} has {} bytes; expected {}", id, stored.len(), expected_size));
@@ -339,6 +344,33 @@ mod tests {
     }
 
     #[test]
+    fn classic_single_runs_preserve_stored_bytes_and_check_bounds() {
+        let mut data = vec![0x80, 42];
+        data.extend(rle::encode(&[0; 16382]));
+        data.extend([0x80, 0x80]);
+        let bytes = form(b"SCDH", &chunk("XBLD", &data));
+        let parsed = parse(&bytes).unwrap();
+        let block = &parsed.chunks[0];
+        assert_eq!(block.decoded[0], 42);
+        assert_eq!(block.decoded[16383], 128);
+        assert_eq!(encode(128, 2, [("XBLD", block.stored.as_slice())]), bytes);
+        assert!(
+            parse(&encode(256, 2, [("XBLD", data.as_slice())]))
+                .unwrap_err()
+                .contains("reserved")
+        );
+        assert!(rle::decode(&[0x80, 42], Some(1)).is_err());
+        data.extend([0x80, 1]);
+        assert!(
+            parse(&form(b"SCDH", &chunk("XBLD", &data)))
+                .unwrap_err()
+                .contains("past the expected")
+        );
+        data.truncate(2);
+        assert!(parse(&form(b"SCDH", &chunk("XBLD", &data))).unwrap_err().contains("expected 16384"));
+    }
+
+    #[test]
     fn an_sclg_city_keeps_its_size_header() {
         let mut body = b"SIZE".to_vec();
         body.extend_from_slice(&8u32.to_be_bytes());
@@ -370,7 +402,10 @@ mod tests {
             (form(b"SCDH", b"MI\x01C\0\0\0\0"), "Chunk ID at 0xc is not printable ASCII"),
             (form(b"SCDH", b"TEXT\0\0\0\x09"), "Chunk TEXT at 0xc extends past the file"),
             (form(b"SCDH", &chunk("CNAM", &[0; 4])), "Chunk CNAM has 4 bytes; expected 32"),
-            (form(b"SCDH", &chunk("MISC", &[0x80])), "Chunk MISC: Control byte 0x80 is reserved"),
+            (
+                form(b"SCDH", &chunk("MISC", &[0x80])),
+                "Chunk MISC: Run control byte has no value byte",
+            ),
         ];
 
         for (bytes, message) in cases {

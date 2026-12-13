@@ -11,6 +11,16 @@ const MAX_LITERAL: usize = 127;
 
 /// Decode `encoded`. With `expected_size`, reject output that is not that size.
 pub fn decode(encoded: &[u8], expected_size: Option<usize>) -> Result<Vec<u8>, String> {
+    decode_runs(encoded, expected_size, false)
+}
+
+/// Some classic cities use 0x80 followed by one value, as found by sc2kfix.
+/// Only accept this in SCDH chunks whose decoded length is known.
+pub(super) fn decode_classic(encoded: &[u8], size: usize) -> Result<Vec<u8>, String> {
+    decode_runs(encoded, Some(size), true)
+}
+
+fn decode_runs(encoded: &[u8], expected_size: Option<usize>, classic: bool) -> Result<Vec<u8>, String> {
     let mut decoded = Vec::with_capacity(expected_size.unwrap_or(encoded.len() * 2));
     let mut read_offset = 0;
 
@@ -29,7 +39,7 @@ pub fn decode(encoded: &[u8], expected_size: Option<usize>) -> Result<Vec<u8>, S
 
             decoded.extend_from_slice(&encoded[read_offset..read_offset + control]);
             read_offset += control;
-        } else if control == 0x80 {
+        } else if control == 0x80 && !classic {
             return Err("Control byte 0x80 is reserved".into());
         } else {
             if read_offset >= encoded.len() {
