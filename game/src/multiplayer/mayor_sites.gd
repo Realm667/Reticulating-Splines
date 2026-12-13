@@ -282,6 +282,22 @@ func workers(zone: int) -> int:
 
 # Match the units in growth/demand. A five-tile runway counts as one
 # connection group. A zoned airport does not count until it develops.
+# The annual update launches all Launch arcologies above 300 sites
+# and six million arcology residents. Preserve a non-launch city and
+# room for future power and services in the same record pool.
+func space_program() -> bool:
+	if city.microsim_count() < 400 or ai.level < 3 or ai.goal != "endless":
+		return false
+	var count := tiles(B.LAUNCH_ARCOLOGY) / 16
+	var high := int(plan.get("launch_peak", 0))
+	if high >= 300 and count < 10:
+		plan.recovery = 1
+	plan.launch_peak = maxi(count, high)
+	if plan.has("recovery") or count + spare_records() < 316:
+		return false
+	return city.population() >= 4200000 and city.funds() >= ai.reserve() + 500000 and ai.surplus >= 15000
+
+
 func investment() -> Vector2i:
 	var residents := workers(1)
 	var amenities := tiles(B.BIG_PARK) / 3 + tiles(B.STADIUM) + tiles(B.ZOO) + tiles(B.MARINA) + 10
@@ -320,12 +336,16 @@ func investment() -> Vector2i:
 			var patrols := tiles(B.POLICE_STATION) / 9
 			var demand := normal / 3000 + mini(100, city.population() / 52000 + maxi(0, int(plan.get("safety_trend", 0))))
 			var spares := spare_records()
+			if city.microsim_count() >= 400 and ai.level == 3 and not plan.has("recovery"):
+				demand = mini(demand, 80)
 			if spares <= maxi(4, (4200000 - city.population()) / 62000 + 4):
 				demand = 0
 			if issues.size() == 7 and issues[2] > 10 and patrols < demand:
 				return Vector2i(G.SERVICES, CityToolIds.Services.POLICE_STATION)
 			if demand and tiles(B.FIRE_STATION) / 9 < normal / 6000:
 				return Vector2i(G.SERVICES, CityToolIds.Services.FIRE_STATION)
+		if space_program():
+			return Vector2i(G.REWARDS, CityToolIds.Rewards.LAUNCH)
 		if city.population() >= 4180000 and (int(plan.get("support", 0)) < 8550 or int(plan.get("smoke_trend", 0)) > 2 or spare_records() <= 4):
 			if ai.zones.z > 540 and workers(3) + workers(5) >= workers(1) + 140 and tiles(B.BIG_PARK) / 9 < 95:
 				return Vector2i(G.RECREATION, CityToolIds.Recreation.BIG_PARK)
@@ -502,13 +522,15 @@ func arcology() -> int:
 		if not ToolAvailability.is_available(city, G.REWARDS, tool):
 			continue
 		var count := tiles(B.PLYMOUTH_ARCOLOGY + i) / 16
+		if tool == CityToolIds.Rewards.LAUNCH and count >= 295 and not space_program():
+			continue
 		var price := ToolCatalog.tool(G.REWARDS, tool).cost
 		# Compare inhabitants per thousand, with a premium for the
 		# first seat of each kind and floor space in a crowded city.
 		var score := int(capacity[i]) * 1000 / price
 		if city.population() >= 500000 and count == 0:
-			score += 600
-		if city.population() >= 600000:
+			score += 2400
+		if city.population() >= 600000 and (count > 0 or city.population() >= 1400000):
 			score += int(capacity[i]) / 40
 		if score > best:
 			chosen = tool
@@ -603,7 +625,7 @@ func water_link() -> Dictionary:
 	var flags := city.tile_flags
 	var tried := 0
 	for i in range(cursor, end):
-		if city.buildings[i] < B.DEVELOPED_FIRST or flags[i] & Sc2TileFlags.WATERED or not flags[i] & Sc2TileFlags.PIPED:
+		if (city.buildings[i] < B.DEVELOPED_FIRST and city.buildings[i] != B.SMALL_PARK) or flags[i] & Sc2TileFlags.WATERED or not flags[i] & Sc2TileFlags.PIPED:
 			continue
 		var p: Vector2i = ai.point(i)
 		for step: Vector2i in RegionRules.DIRECTIONS:

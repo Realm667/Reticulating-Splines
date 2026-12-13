@@ -25,7 +25,7 @@ func check(sites: RefCounted) -> Dictionary:
 		var dock := port()
 		if not dock.is_empty():
 			return dock
-	if ai.day >= int(plan.get("access_due", 0)) and (sites.tiles(B.RUNWAY) or sites.tiles(B.CRANE)):
+	if ai.day >= int(plan.get("access_due", 0)) and (sites.tiles(B.RUNWAY) or sites.tiles(B.CRANE) or ai.developed >= 600):
 		return approach()
 	return {}
 
@@ -39,6 +39,15 @@ func approach() -> Dictionary:
 	var count := 0
 	for i in range(cursor, stop):
 		var kind := city.buildings[i]
+		if kind == B.WATER_PUMP and not city.tile_flags[i] & Sc2TileFlags.POWERED:
+			if ai.day >= int(plan.get("verify", 0)) and not plan.has("bank_site"):
+				plan.access_walk = (i + 1) % total
+				var pump: Vector2i = ai.point(i)
+				var link := wire(pump)
+				if not link.is_empty():
+					return link
+				return retire_pump(pump)
+			continue
 		var airport := kind in [B.CONTROL_TOWER_1, B.CONTROL_TOWER_2]
 		if not airport and kind != B.CRANE and (kind < B.PLYMOUTH_ARCOLOGY or kind > B.LAUNCH_ARCOLOGY):
 			continue
@@ -61,6 +70,35 @@ func approach() -> Dictionary:
 			plan.access_walk = (i + 1) % total
 			return {}
 	return {}
+
+
+# Decommission an isolated, idle source only after a grid pass,
+# and only if the other pumps cover a dry season without this tile.
+func retire_pump(p: Vector2i) -> Dictionary:
+	if ai.own.engine.power_usage_percent >= 90 or (ai.owner and ai.world.owners[ai.tile(p)] != ai.owner):
+		return {}
+	for index: Variant in plan.streets:
+		var offset: Vector2i = p - ai.point(int(index))
+		if offset.x == 0 and offset.y in [1, 2, 3]:
+			return {}
+	for axis: Vector2i in DIR:
+		var contact := p + axis
+		if city.is_powered(contact.x, contact.y):
+			return {}
+	var copy := CityState.copy_for_edit(city)
+	var path: Array[Vector2i] = [p]
+	var removal := DemolishCommand.apply_path(copy, G.BULLDOZER, 0, path, SimRandom.new(1))
+	if not removal.ok or copy.building_id(p.x, p.y) == B.WATER_PUMP:
+		return {}
+	for i in CoopWorld.changed_tiles(city.document, copy.document):
+		if i != ai.tile(p):
+			return {}
+	copy.document.set_misc_u32(Sc2MiscLayout.WEATHER_RAIN, 0)
+	copy.document.set_misc_u32(Sc2MiscLayout.WATER_LEVEL, 0)
+	var dry := WaterPhase.run(copy)
+	if not dry.ok or dry.supply * 100 < dry.consumers * 105 or dry.watered_consumers < dry.consumers:
+		return {}
+	return ai.build(G.BULLDOZER, 0, p)
 
 
 func accessible(p: Vector2i, width: int) -> bool:

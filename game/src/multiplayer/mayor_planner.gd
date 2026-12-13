@@ -71,7 +71,10 @@ static func valid(value: Variant, size: int) -> bool:
 		if not CoopWorld.whole_number(value.rebuild, 0, size * size - 1) or not value.has("rebuild_due"):
 			return false
 		var choice := int(value.get("new_kind", 0))
-		if choice / 256 == G.RECREATION:
+		if choice / 256 == G.ROADS:
+			if choice % 256 != CityToolIds.Roads.BUS_DEPOT:
+				return false
+		elif choice / 256 == G.RECREATION:
 			if choice % 256 != CityToolIds.Recreation.BIG_PARK:
 				return false
 		elif choice / 256 == G.SERVICES:
@@ -780,7 +783,7 @@ func utilities() -> Dictionary:
 			return fix
 		plan.transit_check = day + 30
 	if developed >= 40 and (not plan.has("routes") or plan.routes.is_empty() or plan.routes.back()[Corridors.DONE]):
-		if developed > 200 and powered < developed and city.funds() >= 100:
+		if developed > 200 and (powered < developed or developed >= 600) and city.funds() >= 100:
 			var bridge := Sites.new(self).reconnect()
 			if not bridge.is_empty():
 				return bridge
@@ -1022,7 +1025,7 @@ func complete(command: Dictionary, result: Dictionary) -> void:
 		plan.failures = mini(failures, 6)
 		plan.next = day + 50 * int(plan.failures)
 		return
-	if plan.has("rebuild") and command.get("group") in [G.REWARDS, G.SERVICES, G.RECREATION]:
+	if plan.has("rebuild") and command.get("group") in [G.REWARDS, G.SERVICES, G.RECREATION, G.ROADS]:
 		plan.erase("rebuild")
 		plan.erase("site_scan")
 		plan.erase("site_buy")

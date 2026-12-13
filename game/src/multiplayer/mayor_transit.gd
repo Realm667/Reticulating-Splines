@@ -60,6 +60,10 @@ func next() -> Dictionary:
 	var stop_order := infill(sites)
 	if not stop_order.is_empty():
 		return stop_order
+	if city.population() > 1500000 and ai.surplus > 3000 and ai.day >= int(plan.get("bus_due", 0)):
+		var service := redevelop(sites)
+		if not service.is_empty():
+			return service
 	var stations: int = sites.tiles(B.SUBWAY_STATION)
 	var ramps := 0
 	for tile in range(B.ONRAMP_FIRST, B.ONRAMP_LAST + 1):
@@ -306,7 +310,7 @@ func infill(sites: RefCounted) -> Dictionary:
 		var p: Vector2i = ai.point(i)
 		if not has_road(p) or not ai.clear_site(p, 1, 1) or not sites.live_edge(p, 1):
 			continue
-		var play := parks
+		var play: bool = parks and sites.live_edge(p, 1, true)
 		var bus: bool = buses and ai.clear_site(p, 2, 2) and sites.live_edge(p, 2) and sites.live_edge(p, 2, true)
 		var houses := 0
 		var stations := 0
@@ -390,3 +394,86 @@ func transfer(sites: RefCounted) -> Dictionary:
 					return ai.build(G.RAIL, R.SUBWAY, p + axis, q - axis)
 				return ai.build(G.RAIL, R.SUBWAY_TO_RAIL, p)
 	return {}
+
+
+# Late infill. Measure walking access along actual streets before taking
+# an occupied parcel. Keep existing service hubs and their housing intact.
+func redevelop(sites: RefCounted) -> Dictionary:
+	plan.bus_due = ai.day + 20
+	if ai.day < int(plan.get("renew_due", 0)) or not ToolAvailability.is_available(city, G.ROADS, H.BUS_DEPOT):
+		return {}
+	if sites.tiles(B.BUS_DEPOT) / 4 >= mini(80, ai.zones.x / 34):
+		plan.bus_due = ai.day + 1500
+		return {}
+	var total := city.buildings.size()
+	var cursor := clampi(int(plan.get("bus_walk", 0)), 0, total - 1)
+	var end := mini(total, cursor + 2048)
+	var renewal: RefCounted = ai.Renewal.new(ai)
+	var best := 0
+	var corner := Vector2i(-1, -1)
+	var old := 0
+	var considered := 0
+	for i in range(cursor, end):
+		var zone := city.zones[i] & 15
+		if zone < 1 or zone > 6 or not city.tile_flags[i] & Sc2TileFlags.POWERED:
+			continue
+		var p: Vector2i = ai.point(i)
+		if not has_road(p) and not has_road(p + Vector2i.ONE):
+			continue
+		if not renewal.construction_site(p, 2):
+			continue
+		var uniform := true
+		for offset: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ONE]:
+			if city.zones[ai.tile(p + offset)] & 15 != zone:
+				uniform = false
+		if not uniform:
+			continue
+		var value: int = renewal.local_value("XVAL", p)
+		var density: int = renewal.local_value("XPOP", p)
+		var demand := walk_up(p)
+		var score := 10 * demand + density - value
+		if demand >= 14 and score > best:
+			old = G.RESIDENTIAL + (zone - 1) / 2
+			corner = p
+			best = score
+		considered += 1
+		if considered >= 5:
+			end = i + 1
+			break
+	plan.bus_walk = end % total
+	if best <= 0:
+		return {}
+	var command: Dictionary = renewal.replace(corner, G.ROADS, H.BUS_DEPOT, old)
+	if not command.is_empty():
+		plan.bus_due = ai.day + 150
+	return command
+
+
+func walk_up(p: Vector2i) -> int:
+	var queue: Array[Vector2i] = []
+	var distance := {}
+	var demand := {}
+	for offset: Vector2i in [Vector2i.ZERO, Vector2i.ONE]:
+		for axis: Vector2i in DIR:
+			var q := p + offset + axis
+			if ai.road_at(q):
+				queue.append(q)
+				distance[q] = 1
+	var index := 0
+	while index < queue.size() and index < 64:
+		var q := queue[index]
+		index += 1
+		for axis: Vector2i in DIR:
+			var step := q + axis
+			if not distance.has(step) and distance[q] < 9 and ai.road_at(step):
+				distance[step] = int(distance[q]) + 1
+				queue.append(step)
+			for k in range(1, 4):
+				var i: int = ai.tile(q + axis * k)
+				if i < 0:
+					break
+				if city.buildings[i] in [B.BUS_DEPOT, B.RAIL_STATION, B.SUBWAY_STATION] and city.tile_flags[i] & Sc2TileFlags.POWERED:
+					return 0
+				if city.zones[i] & 15 in [1, 2] and city.buildings[i] >= B.DEVELOPED_FIRST:
+					demand[i] = true
+	return demand.size()
