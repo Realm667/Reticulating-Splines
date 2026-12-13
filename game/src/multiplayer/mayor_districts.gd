@@ -4,7 +4,7 @@ extends RefCounted
 @warning_ignore_start("integer_division")
 
 const G = CityToolIds.Group
-const LIMIT := 64
+const MIN_LIMIT := 64
 const SITE := 0
 const WIDTH := 1
 const HEIGHT := 2
@@ -24,7 +24,7 @@ var origin: Vector2i
 
 
 static func valid(rows: Variant, size: int) -> bool:
-	if not rows is Array or rows.size() > LIMIT:
+	if not rows is Array or rows.size() > maxi(MIN_LIMIT, size * size / 12):
 		return false
 	for row: Variant in rows:
 		if not row is Array or row.size() != 8:
@@ -84,7 +84,12 @@ func survey() -> void:
 
 
 func repair() -> Dictionary:
-	for row: Array in blocks:
+	# Inspect the active site every turn and rotate through older streets.
+	var first := int(plan.get("inspect", 0))
+	var samples := mini(blocks.size(), 8)
+	plan.inspect = (first + 7) % maxi(1, blocks.size() - 1)
+	for index in samples:
+		var row: Array = blocks.back() if index == 0 else blocks[(first + index - 1) % (blocks.size() - 1)]
 		var area := rect(row)
 		var corners := rim(area)
 		for edge in (0 if int(row[FRONTAGE]) else 4):
@@ -115,7 +120,7 @@ func repair() -> Dictionary:
 func grow(rush: bool) -> Dictionary:
 	if not blocks.is_empty() and not int(blocks.back()[FINISHED]):
 		return fill(blocks.back())
-	if blocks.size() >= LIMIT:
+	if blocks.size() >= maxi(MIN_LIMIT, city.map_size * city.map_size / 12):
 		plan.full = 1
 		return {}
 	if ai.day < int(plan.get("review_blocks", 0)):
@@ -139,12 +144,17 @@ func grow(rush: bool) -> Dictionary:
 				var size := Vector2i(5, height)
 				candidates.append(Rect2i(road - Vector2i(shift, 0), size))
 				candidates.append(Rect2i(north - Vector2i(shift, height - 1), size))
-	for row: Array in blocks:
+	var offset_block := clampi(int(plan.get("walk", 0)), 0, blocks.size())
+	var end_block := mini(offset_block + 6, blocks.size())
+	if offset_block > 0:
+		candidates.clear()
+	var section := blocks.slice(blocks.size() - end_block, blocks.size() - offset_block)
+	for row: Array in section:
 		if int(row[FRONTAGE]):
 			continue
 		var base := rect(row)
 		for direction: Vector2i in DIRECTIONS:
-			for depth in [5 + (base.position.x + base.position.y) % 4, 5]:
+			for depth in [8 if ai.developed > 240 else 5 + (base.position.x + base.position.y) % 4, 5]:
 				var size := Vector2i(base.size.x, depth) if direction.x == 0 else Vector2i(depth, base.size.y)
 				var offset := direction * ((base.size if direction.x + direction.y > 0 else size) - Vector2i.ONE)
 				candidates.append(Rect2i(base.position + offset, size))
@@ -152,7 +162,7 @@ func grow(rush: bool) -> Dictionary:
 	# a tight parcel, try a staggered extension sharing part of a street.
 	var regular := candidates.size()
 	if ai.owner != 0 and level > 1 and plan.has("full") and ai.city.funds() >= 2 * ai.RESERVE[level]:
-		for row: Array in blocks:
+		for row: Array in section:
 			if int(row[FRONTAGE]):
 				continue
 			var base := rect(row)
@@ -189,7 +199,7 @@ func grow(rush: bool) -> Dictionary:
 		var group: int = ai.zone_type(rush)
 		# In Shared, allow for growth while buying the next parcel. Once
 		# funds are tied up in land it may take a year to afford the pumps.
-		var demand: int = ai.developed + 40 + 16 * level
+		var demand: int = ai.developed + 40 + 16 * level + ai.developed / 4
 		if ai.owner != 0:
 			demand += clampi(ai.zones.x + ai.zones.y + ai.zones.z - ai.developed, 0, 15 * level)
 		if ai.reliable_water < demand and ai.developed >= 45:
@@ -197,6 +207,7 @@ func grow(rush: bool) -> Dictionary:
 		var dense := int(level == 3 or rush or ai.developed > 60 or (level == 2 and (group == G.COMMERCIAL or plan.has("terrace"))))
 		blocks.append([ai.tile(best.position), best.size.x, best.size.y, feed, group, dense, 0, 0])
 		plan.blocks = blocks
+		plan.walk = 0
 		plan.front = 0
 		plan.erase("full")
 		return repair()
@@ -205,10 +216,15 @@ func grow(rush: bool) -> Dictionary:
 		plan.next = ai.day
 		return {}
 	plan.front = 0
-	if (level > 1 or ai.day >= 1500) and blocks.size() <= 6 and ai.day >= int(plan.get("grade_after", 0)):
+	if (level > 1 or ai.day >= 1500) and (blocks.size() <= 6 or ai.surplus > 500) and ai.day >= int(plan.get("grade_after", 0)):
 		var extension := extend_terrace(candidates)
 		if not extension.is_empty():
 			return extension
+	if end_block < blocks.size():
+		plan.walk = end_block
+		plan.next = ai.day
+		return {}
+	plan.walk = 0
 	return outskirts(rush)
 
 

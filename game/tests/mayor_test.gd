@@ -90,9 +90,28 @@ func run() -> void:
 	session.stop()
 	session.free()
 	if args.is_empty():
+		metropolitan_limits()
 		mountain_case()
 		transport_case()
 	quit(int(failures > 0))
+
+
+func metropolitan_limits() -> void:
+	for size in [128, 256]:
+		var routes := []
+		var blocks := []
+		var streets := []
+		for x in 9:
+			for y in 8:
+				var site: int = (2 + 5 * x) * int(size) + 2 + 5 * y
+				blocks.append([site, 6, 6, site + 2, CityToolIds.Group.RESIDENTIAL, 1, 1, 0])
+				streets.append(site)
+		for y in 16:
+			routes.append([65 * int(size) + 8 + 6 * y, 0, 9, 2, 0, CityToolIds.Group.COMMERCIAL, 0, 1, 0])
+		var plan := {"blocks": blocks, "routes": routes, "streets": streets}
+		check(CoopSession.Mayors.Planner.valid(JSON.parse_string(JSON.stringify(plan)), size), "large city checkpoint")
+		blocks.back()[0] = int(size) * int(size) - 1
+		check(not CoopSession.Mayors.Planner.valid(plan, size), "block crossing map edge")
 
 
 func mountain_case() -> void:

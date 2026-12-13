@@ -371,6 +371,12 @@ func policy_command(request: Dictionary) -> Dictionary:
 	var result_error := ""
 	var before := city.document.duplicate_document(true)
 	match request.kind:
+		"mayor_poll":
+			# The same poll as opening a newspaper, once per reporting
+			# period. Never advance the generator to look for a better poll.
+			var opinion := engine.recalculate_mayor_house()
+			if not opinion.ok:
+				return rejected(opinion.error)
 		"city_option":
 			match request.get("option"):
 				"auto_goto": city.set_auto_goto_enabled(request.get("enabled") == true)

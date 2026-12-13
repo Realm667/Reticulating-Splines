@@ -324,6 +324,13 @@ func endgame_case(mode: String) -> void:
 	check(session.goal.unscored and session.goal.winners == winners and own.city.age_in_days() >= day + 450, "unscored play")
 	check(int(session.members[key].plan.next) > day and session.members[key].plan.behind == 0, "continues managing without a race")
 	check(int(session.members[key].sequence) > sequence, "issues commands after continuing")
+	var report: Dictionary = session.members[key].plan
+	check(report.get("poll", 0) > 0 and report.get("approval", -1) == own.engine.mayor_approval, "newspaper poll after victory")
+	var planner := CoopSession.Mayors.Planner.new()
+	planner.city = own.city
+	var sites := planner.Sites.new(planner)
+	var census := sites.workers(1) + sites.workers(3) + sites.workers(5)
+	check(census * 10 == own.city.document.misc_u32(Sc2MiscLayout.NORMAL_POPULATION), "completed zone census")
 	check_districts(session, key, own)
 	print(mode, " qualified ", qualifying, " won ", day, " continued ", own.city.age_in_days(),
 		" commands ", int(session.members[key].sequence) - sequence, " pop ", own.city.population())

@@ -721,6 +721,8 @@ func execute_ordered(actor: String, message: Dictionary) -> Dictionary:
 			viewed_cities[actor] = actor
 		result["id"] = sequence
 		return result
+	if message.get("kind") == "mayor_poll" and not members[actor].has("ai_level"):
+		return CoopWorld.rejected("Unknown command.")
 	if actor != token and (message.get("kind") in ["disaster", "no_disasters"] or (message.get("kind") == "city_option" and message.get("option") == "no_disasters")):
 		return CoopWorld.rejected("Only the host can control disasters.")
 	if Mayors.present(members) and str(message.get("kind", "")).begins_with("land_") and message.kind != "land_buy":

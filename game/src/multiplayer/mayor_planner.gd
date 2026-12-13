@@ -3,13 +3,14 @@ extends RefCounted
 ## each turn. The checkpoint stores sites and deadlines, never pending edits.
 @warning_ignore_start("integer_division")
 
+const Sites = preload("res://src/multiplayer/mayor_sites.gd")
 const Corridors = preload("res://src/multiplayer/mayor_corridors.gd")
 const Districts = preload("res://src/multiplayer/mayor_districts.gd")
 const G = CityToolIds.Group
 const B = preload("res://src/tools/shared/building_tile_ids.gd")
 const PERIOD := [0, 15, 7, 3]
 const RESERVE := [0, 900, 1500, 2200]
-const MAX_STREETS := 48
+const LEGACY_STREETS := 48
 
 var city: CityState
 var own: CoopWorld
@@ -37,7 +38,7 @@ var purchase: Dictionary = {}
 
 
 static func valid(value: Variant, size: int) -> bool:
-	if not value is Dictionary or value.size() > 40 or size < 10:
+	if not value is Dictionary or value.size() > 88 or size < 10:
 		return false
 	for key: Variant in value:
 		if key == "routes":
@@ -47,7 +48,7 @@ static func valid(value: Variant, size: int) -> bool:
 			if not Districts.valid(value[key], size):
 				return false
 		elif key == "streets":
-			if not value[key] is Array or value[key].size() > MAX_STREETS:
+			if not value[key] is Array or value[key].size() > maxi(LEGACY_STREETS, size * size / 32):
 				return false
 			for index: Variant in value[key]:
 				if not CoopWorld.whole_number(index, 0, size * size - 1) or int(index) / size + 8 >= size or int(index) % size + 4 >= size:
@@ -104,6 +105,9 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 		return budget
 	if plan.has("quote_cell"):
 		return regional()
+	var year := day / CityCalendar.DAYS_PER_YEAR
+	if year > int(plan.get("poll", 0)) and city.document.misc_u32(Sc2MiscLayout.NORMAL_POPULATION) > 99:
+		return {"kind": "mayor_poll"}
 	if not plan.has("origin"):
 		plan.compact = 1
 		if plan.has("survey"):
@@ -114,7 +118,7 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 		elif not locate():
 			return {}
 	origin = point(int(plan.origin))
-	survey()
+	census()
 	var repair := utilities()
 	if not repair.is_empty() or reason == "wait":
 		return repair
@@ -122,6 +126,15 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 		return {}
 	if day < int(plan.get("verify", 0)):
 		return {}
+	if developed > 75 and plan.has("blocks") and not plan.blocks.is_empty() and plan.blocks.back()[Districts.FINISHED]:
+		if not plan.has("routes") or plan.routes.is_empty() or plan.routes.back()[Corridors.DONE]:
+			var sites := Sites.new(self)
+			var order := sites.freight()
+			if not order.is_empty():
+				return order
+			order = sites.invest()
+			if not order.is_empty() or reason == "wait":
+				return order
 	var expansion := regional()
 	if not expansion.is_empty():
 		return expansion
@@ -137,12 +150,13 @@ func reserve() -> int:
 func replacement_fund() -> int:
 	if day < 10 * CityCalendar.DAYS_PER_YEAR:
 		return 0
-	var cost := ToolCatalog.tool(G.POWER, CityToolIds.Power.COAL).cost
 	var records := city.document.find_chunk("XMIC").decoded_payload
 	var saving := 0
 	for offset in range(0, records.size(), Sc2MicrosimLayout.RECORD_SIZE):
-		if records[offset + Sc2MicrosimLayout.TILE_ID] != B.COAL_POWER:
+		var tool := Sites.plant_tool(records[offset + Sc2MicrosimLayout.TILE_ID])
+		if tool < 0:
 			continue
+		var cost := ToolCatalog.tool(G.POWER, tool).cost
 		var age := int(records[offset + Sc2MicrosimLayout.STAT_0])
 		if age < 8 and day >= 50 * CityCalendar.DAYS_PER_YEAR:
 			recent_replacement = true
@@ -162,14 +176,18 @@ func finance(annual: bool) -> Dictionary:
 	if recent_replacement and surplus > 0 and city.funds() >= RESERVE[level] / 2:
 		crisis = false
 	var save := goal == "wealth" and behind
-	var tax := 12 if crisis else (9 + level if save else 7)
+	var tax := 9 if crisis else (9 + level if save else 7)
 	if behind and goal == "population" and not crisis and city.funds() > RESERVE[level] * 2:
 		tax = 7 - level
+	if goal == "endless" and not crisis and city.population() > 36000:
+		tax = 5 if city.funds() > reserve() + 14000 else 6
 	var changed := false
 	for index in rates.size():
 		if index in [3, 4]:
 			continue
-		var value := tax if index < 3 else (65 if crisis else 100)
+		var value := tax if index < 3 else (85 if crisis else 100)
+		if index == 2 and goal == "endless" and tax == 5 and city.rci_demand().z < 0:
+			value = 3
 		changed = changed or rates[index] != value
 		rates[index] = value
 	if annual or (changed and day >= int(plan.get("budget", 0))):
@@ -522,6 +540,31 @@ func grade(p: Vector2i, height: int, link := Vector2i(-1, -1), width := 8) -> Di
 	return order
 
 
+# Survey a growing city at most once per month unless a district
+# has changed. Always inspect the live construction site separately.
+func census() -> void:
+	if day < int(plan.get("survey_due", 0)) and plan.get("survey_size", -1) == plan.get("blocks", []).size():
+		developed = int(plan.get("developed", 0))
+		powered = int(plan.get("powered", 0))
+		watered = int(plan.get("watered", 0))
+		reliable_water = int(plan.get("yield", 0))
+		zones = Vector3i(int(plan.get("homes", 0)), int(plan.get("shops", 0)), int(plan.get("jobs", 0)))
+		traffic = int(plan.get("traffic", 0))
+		return
+	survey()
+	if developed >= 250:
+		plan.survey_due = day + 25
+		plan.survey_size = plan.get("blocks", []).size()
+		plan.developed = developed
+		plan.powered = powered
+		plan.watered = watered
+		plan["yield"] = reliable_water
+		plan.homes = zones.x
+		plan.shops = zones.y
+		plan.jobs = zones.z
+		plan.traffic = traffic
+
+
 func survey() -> void:
 	for index: Variant in plan.streets:
 		var p := point(int(index))
@@ -547,8 +590,8 @@ func count_lots(area: Rect2i) -> void:
 			zones[(zone - 1) / 2] += 1
 			if city.buildings[i] >= B.DEVELOPED_FIRST:
 				developed += 1
-				powered += int(city.is_powered(x, y))
-				watered += int(city.is_watered(x, y))
+				powered += (city.tile_flags[i] & Sc2TileFlags.POWERED) / Sc2TileFlags.POWERED
+				watered += (city.tile_flags[i] & Sc2TileFlags.WATERED) / Sc2TileFlags.WATERED
 
 
 func utilities() -> Dictionary:
@@ -613,16 +656,10 @@ func utilities() -> Dictionary:
 		if not fix.is_empty():
 			return fix
 		plan.transit_check = day + 30
-	if own.engine.power_usage_percent >= 100 - 6 * level and not plan.has("aux") and city.funds() >= reserve() + 4000:
-		for index: Variant in plan.streets:
-			var extra := point(int(index)) + Vector2i(0, 4)
-			if clear_site(extra, 4, 4):
-				plan.aux = tile(extra + Vector2i.ONE)
-				return build(G.POWER, CityToolIds.Power.COAL, extra + Vector2i.ONE)
-		if powered < developed and own.engine.power_usage_percent >= 99 and plan.has("blocks"):
-			var plant_order := find_plant()
-			if not plant_order.is_empty():
-				return plant_order
+	if developed >= 40 and (not plan.has("routes") or plan.routes.is_empty() or plan.routes.back()[Corridors.DONE]):
+		var plant_order := Sites.new(self).supply()
+		if not plant_order.is_empty():
+			return plant_order
 	if (developed >= 6 or plan.has("compact")) and city.funds() >= RESERVE[level] + 350:
 		var water := reservoirs()
 		if not water.is_empty():
@@ -633,35 +670,6 @@ func utilities() -> Dictionary:
 			return build(G.WATER, CityToolIds.Water.TOWER, tower)
 	if developed > 4 and powered * 4 < developed * 3:
 		reason = "wait"
-	return {}
-
-
-# Late in the game the original reserve site may already be a street.
-# Scan a few free frontages per turn and require a live connection.
-func find_plant() -> Dictionary:
-	var blocks: Array = plan.blocks
-	var cursor := clampi(int(plan.get("plant_scan", 0)), 0, blocks.size())
-	var stop := mini(cursor + 6, blocks.size())
-	var districts := Districts.new(self)
-	for i in range(cursor, stop):
-		var area := districts.rect(blocks[i]).grow(-1)
-		for direction: Vector2i in RegionRules.DIRECTIONS:
-			var along := Vector2i(absi(direction.y), absi(direction.x))
-			var span := area.size.x if along.x else area.size.y
-			var edge := area.position + (area.size - Vector2i.ONE) * direction.max(Vector2i.ZERO)
-			for offset in span:
-				var source := edge + offset * along
-				if not city.is_powered(source.x, source.y):
-					continue
-				for shift in 4:
-					var site := source + direction + direction.min(Vector2i.ZERO) * 3 - along * shift
-					if not clear_site(site, 4, 4):
-						continue
-					var command := build(G.POWER, CityToolIds.Power.COAL, site + Vector2i.ONE)
-					if not command.is_empty():
-						plan.aux = tile(site + Vector2i.ONE)
-						return command
-	plan.plant_scan = stop if stop < blocks.size() else 0
 	return {}
 
 
@@ -741,7 +749,9 @@ func develop() -> Dictionary:
 		if clear_site(shops, 2, 3):
 			return build(G.COMMERCIAL, 0, shops, shops + Vector2i(1, 2))
 		if plan.has("blocks") and not plan.blocks.is_empty() and plan.blocks.back()[Districts.FINISHED] and (developed >= 45 or plan.has("full")):
-			var extension := Corridors.new(self).search(rush)
+			var extension := {}
+			if plan.has("route_scan") or plan.has("full") or plan.get("routes", []).size() < 5 + plan.blocks.size() / 8:
+				extension = Corridors.new(self).search(rush)
 			if not extension.is_empty() or plan.has("route_scan"):
 				return extension
 		if level == 1 and day / 75 % 4 == 3:
@@ -773,7 +783,9 @@ func service_needed() -> int:
 		return -1
 	var ids := [B.FIRE_STATION, B.POLICE_STATION, B.SCHOOL, B.HOSPITAL]
 	for i in ids.size():
-		if city.population() >= (i + 1) * (1100 - 120 * level) and city.document.misc_u32(Sc2MiscLayout.TILE_COUNTS + int(ids[i]) * 4) == 0:
+		var count := city.document.misc_u32(Sc2MiscLayout.TILE_COUNTS + int(ids[i]) * 4) / 9
+		var required: int = (i + 1) * (1100 - 120 * level) + count * int([10000, 6000, 4000, 6500][i])
+		if city.document.misc_u32(Sc2MiscLayout.NORMAL_POPULATION) >= required:
 			return [1, 0, 3, 2][i]
 	return -1
 
@@ -786,6 +798,8 @@ func zone_type(rush: bool) -> int:
 	var demand := city.rci_demand()
 	if zones.x < zones.y + zones.z or (rush and zones.x < zones.y + zones.z + level * 9):
 		return G.RESIDENTIAL
+	if zones.z > 650 and zones.y < zones.z * 2 and own.engine.industry_connections == 0 and Sites.new(self).tiles(B.RUNWAY) >= 5:
+		return G.COMMERCIAL
 	if zones.y == 0 or demand.y - zones.y * 5 > demand.z - zones.z * 5:
 		return G.COMMERCIAL
 	return G.INDUSTRIAL
@@ -853,6 +867,10 @@ func complete(command: Dictionary, result: Dictionary) -> void:
 		plan.failures = mini(failures, 6)
 		plan.next = day + 50 * int(plan.failures)
 		return
+	if command.kind == "mayor_poll":
+		plan.poll = day / CityCalendar.DAYS_PER_YEAR
+		plan.approval = own.engine.mayor_approval
+		plan.next = day
 	if command.kind == "build" and command.group == G.BULLDOZER and not plan.has("origin") and plan.has("terrace"):
 		plan.erase("survey")
 		plan.origin = plan.terrace

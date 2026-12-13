@@ -7,7 +7,7 @@ const G = CityToolIds.Group
 const R = CityToolIds.Rail
 const B = preload("res://src/tools/shared/building_tile_ids.gd")
 const D = preload("res://src/multiplayer/mayor_districts.gd")
-const LIMIT := 14
+const MIN_LIMIT := 14
 const DIR := [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
 const ANCHOR := 0
 const HEADING := 1
@@ -88,7 +88,7 @@ class Strip:
 
 
 static func valid(rows: Variant, size: int) -> bool:
-	if not rows is Array or rows.size() > LIMIT:
+	if not rows is Array or rows.size() > maxi(MIN_LIMIT, size * size / 240):
 		return false
 	for row: Variant in rows:
 		if not row is Array or row.size() != 9 or not CoopWorld.whole_number(row[RAMP], -3, 3):
@@ -171,7 +171,7 @@ func connected(s: Strip) -> bool:
 # of each prospective building lot with the connecting street, rewarding
 # long usable stretches that run around a hill instead of through it.
 func search(rush: bool) -> Dictionary:
-	if routes.size() >= LIMIT or ai.day < int(plan.get("route_due", 0)):
+	if routes.size() >= maxi(MIN_LIMIT, city.map_size * city.map_size / 240) or ai.day < int(plan.get("route_due", 0)):
 		return {}
 	var anchors := candidates()
 	var cursor := clampi(int(plan.get("route_scan", 0)), 0, anchors.size())
