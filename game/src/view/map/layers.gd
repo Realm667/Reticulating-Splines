@@ -189,82 +189,86 @@ func _draw_data_view(scale: float, offset: Vector2) -> void:
 
 
 func draw_data_key(canvas: Control) -> void:
-	var font := map.get_theme_font("font", "Label")
-	var origin := Vector2.ZERO
-	var title: String = CityDataView.TITLES[CityViewMode.DATA_MODES.find(map.data_view_mode)]
-	canvas.draw_string(
-		font,
-		origin + Vector2(12, 24),
-		tr(title),
-		HORIZONTAL_ALIGNMENT_LEFT,
-		-1,
-		16,
-		canvas.get_theme_color("font_color", "MapLegend"),
-	)
+	var font := canvas.get_theme_font("font", "Label")
+	var font_size := canvas.get_theme_font_size("font_size", "Label")
+	var heading := canvas.get_theme_font("font", "SectionHeading")
+	var heading_size := canvas.get_theme_font_size("font_size", "SectionHeading")
+	var ink := canvas.get_theme_color("font_color", "MapLegend")
+	var title := tr(CityDataView.TITLES[CityViewMode.DATA_MODES.find(map.data_view_mode)])
+	var title_width := canvas.size.x - 24.0
+	var is_height_map := map.data_view_mode == CityViewMode.Mode.HEIGHT
+	var sea_level := map.city.sea_level() if is_height_map else 0
+	if is_height_map:
+		var caption := tr("Sea level: %d") % (sea_level + 1)
+		var caption_width := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		canvas.draw_string(font, Vector2(canvas.size.x - 12.0 - caption_width, 24), caption,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
+		title_width -= caption_width + 12.0
+	canvas.draw_string(heading, Vector2(12, 24), title, HORIZONTAL_ALIGNMENT_LEFT, title_width,
+		_legend_font_size(heading, title, heading_size, title_width), ink)
 
 	var states := CityDataView.state_labels(map.data_view_mode)
 
 	if not states.is_empty():
 		for index in states.size():
-			var position := origin + Vector2(12 + index * 100, 38)
+			var position := Vector2(12 + index * 100, 38)
 			canvas.draw_rect(
 				Rect2(position, Vector2(88, 18)),
 				CityDataView.color(index, map.data_view_mode),
 			)
 			var caption := tr(states[index])
-			var caption_size := 14
-			while caption_size > 10 and font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, caption_size).x > 96:
-				caption_size -= 1
-			canvas.draw_string(font, position + Vector2(0, 38), caption, HORIZONTAL_ALIGNMENT_LEFT, 96, caption_size,
-					canvas.get_theme_color("font_color", "MapLegend"))
+			canvas.draw_string(font, position + Vector2(0, 38), caption, HORIZONTAL_ALIGNMENT_LEFT, 96,
+				_legend_font_size(font, caption, font_size, 96), ink)
 	else:
 		for index in CityDataView.SCALE_CELLS:
 			canvas.draw_rect(
-				Rect2(origin + Vector2(12 + index * 9.25, 38), Vector2(9.25, 20)),
+				Rect2(Vector2(12 + index * 9.25, 38), Vector2(9.25, 20)),
 				CityDataView.color(CityDataView.scale_value(map.data_view_mode, index), map.data_view_mode),
 			)
 
-		if map.data_view_mode == CityViewMode.Mode.HEIGHT:
-			var level := map.city.sea_level()
-			var marker := origin + Vector2(12 + (level + 0.5) * 9.25, 38)
+		if is_height_map:
+			var marker := Vector2(12 + (sea_level + 0.5) * 9.25, 38)
 			var marker_color := Color("dcf85e")
 			canvas.draw_line(marker, marker + Vector2(0, 20), Color("202830"), 4.0)
 			canvas.draw_line(marker, marker + Vector2(0, 20), marker_color, 2.0)
 			canvas.draw_colored_polygon(PackedVector2Array([marker + Vector2(-4, -5),
 				marker + Vector2(4, -5), marker + Vector2(0, 1)]), marker_color)
-			var caption := tr("Sea level: %d") % (level + 1)
-			var caption_width := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-			canvas.draw_string(font, origin + Vector2(308 - caption_width, 24), caption,
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 14, canvas.get_theme_color("font_color", "MapLegend"))
 			# underwater tiles have their own scale, the same size as the land scale
 			for index in 32:
 				var depth := roundi(index * CityDataView.MAX_SHOWN_DEPTH / 31.0)
-				canvas.draw_rect(Rect2(origin + Vector2(12 + index * 9.25, WATER_SCALE_TOP), Vector2(9.25, 20)),
+				canvas.draw_rect(Rect2(Vector2(12 + index * 9.25, WATER_SCALE_TOP), Vector2(9.25, 20)),
 					CityDataView.color(CityDataView.UNDERWATER_BASE + depth, map.data_view_mode))
 
-			_draw_scale_labels(canvas, font, origin + Vector2(0, WATER_SCALE_TOP + 42), "Shallow water", "Deep water")
-			canvas.draw_rect(Rect2(origin + Vector2(12, 149), Vector2(17, 12)), CityDataView.color(
+			_draw_scale_labels(canvas, font, font_size, ink, WATER_SCALE_TOP + 42, "Shallow water", "Deep water")
+			canvas.draw_rect(Rect2(Vector2(12, 149), Vector2(17, 12)), CityDataView.color(
 				CityDataView.INLAND_WATER_BASE, CityViewMode.Mode.HEIGHT))
-			canvas.draw_string(font, origin + Vector2(35, 160), tr("Water at or above sea level"),
-				HORIZONTAL_ALIGNMENT_LEFT, -1, 14, canvas.get_theme_color("font_color", "MapLegend"))
+			var inland := tr("Water at or above sea level")
+			var inland_width := canvas.size.x - 47.0
+			canvas.draw_string(font, Vector2(35, 160), inland, HORIZONTAL_ALIGNMENT_LEFT, inland_width,
+				_legend_font_size(font, inland, font_size, inland_width), ink)
 
 		var labels := CityDataView.range_labels(map.data_view_mode)
-		_draw_scale_labels(canvas, font, origin + Vector2(0, 80), labels[0], labels[1])
+		_draw_scale_labels(canvas, font, font_size, ink, 80, labels[0], labels[1])
 		var middle := tr(CityDataView.middle_label(map.data_view_mode))
 
 		if not middle.is_empty():
-			var middle_width := font.get_string_size(middle, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-			canvas.draw_string(font, origin + Vector2(160 - middle_width / 2, 80), middle, HORIZONTAL_ALIGNMENT_LEFT, -1, 14,
-					canvas.get_theme_color("font_color", "MapLegend"))
+			var middle_width := font.get_string_size(middle, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+			canvas.draw_string(font, Vector2((canvas.size.x - middle_width) / 2.0, 80), middle,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
 
 
-# the low label under the left end of a scale and the high label under its right end
-func _draw_scale_labels(canvas: Control, font: Font, baseline: Vector2, low: String, high: String) -> void:
-	var color := canvas.get_theme_color("font_color", "MapLegend")
-	canvas.draw_string(font, baseline + Vector2(12, 0), tr(low), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, color)
+func _legend_font_size(font: Font, label: String, preferred: int, width: float) -> int:
+	while preferred > 10 and font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, preferred).x > width:
+		preferred -= 1
+	return preferred
+
+
+func _draw_scale_labels(canvas: Control, font: Font, font_size: int, ink: Color, baseline: float, low: String, high: String) -> void:
+	canvas.draw_string(font, Vector2(12, baseline), tr(low), HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
 	high = tr(high)
-	var high_width := font.get_string_size(high, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-	canvas.draw_string(font, baseline + Vector2(308 - high_width, 0), high, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, color)
+	var high_width := font.get_string_size(high, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	canvas.draw_string(font, Vector2(canvas.size.x - 12.0 - high_width, baseline), high,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
 
 
 func data_key_origin() -> Vector2:
