@@ -126,6 +126,10 @@ func grow(rush: bool) -> Dictionary:
 		return {}
 	# Test a bounded part of the frontage at a time. Longer frontages
 	# suit a centre, shorter ones fit the edge of a hill or an inlet.
+	if plan.has("full") and ai.developed < 2200:
+		var extra := branch(rush)
+		if not extra.is_empty():
+			return extra
 	if plan.has("outskirts"):
 		return outskirts(rush)
 	if plan.has("full") and ai.developed > 50 and ai.day >= int(plan.get("hub_due", 0)):
@@ -514,3 +518,209 @@ func frontage(rush: bool) -> Dictionary:
 		plan.hub_scan = stop
 		plan.next = ai.day
 	return {}
+
+
+# A feeder can turn around the back of a long strip. Search for new
+# street corners which meet the old road at a different point from the
+# utility crossing. Stagger the rotated search across visits to the edge.
+func branch(rush: bool) -> Dictionary:
+	if ai.day < int(plan.get("branch_due", 0)) or city.funds() < ai.reserve() + 1800:
+		return {}
+	var total := city.buildings.size()
+	var cursor := clampi(int(plan.get("branch_walk", 0)), 0, total - 1)
+	var stop := mini(cursor + 1024, total)
+	var turn := posmod(int(plan.get("branch_turn", 0)), 12)
+	var length := 7 - turn % 4
+	var width := 5 + (turn / 4)
+	var checked := 0
+	var cheapest := 300
+	var chosen := Rect2i()
+	var feed := -1
+	var grade := false
+	var cut := []
+	for i in range(cursor, stop):
+		if not city.tile_flags[i] & Sc2TileFlags.POWERED:
+			continue
+		var p: Vector2i = ai.point(i)
+		for dir: Vector2i in DIRECTIONS:
+			var start := p + dir
+			if not ai.clear_site(start, 1, 1, true) or not ai.feed_possible(start):
+				continue
+			var axis := Vector2i(absi(dir.y), absi(dir.x))
+			for offset in range(1, width):
+				var a := start - offset * axis
+				var b := a + axis * width + dir * length
+				var area := Rect2i(a.min(b), (a - b).abs() + Vector2i.ONE)
+				if area.position.x < 2 or area.position.y < 2 or area.end.x + 1 >= city.map_size or area.end.y + 1 >= city.map_size:
+					continue
+				var inside := area.grow(-1)
+				if not ai.clear_site(inside.position, inside.size.x, inside.size.y, true):
+					continue
+				var evaluation := evaluate(area, true)
+				if evaluation.y < 0:
+					continue
+				var corners := rim(area)
+				var tied := false
+				for edge in 4:
+					var v := corners[edge]
+					var step := (corners[edge + 1] - v).sign()
+					var outward := Vector2i(step.y, -step.x)
+					while v != corners[edge + 1] and not tied:
+						tied = ai.road_at(v) or (ai.tile(v) != evaluation.y and ai.road_at(v + outward))
+						v += step
+				var link := []
+				if not tied and inside.get_area() >= 15:
+					for side: int in range(width + 1):
+						var gate := a + axis * side
+						if ai.tile(gate) == evaluation.y:
+							continue
+						for distance in range(1, 5):
+							var q := gate - dir * distance
+							var index: int = ai.tile(q)
+							if index < 0 or (ai.owner and ai.world.owners[index] != ai.owner):
+								break
+							if ai.road_at(q) and not ai.wire(city.buildings[index]):
+								if distance >= 2 and ai.tile(q + dir) != int(plan.get("avoid_cut", -1)):
+									link = [q + dir, gate, distance]
+								break
+							if city.terrain[index] or city.underground[index] or not (city.zones[index] & 15 in [1,2,3,4,5,6]) or city.buildings[index] > ai.B.DEVELOPED_3X3_LAST:
+								break
+						if not link.is_empty():
+							break
+				if not tied and link.is_empty():
+					continue
+				var height := city.land_altitude(p.x, p.y)
+				var work := 0
+				var slope := false
+				for x in range(area.position.x, area.end.x):
+					for y in range(area.position.y, area.end.y):
+						work += absi(city.land_altitude(x, y) - height)
+						slope = slope or city.terrain[x * city.map_size + y] != 0
+				var cost := (work * 25 + 20 * (width + length) + 10 * inside.get_area()) / inside.get_area()
+				if not link.is_empty():
+					cost += 15 * int(link[2])
+				if cost < cheapest:
+					cut = link
+					cheapest = cost
+					feed = evaluation.y
+					chosen = area
+					grade = slope
+			checked += 1
+		if checked >= 5:
+			stop = i + 1
+			break
+	plan.branch_walk = stop % total
+	if stop == total:
+		plan.branch_turn = (turn + 1) % 12
+		plan.branch_due = ai.day + 60
+	if feed < 0:
+		return {}
+	var order := {}
+	if grade:
+		order = ai.grade(chosen.position, chosen.size.y, ai.point(feed), chosen.size.x)
+	elif ai.owner:
+		if not ai.acquire(chosen.position, chosen.size, 1200):
+			return {}
+		order = ai.purchase
+	if not order.is_empty():
+		plan.branch_walk = cursor
+		plan.branch_turn = turn
+		plan.branch_due = ai.day
+		return order
+	if grade:
+		return {}
+	if not cut.is_empty():
+		order = passage(cut[0], cut[1], chosen, feed)
+		if not order.is_empty():
+			plan.branch_walk = cursor
+			plan.branch_turn = turn
+			plan.branch_due = ai.day
+		return order
+	blocks.append([ai.tile(chosen.position), chosen.size.x, chosen.size.y, feed, ai.zone_type(rush), int(level > 1 or rush), 0, 0])
+	plan.erase("full")
+	plan.erase("hub_scan")
+	plan.walk = 0
+	plan.front = 0
+	return repair()
+
+
+# Cross at most three lots. Demolition is allowed only after the actual
+# road preview, with no customer losing either utility. Work from the
+# existing street toward the new perimeter and recheck after each step.
+func passage(a: Vector2i, b: Vector2i, chosen: Rect2i, feed: int) -> Dictionary:
+	var step := (b - a).sign()
+	var p := a
+	var path: Array[Vector2i] = []
+	while p != b:
+		var i: int = ai.tile(p)
+		if i < 0 or ai.owner and ai.world.owners[i] != ai.owner:
+			return {}
+		if city.zones[i] & 15 and city.buildings[i] >= ai.B.DEVELOPED_FIRST:
+			path.append(p)
+		elif city.zones[i] & 15 in [1,2,3,4,5,6] and city.buildings[i] < ai.B.SMALL_PARK:
+			pass
+		elif not ai.clear_site(p, 1, 1):
+			return {}
+		p += step
+	var copy := CityState.copy_for_edit(city)
+	var command := {}
+	if not path.is_empty():
+		var edit := DemolishCommand.apply_path(copy, G.BULLDOZER, 0, path, SimRandom.new(1))
+		if not edit.ok or city.funds() < edit.cost + ai.reserve() + 1500:
+			return {}
+		for i in CoopWorld.changed_tiles(city.document, copy.document):
+			if ai.owner and ai.world.owners[i] != ai.owner:
+				return {}
+			if not path.has(ai.point(i)) and (not city.zones[i] & 15 or city.zones[i] & 15 != copy.zones[i] & 15):
+				return {}
+		if not PowerPhase.run(copy, SimRandom.new(1)).ok or not WaterPhase.run(copy).ok:
+			return {}
+		var before := city.tile_flags
+		var after := copy.tile_flags
+		for x in range(maxi(0, mini(a.x, b.x) - 3), mini(city.map_size, maxi(a.x, b.x) + 4)):
+			for y in range(maxi(0, mini(a.y, b.y) - 3), mini(city.map_size, maxi(a.y, b.y) + 4)):
+				var i := city.index_of(x, y)
+				if copy.buildings[i] != city.buildings[i]:
+					continue
+				if before[i] & ~after[i] & (Sc2TileFlags.POWERED | Sc2TileFlags.WATERED):
+					return {}
+		command = ai.build(G.BULLDOZER, 0, path.front(), path.back())
+		if command.get("kind") != "build":
+			return {}
+		command.path = path.map(func(q: Vector2i) -> Array: return [q.x, q.y])
+		command.limit = edit.cost
+	var test := NetworkCommand.apply(copy, G.ROADS, 0, a, b, -1, 0)
+	if not test.ok or test.stopped_early:
+		return {}
+	var q: Vector2i = ai.point(feed)
+	var connected := false
+	for dir: Vector2i in DIRECTIONS:
+		var edge := q + dir
+		if not chosen.has_point(edge) and copy.is_powered(edge.x, edge.y):
+			connected = true
+	if not connected:
+		return {}
+	if not command.is_empty():
+		plan.passage = ai.tile(a)
+		plan.exit_tile = ai.tile(b)
+		return command
+	return ai.build(G.ROADS, 0, a, b)
+
+
+func complete_passage() -> Dictionary:
+	var a: Vector2i = ai.point(int(plan.passage))
+	var b: Vector2i = ai.point(int(plan.exit_tile))
+	plan.erase("passage")
+	plan.erase("exit_tile")
+	var step := (b - a).sign()
+	var p := a
+	while p != b:
+		var i: int = ai.tile(p)
+		if i < 0 or city.buildings[i] >= ai.B.SMALL_PARK or city.zones[i] & 15 > 6 or ai.owner and ai.world.owners[i] != ai.owner:
+			plan.avoid_cut = ai.tile(a)
+			return {}
+		p += step
+	var test := NetworkCommand.apply(CityState.copy_for_edit(city), G.ROADS, 0, a, b, -1, 0)
+	if not test.ok or test.stopped_early:
+		return {}
+	return ai.build(G.ROADS, 0, a, b)

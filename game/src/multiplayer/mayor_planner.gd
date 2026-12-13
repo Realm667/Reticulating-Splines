@@ -40,7 +40,7 @@ var purchase: Dictionary = {}
 
 
 static func valid(value: Variant, size: int) -> bool:
-	if not value is Dictionary or value.size() > 88 or size < 10:
+	if not value is Dictionary or value.size() > 112 or size < 10:
 		return false
 	for key: Variant in value:
 		if key == "routes":
@@ -59,6 +59,13 @@ static func valid(value: Variant, size: int) -> bool:
 			return false
 	if not Transit.valid(value, size):
 		return false
+	if value.has("passage"):
+		if not CoopWorld.whole_number(value.passage, 0, size * size - 1) or not CoopWorld.whole_number(value.get("exit_tile"), 0, size * size - 1):
+			return false
+		var a := Vector2i(int(value.passage) / size, int(value.passage) % size)
+		var b := Vector2i(int(value.exit_tile) / size, int(value.exit_tile) % size)
+		if a == b or a.x != b.x and a.y != b.y or (a - b).length_squared() > 9:
+			return false
 	if value.has("rebuild"):
 		if not CoopWorld.whole_number(value.rebuild, 0, size * size - 1) or not value.has("rebuild_due"):
 			return false
@@ -136,6 +143,8 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 		elif not locate():
 			return {}
 	origin = point(int(plan.origin))
+	if plan.has("passage"):
+		return Districts.new(self).complete_passage()
 	if plan.has("rebuild"):
 		return Renewal.new(self).resume()
 	census()
@@ -260,7 +269,10 @@ func finance(annual: bool) -> Dictionary:
 			continue
 		var value := tax if index < 3 else (85 if crisis else 100)
 		if mature and index < 3:
-			value = (5 if index == 0 else 7) if city.population() < 2000000 else (1 if index == 0 else 5)
+			# Fund construction while new arcologies and public services
+			# are still being commissioned. Reduce the household burden
+			# once actual cash can also cover recurring upgrade costs.
+			value = 5 if index == 0 else 7
 			if city.population() >= 3800000 and city.funds() >= reserve() + 30000 and surplus > 5000:
 				value = 0 if index == 0 else 6
 		elif index == 2 and goal == "endless" and tax == 5 and city.rci_demand().z < 0:
@@ -322,13 +334,35 @@ func clear_site(p: Vector2i, width: int, height: int, allow_slope := false) -> b
 			var i := x * city.map_size + y
 			if owner != 0 and not available(i):
 				return false
-			if (not allow_slope and city.terrain[i] != 0) or city.tile_flags[i] & Sc2TileFlags.WATER or city.buildings[i] >= B.POWER_LINE_FIRST or city.buildings[i] == B.RADIOACTIVE_WASTE or city.zones[i] & 15:
+			if (not allow_slope and city.terrain[i] != 0) or city.tile_flags[i] & Sc2TileFlags.WATER or city.buildings[i] >= B.SMALL_PARK or city.buildings[i] == B.RADIOACTIVE_WASTE or city.zones[i] & 15:
 				return false
 	return true
 
 
 func available(index: int) -> bool:
 	return world.owners[index] == owner or (world.owners[index] == 0 and world.protection[index] in [0, owner])
+
+
+func shared_radius() -> int:
+	# Leave more than a single corridor for a large city. The founding
+	# parcel can reach inland via the same legal paid strip as the player.
+	if city.map_size >= 128 and level > 1:
+		return 8 * level
+	return 3 * level
+
+
+func hinterland(p: Vector2i) -> int:
+	var value := 0
+	for x in range(-2, 3):
+		for y in range(-2, 3):
+			var q := p + Vector2i(x, y) * 8 + Vector2i(2, 2)
+			if clear_site(q, 4, 4):
+				value += 5
+			elif clear_site(q, 4, 4, true):
+				value += 1
+			else:
+				value -= 4
+	return value
 
 
 func locate_shared() -> bool:
@@ -366,19 +400,21 @@ func locate_shared() -> bool:
 				if not clear_site(p - Vector2i(0, 4 * row), 8, 4):
 					break
 				score += 13 * level
+			if city.map_size >= 128 and level > 1:
+				score += hinterland(p) * level
 			score -= radius
 			if score > quality and acquire(p, Vector2i(8, 8), 5000, true):
 				best = tile(p)
 				quality = score
-		if best >= 0 and radius >= level * 3:
+		if best >= 0 and radius >= shared_radius():
 			break
 	plan.scan = cursor % 4096
 	plan.next = day if cursor < 4096 else day + 100
-	if not plan.has("surveyed") and cursor >= 288 and best < 0:
+	if not plan.has("surveyed") and cursor >= maxi(288, (2 * shared_radius() - 1) ** 2) and best < 0:
 		plan.survey = 0
 		purchase.clear()
 		return false
-	if best >= 0 and cursor >= (level * 6 - 1) ** 2:
+	if best >= 0 and cursor >= (2 * shared_radius() - 1) ** 2:
 		var site := point(best)
 		plan.erase("best")
 		plan.erase("quality")
@@ -566,7 +602,7 @@ func grade_score(p: Vector2i, height: int) -> int:
 
 
 func safe_to_grade(i: int) -> bool:
-	return city.buildings[i] < B.POWER_LINE_FIRST and (city.zones[i] & 15) == 0 and city.underground[i] == 0 and (city.tile_flags[i] & Sc2TileFlags.WATER) == 0
+	return city.buildings[i] < B.SMALL_PARK and (city.zones[i] & 15) == 0 and city.underground[i] == 0 and (city.tile_flags[i] & Sc2TileFlags.WATER) == 0
 
 
 func grade(p: Vector2i, height: int, link := Vector2i(-1, -1), width := 8) -> Dictionary:
@@ -592,7 +628,12 @@ func grade(p: Vector2i, height: int, link := Vector2i(-1, -1), width := 8) -> Di
 	var investment := 6500 if founding else 1200
 	if not preview.ok or preview.skipped_conflicts or preview.skipped_insufficient or preview.cost + investment + reserve() > city.funds():
 		return {}
-	if not founding and preview.cost > 850 * level:
+	var ceiling := 850 * level
+	if not founding and plan.has("full") and surplus > 150 and developed > 80:
+		var lots := maxi(1, (width - 2) * (height - 2))
+		var return_per_lot := clampi(surplus * 100 / developed, 30, 200)
+		ceiling = maxi(ceiling, mini(city.funds() / 3, lots * return_per_lot * 3))
+	if not founding and preview.cost > ceiling:
 		return {}
 	for x in range(p.x, p.x + width):
 		for y in range(p.y, p.y + height):
@@ -804,7 +845,10 @@ func feed_possible(p: Vector2i) -> bool:
 
 
 func road_at(p: Vector2i) -> bool:
-	var id := city.buildings[tile(p)]
+	var index := tile(p)
+	if index < 0:
+		return false
+	var id := city.buildings[index]
 	return (id >= B.FIRST_ROAD and id <= B.LAST_ROAD) or id in [B.ROAD_POWER_CROSSING_1, B.ROAD_POWER_CROSSING_2]
 
 

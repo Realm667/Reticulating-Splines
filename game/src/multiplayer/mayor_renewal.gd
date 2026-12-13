@@ -74,7 +74,7 @@ func prepare(group: int, tool: int) -> Dictionary:
 		if not city.is_powered(feed.x, feed.y) or not city.is_piped(feed.x, feed.y):
 			continue
 		var start := (feed - Vector2i.ONE * (width / 2)).clamp(area.position, area.end - Vector2i.ONE * width)
-		if group in [G.RECREATION, G.SERVICES]:
+		if group in [G.RECREATION, G.SERVICES, G.REWARDS]:
 			# Put parks on the far side of the block. The feed itself
 			# often carries electricity through to the next district.
 			var turn := int(plan.get("corner", 0)) % 5

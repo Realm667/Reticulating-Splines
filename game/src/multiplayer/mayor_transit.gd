@@ -54,6 +54,12 @@ func next() -> Dictionary:
 	if ai.day < int(plan.get("transit_due", 0)) or ai.surplus < 400 or city.funds() < ai.reserve() + 4500:
 		return {}
 	var sites: RefCounted = ai.Sites.new(ai)
+	var link := transfer(sites)
+	if not link.is_empty():
+		return link
+	var stop_order := infill(sites)
+	if not stop_order.is_empty():
+		return stop_order
 	var stations: int = sites.tiles(B.SUBWAY_STATION)
 	var ramps := 0
 	for tile in range(B.ONRAMP_FIRST, B.ONRAMP_LAST + 1):
@@ -61,7 +67,7 @@ func next() -> Dictionary:
 	var trains := stations < mini(16, 2 + ai.developed / 320) and ToolAvailability.is_available(city, G.RAIL, R.SUBWAY_STATION)
 	var roads := ramps < 2 and ToolAvailability.is_available(city, G.ROADS, H.ONRAMP)
 	if not trains and not roads:
-		plan.transit_due = ai.day + 600
+		plan.transit_due = ai.day + 5
 		return {}
 	var total := city.buildings.size()
 	var cursor := clampi(int(plan.get("transit_walk", 0)), 0, total - 1)
@@ -275,4 +281,112 @@ func freeway(a: Vector2i, b: Vector2i, side: int) -> Dictionary:
 	for ramp: Vector2i in [a, b]:
 		if ai.clear_site(ramp, 1, 1) and OnrampCommand.apply(city, G.ROADS, H.ONRAMP, ramp, false, true).ok:
 			return ai.build(G.ROADS, H.ONRAMP, ramp)
+	return {}
+
+
+# Use gaps in the street frontage for local service. A park goes near
+# uncovered homes. Bus sites also need a live grid and a usable street.
+func infill(sites: RefCounted) -> Dictionary:
+	if ai.day < int(plan.get("local_due", 0)) or city.population() < 150000 or city.funds() < ai.reserve() + 4000:
+		return {}
+	var parks: bool = sites.tiles(B.SMALL_PARK) < mini(120, ai.zones.x / 16)
+	var buses: bool = sites.tiles(B.BUS_DEPOT) / 4 < mini(70, ai.zones.x / 40) and ToolAvailability.is_available(city, G.ROADS, H.BUS_DEPOT)
+	if not parks and not buses:
+		plan.local_due = ai.day + 1500
+		return {}
+	var total := city.buildings.size()
+	var cursor := clampi(int(plan.get("local_walk", 0)), 0, total - 1)
+	var stop := mini(cursor + 1024, total)
+	plan.local_due = ai.day + (150 if stop == total else 5)
+	plan.local_walk = stop % total
+	var checks := 0
+	for i in range(cursor, stop):
+		if city.buildings[i] >= B.SMALL_PARK or city.zones[i] & 15:
+			continue
+		var p: Vector2i = ai.point(i)
+		if not has_road(p) or not ai.clear_site(p, 1, 1) or not sites.live_edge(p, 1):
+			continue
+		var play := parks
+		var bus: bool = buses and ai.clear_site(p, 2, 2) and sites.live_edge(p, 2) and sites.live_edge(p, 2, true)
+		var houses := 0
+		var stations := 0
+		for x in range(maxi(0, p.x - 7), mini(city.map_size, p.x + 8)):
+			for y in range(maxi(0, p.y - 7), mini(city.map_size, p.y + 8)):
+				var j := x * city.map_size + y
+				if city.zones[j] & 15 in [1, 2]:
+					houses += 1
+				match city.buildings[j]:
+					B.BIG_PARK, B.SMALL_PARK: play = false
+					B.BUS_DEPOT: bus = false
+					B.RAIL_STATION, B.SUBWAY_STATION: stations += 1
+		var order := {}
+		if bus and (houses > 24 or stations) and BuildingSites.preview_valid(city, G.ROADS, H.BUS_DEPOT, p):
+			order = ai.build(G.ROADS, H.BUS_DEPOT, p)
+		elif play and houses >= 6 and BuildingSites.preview_valid(city, G.RECREATION, CityToolIds.Recreation.SMALL_PARK, p):
+			order = ai.build(G.RECREATION, CityToolIds.Recreation.SMALL_PARK, p)
+		if not order.is_empty():
+			plan.local_walk = i if order.kind == "land_buy" else (i + 1) % total
+			plan.local_due = ai.day + (1 if order.kind == "land_buy" else 60)
+			return order
+		checks += 1
+		if checks >= 6:
+			plan.local_walk = (i + 1) % total
+			break
+	return {}
+
+
+# Extend a live subway towards surface rail. Buy the complete right of
+# way first. Each subsequent step is derived from the actual network.
+func transfer(sites: RefCounted) -> Dictionary:
+	if ai.day < int(plan.get("join_due", 0)) or sites.tiles(B.SUBWAY_STATION) < 2 or sites.tiles(B.RAIL_STATION) < 8:
+		return {}
+	if not ToolAvailability.is_available(city, G.RAIL, R.SUBWAY_TO_RAIL):
+		return {}
+	for kind in range(B.RAIL_SUBWAY_FIRST, B.RAIL_SUBWAY_LAST + 1):
+		if sites.tiles(kind) > 0:
+			plan.join_due = ai.day + 1500
+			return {}
+	var total := city.buildings.size()
+	var cursor := clampi(int(plan.get("join_walk", 0)), 0, total - 1)
+	var stop := mini(cursor + 1024, total)
+	plan.join_walk = stop % total
+	plan.join_due = ai.day + (300 if stop == total else 5)
+	for i in range(cursor, stop):
+		if city.buildings[i] < B.RAIL_FIRST or city.buildings[i] > B.RAIL_LAST:
+			continue
+		var rail: Vector2i = ai.point(i)
+		for axis: Vector2i in DIR:
+			var p := rail + axis
+			if not ai.clear_site(p, 1, 1) or city.underground[ai.tile(p)]:
+				continue
+			for length in range(1, 17):
+				var q := p + axis * length
+				var j: int = ai.tile(q)
+				if j < 0 or ai.owner and not ai.available(j):
+					break
+				if not city.underground[j]:
+					continue
+				if not NetworkTileMembership.subway(city.underground[j]):
+					break
+				var copy := CityState.copy_for_edit(city)
+				plan.join_walk = (i + 1) % total
+				var cost := ToolCatalog.tool(G.RAIL, R.SUBWAY_TO_RAIL).cost
+				if length > 1:
+					var extension := NetworkCommand.apply(copy, G.RAIL, R.SUBWAY, p + axis, q - axis, -1, 0)
+					if not extension.ok or extension.stopped_early:
+						return {}
+					cost += extension.cost
+				var preview := SubwayToRailCommand.apply(copy, G.RAIL, R.SUBWAY_TO_RAIL, p)
+				if not preview.ok or preview.neighbor != rail or city.funds() < ai.reserve() + cost:
+					return {}
+				if ai.owner:
+					if not ai.acquire(p.min(q - axis), axis.abs() * (length - 1) + Vector2i.ONE, cost):
+						return {}
+					if not ai.purchase.is_empty():
+						plan.join_walk = i
+						return ai.purchase
+				if length > 1:
+					plan.join_walk = i
+					return ai.build(G.RAIL, R.SUBWAY, p + axis, q - axis)
+				return ai.build(G.RAIL, R.SUBWAY_TO_RAIL, p)
 	return {}

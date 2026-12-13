@@ -308,7 +308,14 @@ func prepare_site(s: Strip) -> Dictionary:
 		var preview := TerrainCommand.apply_path(copy, G.BULLDOZER, CityToolIds.Bulldozer.LEVEL, reference, path)
 		if not preview.ok or preview.skipped_conflicts or preview.skipped_insufficient:
 			return {}
-		if preview.cost > 4000 + 500 * ai.level or preview.cost + allowance + ai.reserve() > city.funds():
+		# When boxed in, compare net serviced frontage with the tax
+		# base. A large balance alone is no reason to level a mountain.
+		var ceiling: int = 4000 + 500 * ai.level
+		if plan.has("full") and ai.surplus > 150 and ai.developed > 80:
+			var lots := s.length * 2 - (8 if s.train else 6 if s.bank else 0)
+			var return_per_lot: int = clampi(ai.surplus * 100 / ai.developed, 30, 200)
+			ceiling = maxi(ceiling, mini(city.funds() / 3, lots * return_per_lot * 300 / 100))
+		if preview.cost > ceiling or preview.cost + allowance + ai.reserve() > city.funds():
 			return {}
 		for p in cells:
 			if copy.terrain_id(p.x, p.y) != 0 or copy.is_water(p.x, p.y):

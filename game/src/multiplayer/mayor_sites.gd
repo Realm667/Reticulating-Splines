@@ -171,12 +171,12 @@ func locate(group: int, tool: int) -> Dictionary:
 	return {}
 
 
-func live_edge(p: Vector2i, width: int) -> bool:
+func live_edge(p: Vector2i, width: int, wet := false) -> bool:
 	for side in RegionRules.DIRECTIONS:
 		var along := Vector2i(absi(side.y), absi(side.x))
 		for step in width:
 			var q: Vector2i = p + side + side.max(Vector2i.ZERO) * (width - 1) + along * step
-			if city.is_powered(q.x, q.y):
+			if city.is_powered(q.x, q.y) and (not wet or city.tile_flags[ai.tile(q)] & Sc2TileFlags.WATERED):
 				return true
 	return false
 
@@ -254,6 +254,11 @@ func investment() -> Vector2i:
 	var runways: int = tiles(B.RUNWAY) + tiles(B.RUNWAY_CROSSING) + ai.own.engine.commerce_connections
 	var normal := city.document.misc_u32(Sc2MiscLayout.NORMAL_POPULATION)
 	if residents * 5 >= amenities * 600:
+		if normal >= 40000 and city.funds() >= ai.reserve() + 7000 and ai.day >= int(plan.get("leisure_due", 0)):
+			if tiles(B.ZOO) == 0:
+				return Vector2i(G.RECREATION, CityToolIds.Recreation.ZOO)
+			if tiles(B.STADIUM) == 0:
+				return Vector2i(G.RECREATION, CityToolIds.Recreation.STADIUM)
 		return Vector2i(G.RECREATION, CityToolIds.Recreation.BIG_PARK)
 	if workers(3) >= (1 + runways / 5) * 950 and ai.day >= int(plan.get("air_due", 0)):
 		if ToolAvailability.is_available(city, G.PORTS, CityToolIds.Ports.AIRPORT):
@@ -349,6 +354,8 @@ func invest() -> Dictionary:
 			plan.air_due = ai.day + 1500
 	elif order.is_empty() and not plan.has("site_scan"):
 		plan.invest_due = ai.day + 90
+		if choice.x == G.RECREATION:
+			plan.leisure_due = ai.day + 3000
 		if choice.x == G.SERVICES and choice.y == CityToolIds.Services.PRISON:
 			plan.prison_due = ai.day + 6000
 		elif choice.x == G.SERVICES or choice.x == G.WATER:
