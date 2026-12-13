@@ -4,6 +4,7 @@ render_mode unshaded;
 uniform sampler2D tile_values : filter_nearest, repeat_disable;
 uniform sampler2D value_colors : source_color, filter_nearest, repeat_disable;
 uniform float map_edge = 128.0;
+uniform float grid_brightness = 0.28;
 void fragment() {
 	vec2 tile = floor(UV * 0.5);
 	vec2 local_uv = UV - tile * 2.0;
@@ -12,5 +13,5 @@ void fragment() {
 	COLOR = vec4(tint * COLOR.b, 1.0);
 	vec2 edge = min(local_uv, vec2(1.0) - local_uv) / max(fwidth(local_uv), vec2(0.00001));
 	float fill = smoothstep(0.45, 0.95, min(edge.x, edge.y));
-	COLOR.rgb *= mix(0.28, 1.0, fill);
+	COLOR.rgb *= mix(grid_brightness, 1.0, fill);
 }

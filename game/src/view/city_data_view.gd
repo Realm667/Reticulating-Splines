@@ -68,14 +68,14 @@ static var ZERO_COLORS: Dictionary[CityViewMode.Mode, Color] = {
 }
 # default gradient for the remaining nuisance maps
 static var DEFAULT_GRADIENT := PackedColorArray([Color("2b5260"), Color("ff694c")])
-# heightmap stops from the original JavaScript OpenSC2K. dry land runs from green
-# at level 0 to red at level 31; underwater tiles run from shallow to deep blue
+# Muted terrain and water ramps share the game's website-inspired palette.
+# Land gets lighter with elevation, while both kinds of water darken with depth.
 static var LAND_HEIGHT_COLORS := PackedColorArray([
-	Color8(0, 68, 0), Color8(0, 136, 0), Color8(0, 204, 0), Color8(0, 255, 0),
-	Color8(68, 204, 0), Color8(150, 150, 0), Color8(204, 68, 0), Color8(255, 0, 17),
+	Color("4f5c46"), Color("697958"), Color("889470"),
+	Color("a6ad82"), Color("c4c89e"), Color("e1e4be"),
 ])
-static var UNDERWATER_COLORS := PackedColorArray([Color8(17, 0, 255), Color8(0, 0, 204), Color8(0, 0, 120)])
-static var INLAND_WATER_COLORS := PackedColorArray([Color("77e7e1"), Color("28b3ba"), Color("006c7d")])
+static var UNDERWATER_COLORS := PackedColorArray([Color("668ca2"), Color("3d657d"), Color("253e53")])
+static var INLAND_WATER_COLORS := PackedColorArray([Color("78b6ae"), Color("51978f"), Color("367074")])
 # heightmap values from this one are underwater tiles: this value plus the depth
 const UNDERWATER_BASE := 32
 const INLAND_WATER_BASE := 64

@@ -121,6 +121,7 @@ func set_data_view(value: CityState, mode: CityViewMode.Mode) -> void:
 
 	if map.data_view_mode != mode:
 		material.set_shader_parameter("value_colors", ImageTexture.create_from_image(CityDataView.color_image(mode)))
+		material.set_shader_parameter("grid_brightness", 0.62 if mode == CityViewMode.Mode.HEIGHT else 0.28)
 
 	map.data_view_mode = mode
 	map.data_view_layer.mesh = map.data_view_mesh
@@ -226,8 +227,8 @@ func draw_data_key(canvas: Control) -> void:
 		if map.data_view_mode == CityViewMode.Mode.HEIGHT:
 			var level := map.city.sea_level()
 			var marker := origin + Vector2(12 + (level + 0.5) * 9.25, 38)
-			var marker_color := Color("a0ecff")
-			canvas.draw_line(marker, marker + Vector2(0, 20), Color("17344d"), 4.0)
+			var marker_color := Color("dcf85e")
+			canvas.draw_line(marker, marker + Vector2(0, 20), Color("202830"), 4.0)
 			canvas.draw_line(marker, marker + Vector2(0, 20), marker_color, 2.0)
 			canvas.draw_colored_polygon(PackedVector2Array([marker + Vector2(-4, -5),
 				marker + Vector2(4, -5), marker + Vector2(0, 1)]), marker_color)
