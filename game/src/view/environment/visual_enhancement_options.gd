@@ -16,6 +16,7 @@ const FIELDS := [
 	["tilt_shift_edge", "Blurred edge size", "number", 0.28, 0.05, 0.45, 0.01],
 	["tilt_shift_transition", "Blur transition", "number", 0.75, 0.05, 1.0, 0.05],
 	["tree_shadows_enabled", "Shadows", "bool", true],
+	["birds_enabled", "Bird flocks and gulls", "bool", true],
 	["nature_forests_enabled", "Connected forests and tree variants", "bool", true],
 	["nature_terrain_enabled", "Subtle terrain variation", "bool", true],
 	["nature_terrain_strength", "Terrain overlay strength", "number", 0.5, 0.0, 1.0, 0.05],
@@ -94,7 +95,7 @@ const PRESET_INDEPENDENT := ["tree_growth_enabled", "idle_saving_enabled", "spee
 const PERFORMANCE_COSTS := {
 	"abandoned_enabled": 1, "artwork_color_enabled": 1, "map_strata_enabled": 1,
 	"water_depth_enabled": 1, "tilt_shift_enabled": 7, "tree_shadows_enabled": 3,
-	"nature_forests_enabled": 3, "nature_terrain_enabled": 3,
+	"birds_enabled": 1, "nature_forests_enabled": 2, "nature_terrain_enabled": 3,
 	"disaster_enabled": 2, "disaster_crowds": 1, "disaster_dust": 1,
 	"disaster_blending": 1, "disaster_lights": 1,
 	"water_reflections": 18, "water_topography": 3, "water_waves_enabled": 2,
@@ -164,7 +165,7 @@ static func preset(level: int, current: Dictionary) -> Dictionary:
 		for key in ["day_enabled", "brightmaps", "nature_forests_enabled", "nature_terrain_enabled", "traffic_vehicles_enabled", "traffic_shadows_enabled", "disaster_blending"]:
 			result[key] = true
 	if level >= 3:
-		for key in ["tree_shadows_enabled", "sunrise_enabled", "sunset_enabled", "weather_enabled", "rain_lights_enabled", "water_waves_enabled", "disaster_enabled", "disaster_dust", "disaster_motion", "disaster_crowds", "life_cars_enabled", "life_people_enabled"]:
+		for key in ["birds_enabled", "tree_shadows_enabled", "sunrise_enabled", "sunset_enabled", "weather_enabled", "rain_lights_enabled", "water_waves_enabled", "disaster_enabled", "disaster_dust", "disaster_motion", "disaster_crowds", "life_cars_enabled", "life_people_enabled"]:
 			result[key] = true
 		result.night_glow = 20.0
 		result.night_ground = 25.0

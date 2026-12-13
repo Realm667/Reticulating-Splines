@@ -228,6 +228,17 @@ layout_mode = 2
 tooltip_text = "Use the selected UI scale in screen pixels: 2.0 draws at exactly twice the size. Classic themes always use exact scaling. The city zoom stays independent."
 text = "Exact UI scale"
 
+[node name="PlanningHintsSpacer" type="Control" parent="Tabs/UI/Fields"]
+custom_minimum_size = Vector2(150, 32)
+layout_mode = 2
+
+[node name="PlanningHintsCheck" type="CheckBox" parent="Tabs/UI/Fields"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+text = "Show planning hints while building"
+tooltip_text = "Preview station connections, water output, service areas, park influence and transport access while zoning."
+
 [node name="RegionBackdropsSpacer" type="Control" parent="Tabs/UI/Fields"]
 custom_minimum_size = Vector2(150, 32)
 layout_mode = 2

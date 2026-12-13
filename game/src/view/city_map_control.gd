@@ -128,6 +128,8 @@ var stretch_height_delta := 0
 var network_preview_active := false
 var highway_preview := false
 var scurk_stamp_visuals: Array[CityDynamicVisual] = []
+var planning := CityPlanningHints.new()
+var flocks := CityBirdFlocks.new()
 var trip_reach: TripReachOverlay
 var _legend: CityMapLegend
 var _data_tooltip: CityMapDataTooltip
@@ -167,6 +169,10 @@ var debug_view: CityMapDebugView = CityMapDebugView.new(self)
 var region_backdrop := CityRegionBackdrop.new(self)
 
 
+func _init() -> void:
+	add_child(flocks)
+
+
 func _ready() -> void:
 	tree_exiting.connect(region_backdrop.close)
 	navigation.attach_window()
@@ -175,6 +181,7 @@ func _ready() -> void:
 	clip_contents = true
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	layers._ensure_base_layer()
+	layers.price_layer.draw.connect(planning.draw_warnings.bind(self, layers.price_layer))
 	_legend = CityMapLegend.new()
 	_legend.map = self
 	add_child(_legend)

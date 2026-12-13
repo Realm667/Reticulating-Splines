@@ -55,6 +55,7 @@ static func load_values(
 	result.ui_language = AppLocalization.normalize(config.get_value("general", "ui_language", AppLocalization.DEFAULT))
 	result.translucent_menus = bool(config.get_value("general", "translucent_menus", true))
 	result.region_backdrops = bool(config.get_value("general", "region_backdrops", true))
+	result.planning_hints = bool(config.get_value("general", "planning_hints", false))
 	result.ui_scale = AppUiScale.normalize(config.get_value("general", "ui_scale", AppUiScale.DEFAULT))
 	result.default_mayor_name = str(config.get_value("general", "default_mayor_name", "Mayor"))
 	result.use_classic_zoom_graphics = bool(config.get_value("graphics", "use_classic_zoom_graphics", false))
@@ -312,6 +313,8 @@ static func save_values(
 		config.set_value("general", "translucent_menus", bool(options.translucent_menus))
 	if options.region_backdrops != null:
 		config.set_value("general", "region_backdrops", bool(options.region_backdrops))
+	if options.planning_hints != null:
+		config.set_value("general", "planning_hints", bool(options.planning_hints))
 
 	if options.ui_scale != null:
 		config.set_value("general", "ui_scale", AppUiScale.normalize(options.ui_scale))
@@ -444,6 +447,7 @@ class Values extends RefCounted:
 	var ui_scale := AppUiScale.DEFAULT
 	var translucent_menus := true
 	var region_backdrops := true
+	var planning_hints := false
 	var dark_underground := true
 	var sprite_corrections := false
 	var hd_graphics := true
@@ -522,6 +526,7 @@ class SaveOptions extends RefCounted:
 	var share_singleplayer_activity: Variant = null
 	var translucent_menus: Variant = null
 	var region_backdrops: Variant = null
+	var planning_hints: Variant = null
 	var check_for_updates: Variant = null
 	var cities_folder: Variant = null
 	var mods_folder: Variant = null

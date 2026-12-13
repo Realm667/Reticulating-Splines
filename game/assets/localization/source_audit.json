@@ -1,5 +1,6 @@
 {
   "paths": [
+    "game/src/view/map/planning_hints.gd",
     "game/src/ui/cloud/*.gd",
     "game/src/regions/*.gd",
     "game/src/multiplayer/*.gd",

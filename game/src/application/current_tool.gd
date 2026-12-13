@@ -387,6 +387,9 @@ func update_edit_state() -> void:
 		app.map_view.placement_error_provider = Callable()
 		app.city_toolbar.hold_menu.hide()
 	app.map_view.query_city = app.document_state.city
+	app.map_view.planning.enabled = app.preferences.planning_hints
+	app.map_view.planning.select_tool(app.tool_state.selected_group, app.tool_state.selected_subtool,
+		app.tool_state.landscape_editor or (app.scurk_place_print != null and app.scurk_place_print.visible))
 	if str(state.selection) != "point" or not bool(state.enabled):
 		app.map_view.touch_placement_tool = -1
 	if app.map_view.navigation.placement_tile().x < 0:

@@ -17,6 +17,74 @@ msgstr ""
 " %d Verknüpfungen oder Datensätze, die SC2X nicht abbilden kann, wurden "
 "unverändert beibehalten."
 
+#. City planning and ambient bird settings.
+msgid "Show planning hints while building"
+msgstr "Bauhinweise anzeigen"
+
+#. City planning and ambient bird settings.
+msgid "Preview station connections, water output, service areas, park influence and transport access while zoning."
+msgstr "Zeigt beim Bauen Stationsanschlüsse, Wasserförderung, Versorgungsbereiche und den Einfluss von Parks. Beim Ausweisen von Zonen wird die Verkehrsanbindung geprüft."
+
+#. City planning and ambient bird settings.
+msgid "Bird flocks and gulls"
+msgstr "Vogelschwärme und Möwen"
+
+#. City planning and ambient bird settings.
+msgid "Flocks fly over land and gulls circle over water during the day."
+msgstr "Tagsüber ziehen Vogelschwärme über Land und Möwen kreisen über dem Wasser."
+
+#. City planning and ambient bird settings.
+msgid "Adjacent road"
+msgstr "Straße grenzt an"
+
+#. City planning and ambient bird settings.
+msgid "No adjacent road"
+msgstr "Keine angrenzende Straße"
+
+#. City planning and ambient bird settings.
+msgid "Adjacent rail track"
+msgstr "Bahngleis grenzt an"
+
+#. City planning and ambient bird settings.
+msgid "No adjacent rail track"
+msgstr "Kein angrenzendes Bahngleis"
+
+#. City planning and ambient bird settings.
+msgid "Adjacent subway line"
+msgstr "U-Bahn-Strecke grenzt an"
+
+#. City planning and ambient bird settings.
+msgid "No adjacent subway line"
+msgstr "Keine angrenzende U-Bahn-Strecke"
+
+#. City planning and ambient bird settings.
+msgid "Tiles without transport access: %d / %d"
+msgstr "Felder ohne Verkehrsanbindung: %d / %d"
+
+#. City planning and ambient bird settings.
+msgid "Cursor tile only"
+msgstr "Nur das Feld unter dem Zeiger"
+
+#. City planning and ambient bird settings.
+msgid "Salt water tiles: %d · Output with power: %d"
+msgstr "Salzwasserfelder: %d · Förderung mit Strom: %d"
+
+#. City planning and ambient bird settings.
+msgid "Fresh water tiles: %d · Bonus with power: +%d"
+msgstr "Süßwasserfelder: %d · Bonus mit Strom: +%d"
+
+#. City planning and ambient bird settings.
+msgid "No coverage at this site"
+msgstr "Keine Versorgung an diesem Standort"
+
+#. City planning and ambient bird settings.
+msgid "Estimated coverage with power at current funding"
+msgstr "Geschätzte Abdeckung mit Strom bei aktuellem Budget"
+
+#. City planning and ambient bird settings.
+msgid "Potential influence on land value"
+msgstr "Möglicher Einfluss auf den Grundstückswert"
+
 msgid " (oldest)"
 msgstr " (älteste)"
 

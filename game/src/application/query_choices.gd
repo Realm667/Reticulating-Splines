@@ -266,6 +266,11 @@ func open_query(point: Vector2i) -> void:
 	var query_text := QueryText.format_text(result)
 	if not upgrade_query.is_empty():
 		query_text = QueryText.upgrade_overview(query_text, upgrade_query)
+	var connection := CityPlanningHints.station_at(app.document_state.city, point)
+	if not connection.is_empty():
+		var lines := query_text.split("\n")
+		lines.insert(1, connection)
+		query_text = "\n".join(lines)
 	app.city_dialogs.query_dialog.show_query(
 		str(result.title),
 		str(result.title) if is_specific else "",

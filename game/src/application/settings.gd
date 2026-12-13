@@ -106,6 +106,7 @@ func open_settings_dialog() -> void:
 	app.main_overlays.settings_dialog.language_selector.select(AppLocalization.codes().find(preferences.ui_language))
 	app.main_overlays.settings_dialog.translucent_menus_check.button_pressed = preferences.translucent_menus
 	app.main_overlays.settings_dialog.region_backdrops_check.button_pressed = preferences.region_backdrops
+	app.main_overlays.settings_dialog.planning_hints_check.button_pressed = preferences.planning_hints
 	app.main_overlays.settings_dialog.ui_scale_selector.select(AppUiScale.option_index(preferences.ui_scale))
 	app.main_overlays.settings_dialog.exact_scale_check.button_pressed = preferences.exact_ui_scale
 	app.main_overlays.settings_dialog.resolution_selector.select(AppDisplayOptions.SIZES.find(preferences.window_resolution))
@@ -348,6 +349,10 @@ func apply_settings() -> void:
 
 	preferences.default_mayor_name = str(values.default_mayor_name)
 	preferences.region_backdrops = values.region_backdrops
+	preferences.planning_hints = values.planning_hints
+	if app.map_view != null:
+		app.map_view.planning.enabled = preferences.planning_hints
+		app.map_view.queue_redraw()
 
 	if preferences.default_mayor_name.is_empty():
 		preferences.default_mayor_name = "Mayor"
@@ -564,6 +569,10 @@ func load_app_settings() -> void:
 	preferences.map_background = values.map_background
 	preferences.translucent_menus = bool(values.translucent_menus)
 	preferences.region_backdrops = values.region_backdrops
+	preferences.planning_hints = values.planning_hints
+	if app.map_view != null:
+		app.map_view.planning.enabled = preferences.planning_hints
+		app.map_view.queue_redraw()
 	AppUiTheme.select(preferences.ui_theme, preferences.translucent_menus)
 	_apply_theme_filter()
 	preferences.ui_scale = values.ui_scale

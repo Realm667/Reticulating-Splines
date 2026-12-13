@@ -172,6 +172,11 @@ static func tile_text(city: CityState, mode: CityViewMode.Mode, point: Vector2i,
 	var title: String = TITLES[CityViewMode.DATA_MODES.find(mode)]
 	var result := "%s: %s" % [TranslationServer.translate(title), TranslationServer.translate(description)]
 
+	if mode == CityViewMode.Mode.TRAFFIC:
+		var connection := CityPlanningHints.station_at(city, point)
+		if not connection.is_empty():
+			result += "\n" + connection
+
 	if mode == CityViewMode.Mode.WATER:
 		var building := city.building_id(point.x, point.y)
 		if building == BuildingTileIds.WATER_PUMP and not city.is_powered(point.x, point.y):

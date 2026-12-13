@@ -22,6 +22,74 @@ msgstr ""
 
 #. Supplementary OpenSC2K translation; original terminology used where
 #. available.
+#. City planning and ambient bird settings.
+msgid "Show planning hints while building"
+msgstr "Mostrar dicas ao construir"
+
+#. City planning and ambient bird settings.
+msgid "Preview station connections, water output, service areas, park influence and transport access while zoning."
+msgstr "Mostra conexões, produção de água, cobertura e influência dos parques. Ao zonear, indica o acesso ao transporte."
+
+#. City planning and ambient bird settings.
+msgid "Bird flocks and gulls"
+msgstr "Bandos de pássaros e gaivotas"
+
+#. City planning and ambient bird settings.
+msgid "Flocks fly over land and gulls circle over water during the day."
+msgstr "Durante o dia, bandos sobrevoam a terra e gaivotas circulam sobre a água."
+
+#. City planning and ambient bird settings.
+msgid "Adjacent road"
+msgstr "Estrada adjacente"
+
+#. City planning and ambient bird settings.
+msgid "No adjacent road"
+msgstr "Sem estrada adjacente"
+
+#. City planning and ambient bird settings.
+msgid "Adjacent rail track"
+msgstr "Trilho adjacente"
+
+#. City planning and ambient bird settings.
+msgid "No adjacent rail track"
+msgstr "Sem trilho adjacente"
+
+#. City planning and ambient bird settings.
+msgid "Adjacent subway line"
+msgstr "Linha de metrô adjacente"
+
+#. City planning and ambient bird settings.
+msgid "No adjacent subway line"
+msgstr "Sem linha de metrô adjacente"
+
+#. City planning and ambient bird settings.
+msgid "Tiles without transport access: %d / %d"
+msgstr "Terrenos sem acesso ao transporte: %d / %d"
+
+#. City planning and ambient bird settings.
+msgid "Cursor tile only"
+msgstr "Só o terreno sob o cursor"
+
+#. City planning and ambient bird settings.
+msgid "Salt water tiles: %d · Output with power: %d"
+msgstr "Terrenos de água salgada: %d · Produção com energia: %d"
+
+#. City planning and ambient bird settings.
+msgid "Fresh water tiles: %d · Bonus with power: +%d"
+msgstr "Terrenos de água doce: %d · Bônus com energia: +%d"
+
+#. City planning and ambient bird settings.
+msgid "No coverage at this site"
+msgstr "Sem cobertura neste local"
+
+#. City planning and ambient bird settings.
+msgid "Estimated coverage with power at current funding"
+msgstr "Cobertura estimada com energia e orçamento atual"
+
+#. City planning and ambient bird settings.
+msgid "Potential influence on land value"
+msgstr "Possível influência no valor do terreno"
+
 msgid " (oldest)"
 msgstr " (mais antigo)"
 

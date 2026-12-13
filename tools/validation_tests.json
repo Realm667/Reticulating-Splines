@@ -623,6 +623,12 @@
     "driver": "scene-batch"
   },
   {
+    "id": "planning_and_flocks_test",
+    "script": "tests/planning_and_flocks_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
     "id": "visual_settings_usability_test",
     "script": "tests/visual_settings_usability_test.gd",
     "domain": "ui",

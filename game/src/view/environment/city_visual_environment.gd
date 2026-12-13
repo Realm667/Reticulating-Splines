@@ -250,6 +250,8 @@ func process(delta: float) -> void:
 		_sync_whole_water()
 	tint = lighting.tint if active and options.day_enabled else Color.WHITE
 	var ambient_night: float = lighting.night if active and options.day_enabled else 0.0
+	app.map_view.flocks.advance(app.map_view, city, active and saved_options.birds_enabled,
+		elapsed, ambient_night)
 	clouds.process(delta, weather_delta * factor, weather_delta * weather_motion_scale,
 		active, tint * weather.tint, lighting.night if options.day_enabled else 0.0, weather.kind)
 	weather.set_cloud_cover(clouds.precipitation_readiness)

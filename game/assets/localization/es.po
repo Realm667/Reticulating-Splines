@@ -22,6 +22,74 @@ msgstr ""
 
 #. Supplementary OpenSC2K translation; original terminology used where
 #. available.
+#. City planning and ambient bird settings.
+msgid "Show planning hints while building"
+msgstr "Mostrar consejos al construir"
+
+#. City planning and ambient bird settings.
+msgid "Preview station connections, water output, service areas, park influence and transport access while zoning."
+msgstr "Muestra conexiones, producción de agua, cobertura e influencia de parques. Al zonificar, indica el acceso al transporte."
+
+#. City planning and ambient bird settings.
+msgid "Bird flocks and gulls"
+msgstr "Bandadas de aves y gaviotas"
+
+#. City planning and ambient bird settings.
+msgid "Flocks fly over land and gulls circle over water during the day."
+msgstr "De día, las aves vuelan en bandadas sobre tierra y las gaviotas planean sobre el agua."
+
+#. City planning and ambient bird settings.
+msgid "Adjacent road"
+msgstr "Carretera adyacente"
+
+#. City planning and ambient bird settings.
+msgid "No adjacent road"
+msgstr "Sin carretera adyacente"
+
+#. City planning and ambient bird settings.
+msgid "Adjacent rail track"
+msgstr "Vía férrea adyacente"
+
+#. City planning and ambient bird settings.
+msgid "No adjacent rail track"
+msgstr "Sin vía férrea adyacente"
+
+#. City planning and ambient bird settings.
+msgid "Adjacent subway line"
+msgstr "Línea de metro adyacente"
+
+#. City planning and ambient bird settings.
+msgid "No adjacent subway line"
+msgstr "Sin línea de metro adyacente"
+
+#. City planning and ambient bird settings.
+msgid "Tiles without transport access: %d / %d"
+msgstr "Casillas sin transporte: %d / %d"
+
+#. City planning and ambient bird settings.
+msgid "Cursor tile only"
+msgstr "Solo la casilla del cursor"
+
+#. City planning and ambient bird settings.
+msgid "Salt water tiles: %d · Output with power: %d"
+msgstr "Casillas de agua salada: %d · Producción con electricidad: %d"
+
+#. City planning and ambient bird settings.
+msgid "Fresh water tiles: %d · Bonus with power: +%d"
+msgstr "Casillas de agua dulce: %d · Bonificación con electricidad: +%d"
+
+#. City planning and ambient bird settings.
+msgid "No coverage at this site"
+msgstr "Sin cobertura en este lugar"
+
+#. City planning and ambient bird settings.
+msgid "Estimated coverage with power at current funding"
+msgstr "Cobertura estimada con electricidad y presupuesto actual"
+
+#. City planning and ambient bird settings.
+msgid "Potential influence on land value"
+msgstr "Posible influencia en el valor del suelo"
+
 msgid " (oldest)"
 msgstr " (más antiguo)"
 

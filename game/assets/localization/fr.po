@@ -23,6 +23,74 @@ msgstr ""
 
 #. Supplementary OpenSC2K translation; original terminology used where
 #. available.
+#. City planning and ambient bird settings.
+msgid "Show planning hints while building"
+msgstr "Afficher les conseils de construction"
+
+#. City planning and ambient bird settings.
+msgid "Preview station connections, water output, service areas, park influence and transport access while zoning."
+msgstr "Affiche les raccordements, la production d’eau, la couverture et l’influence des parcs. Indique l’accès aux transports lors du zonage."
+
+#. City planning and ambient bird settings.
+msgid "Bird flocks and gulls"
+msgstr "Volées d’oiseaux et mouettes"
+
+#. City planning and ambient bird settings.
+msgid "Flocks fly over land and gulls circle over water during the day."
+msgstr "Le jour, les oiseaux survolent les terres en groupe et les mouettes tournent au-dessus de l’eau."
+
+#. City planning and ambient bird settings.
+msgid "Adjacent road"
+msgstr "Route adjacente"
+
+#. City planning and ambient bird settings.
+msgid "No adjacent road"
+msgstr "Aucune route adjacente"
+
+#. City planning and ambient bird settings.
+msgid "Adjacent rail track"
+msgstr "Voie ferrée adjacente"
+
+#. City planning and ambient bird settings.
+msgid "No adjacent rail track"
+msgstr "Aucune voie ferrée adjacente"
+
+#. City planning and ambient bird settings.
+msgid "Adjacent subway line"
+msgstr "Ligne de métro adjacente"
+
+#. City planning and ambient bird settings.
+msgid "No adjacent subway line"
+msgstr "Aucune ligne de métro adjacente"
+
+#. City planning and ambient bird settings.
+msgid "Tiles without transport access: %d / %d"
+msgstr "Cases sans accès aux transports : %d / %d"
+
+#. City planning and ambient bird settings.
+msgid "Cursor tile only"
+msgstr "Case sous le curseur uniquement"
+
+#. City planning and ambient bird settings.
+msgid "Salt water tiles: %d · Output with power: %d"
+msgstr "Cases d’eau salée : %d · Production avec électricité : %d"
+
+#. City planning and ambient bird settings.
+msgid "Fresh water tiles: %d · Bonus with power: +%d"
+msgstr "Cases d’eau douce : %d · Bonus avec électricité : +%d"
+
+#. City planning and ambient bird settings.
+msgid "No coverage at this site"
+msgstr "Aucune couverture ici"
+
+#. City planning and ambient bird settings.
+msgid "Estimated coverage with power at current funding"
+msgstr "Couverture estimée avec électricité et budget actuel"
+
+#. City planning and ambient bird settings.
+msgid "Potential influence on land value"
+msgstr "Influence possible sur la valeur foncière"
+
 msgid " (oldest)"
 msgstr " (le plus ancien)"
 

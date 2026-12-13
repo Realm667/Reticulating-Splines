@@ -11,6 +11,74 @@ msgstr ""
 msgid " %d links or records that SC2X cannot describe were kept unchanged."
 msgstr ""
 
+#. City planning and ambient bird settings.
+msgid "Show planning hints while building"
+msgstr ""
+
+#. City planning and ambient bird settings.
+msgid "Preview station connections, water output, service areas, park influence and transport access while zoning."
+msgstr ""
+
+#. City planning and ambient bird settings.
+msgid "Bird flocks and gulls"
+msgstr ""
+
+#. City planning and ambient bird settings.
+msgid "Flocks fly over land and gulls circle over water during the day."
+msgstr ""
+
+#. City planning and ambient bird settings.
+msgid "Adjacent road"
+msgstr ""
+
+#. City planning and ambient bird settings.
+msgid "No adjacent road"
+msgstr ""
+
+#. City planning and ambient bird settings.
+msgid "Adjacent rail track"
+msgstr ""
+
+#. City planning and ambient bird settings.
+msgid "No adjacent rail track"
+msgstr ""
+
+#. City planning and ambient bird settings.
+msgid "Adjacent subway line"
+msgstr ""
+
+#. City planning and ambient bird settings.
+msgid "No adjacent subway line"
+msgstr ""
+
+#. City planning and ambient bird settings.
+msgid "Tiles without transport access: %d / %d"
+msgstr ""
+
+#. City planning and ambient bird settings.
+msgid "Cursor tile only"
+msgstr ""
+
+#. City planning and ambient bird settings.
+msgid "Salt water tiles: %d · Output with power: %d"
+msgstr ""
+
+#. City planning and ambient bird settings.
+msgid "Fresh water tiles: %d · Bonus with power: +%d"
+msgstr ""
+
+#. City planning and ambient bird settings.
+msgid "No coverage at this site"
+msgstr ""
+
+#. City planning and ambient bird settings.
+msgid "Estimated coverage with power at current funding"
+msgstr ""
+
+#. City planning and ambient bird settings.
+msgid "Potential influence on land value"
+msgstr ""
+
 msgid " (oldest)"
 msgstr ""
 

@@ -67,6 +67,7 @@ var language_selector: OptionButton
 var ui_scale_selector: OptionButton
 var translucent_menus_check: CheckBox
 var region_backdrops_check: CheckBox
+var planning_hints_check: CheckBox
 var default_mayor_edit: LineEdit
 var renderer_selector: OptionButton
 var background_audio_check: CheckBox
@@ -110,6 +111,7 @@ func _ready() -> void:
 	ui_scale_selector = %UiScaleSelector
 	translucent_menus_check = %TranslucentMenusCheck
 	region_backdrops_check = %RegionBackdropsCheck
+	planning_hints_check = %PlanningHintsCheck
 	theme_selector.item_selected.connect(func(_index: int) -> void: _sync_theme_controls())
 	visibility_changed.connect(_sync_theme_controls)
 	effects_slider = %EffectsSlider
@@ -232,6 +234,8 @@ func _ready() -> void:
 	if get_parent() != null:
 		get_parent().get_viewport().size_changed.connect(_fit_to_viewport)
 	theme_changed.connect(func() -> void: call_deferred("_fit_to_viewport"))
+	# The Environment page can grow after opening the shorter UI tab.
+	size_changed.connect(_keep_settings_visible, CONNECT_DEFERRED)
 	_fit_to_viewport()
 
 
@@ -366,6 +370,13 @@ func _on_slider_key_input(event: InputEvent) -> void:
 			return
 
 
+func _keep_settings_visible() -> void:
+	if visible and is_embedded() and get_parent() != null:
+		var height := int(get_parent().get_viewport().get_visible_rect().size.y)
+		if position.y + size.y > height:
+			position.y = maxi(get_theme_constant("title_height"), (height - size.y) / 2)
+
+
 func _fit_to_viewport() -> void:
 	if get_parent() == null:
 		return
@@ -476,6 +487,7 @@ func selected_values() -> AppSettingsStore.Values:
 	result.ui_language = AppLocalization.codes()[maxi(0, language_selector.selected)]
 	result.translucent_menus = translucent_menus_check.button_pressed
 	result.region_backdrops = region_backdrops_check.button_pressed
+	result.planning_hints = planning_hints_check.button_pressed
 	result.ui_scale = AppUiScale.OPTIONS[maxi(0, ui_scale_selector.selected)]
 	result.use_classic_zoom_graphics = classic_zoom_check.button_pressed
 	result.overview_graphics = overview_graphics_selector.selected

@@ -11,6 +11,74 @@ msgstr " 기록 표가 가득 차 건물 %d개의 기록이 아직 필요합니�
 msgid " %d links or records that SC2X cannot describe were kept unchanged."
 msgstr " SC2X에서 표현할 수 없는 연결 또는 기록 %d개는 그대로 유지했습니다."
 
+#. City planning and ambient bird settings.
+msgid "Show planning hints while building"
+msgstr "건설 시 도움말 표시"
+
+#. City planning and ambient bird settings.
+msgid "Preview station connections, water output, service areas, park influence and transport access while zoning."
+msgstr "역 연결, 급수량, 서비스 범위, 공원 영향권과 구역 지정 시 교통 접근성을 표시합니다."
+
+#. City planning and ambient bird settings.
+msgid "Bird flocks and gulls"
+msgstr "새 떼와 갈매기"
+
+#. City planning and ambient bird settings.
+msgid "Flocks fly over land and gulls circle over water during the day."
+msgstr "낮에 새 떼가 육지 위를 날고 갈매기가 물 위를 맴돕니다."
+
+#. City planning and ambient bird settings.
+msgid "Adjacent road"
+msgstr "인접 도로 있음"
+
+#. City planning and ambient bird settings.
+msgid "No adjacent road"
+msgstr "인접 도로 없음"
+
+#. City planning and ambient bird settings.
+msgid "Adjacent rail track"
+msgstr "인접 철도 있음"
+
+#. City planning and ambient bird settings.
+msgid "No adjacent rail track"
+msgstr "인접 철도 없음"
+
+#. City planning and ambient bird settings.
+msgid "Adjacent subway line"
+msgstr "인접 지하철 노선 있음"
+
+#. City planning and ambient bird settings.
+msgid "No adjacent subway line"
+msgstr "인접 지하철 노선 없음"
+
+#. City planning and ambient bird settings.
+msgid "Tiles without transport access: %d / %d"
+msgstr "교통편이 없는 칸: %d / %d"
+
+#. City planning and ambient bird settings.
+msgid "Cursor tile only"
+msgstr "커서가 가리키는 칸만 표시"
+
+#. City planning and ambient bird settings.
+msgid "Salt water tiles: %d · Output with power: %d"
+msgstr "염수 칸: %d · 전력 공급 시 생산량: %d"
+
+#. City planning and ambient bird settings.
+msgid "Fresh water tiles: %d · Bonus with power: +%d"
+msgstr "담수 칸: %d · 전력 공급 시 추가 생산량: +%d"
+
+#. City planning and ambient bird settings.
+msgid "No coverage at this site"
+msgstr "이 위치에서는 서비스 제공 불가"
+
+#. City planning and ambient bird settings.
+msgid "Estimated coverage with power at current funding"
+msgstr "현재 예산에서 전력 공급 시 예상 서비스 범위"
+
+#. City planning and ambient bird settings.
+msgid "Potential influence on land value"
+msgstr "토지 가치에 영향을 줄 수 있는 범위"
+
 msgid " (oldest)"
 msgstr " (가장 오래됨)"
 
