@@ -43,9 +43,10 @@ func plant_choice() -> int:
 		var info := ToolCatalog.power_plant_details(tool)
 		# Compare the cost of the same four-by-four site, with a premium
 		# for pollution and a penalty for variable production in rain.
-		var output := info.output_mw
-		if tool == P.SOLAR:
-			output = output * 2 / 3
+		var output: int = ai.Resources.dependable(tool)
+		# Large sites consume 16 cells even at the minimum output.
+		if tool == P.SOLAR and ai.own != null and ai.own.engine.power_usage_percent > 96:
+			output = maxi(0, output - 16)
 		var value := output * 10000 / (price + 1000 + info.pollution * 20)
 		if value > score:
 			score = value
@@ -129,7 +130,11 @@ func supply() -> Dictionary:
 	var urgent := load_percent >= 97
 	if urgent:
 		ai.reason = "wait"
-	if city.funds() < ai.reserve() + 4000:
+	if not urgent and ai.developed > 80 and ai.day >= int(plan.get("source_due", 0)):
+		var small: Dictionary = ai.Resources.new(ai).alternatives()
+		if not small.is_empty():
+			return small
+	if city.funds() < ai.reserve() + 2000:
 		return {}
 	var tool := plant_choice()
 	if tool < 0:
@@ -217,6 +222,8 @@ func locate(group: int, tool: int) -> Dictionary:
 							link = source
 						slope_sites += 1
 					continue
+				if group == G.POWER and ai.day < int(plan.get("reassess", 0)) and ai.tile(p + Vector2i.ONE) == int(plan.get("declined_site", -1)):
+					continue
 				var score := suitability(p, width, group, tool)
 				if score > quality:
 					quality = score
@@ -267,6 +274,8 @@ func suitability(p: Vector2i, width: int, group: int, tool: int) -> int:
 		return 3 * layers.local_value("XCRM", centre) - layers.local_value("XPLC", centre) + residents + roads
 	if group == G.SERVICES and tool == CityToolIds.Services.FIRE_STATION:
 		return residents + roads - layers.local_value("XFIR", centre)
+	if group == G.SERVICES and tool == CityToolIds.Services.HOSPITAL:
+		return 6 * residents + 6 * roads + layers.local_value("XPOP", centre) - 2 * layers.local_value("XPLT", centre)
 	if group == G.WATER and tool == CityToolIds.Water.TREATMENT:
 		return layers.local_value("XPLT", centre) - residents * 6
 	if group == G.REWARDS and tool >= CityToolIds.Rewards.PLYMOUTH and tool < ExpandedRules.FIRST_TOOL:
@@ -400,6 +409,14 @@ func investment() -> Vector2i:
 				if city.funds() >= ai.reserve() + ExpandedRules.COSTS[kind] + 1000:
 					return Vector2i(G.REWARDS, ExpandedRules.FIRST_TOOL + kind)
 	if mature() and normal >= 10000:
+		if city.population() >= 500000 and ai.surplus >= 4000 and spare_records() > 10:
+			if ai.day >= int(plan.get("civic_due", 0)) and tiles(B.HOSPITAL) / 9 < maxi(1, normal / 6500):
+				return Vector2i(G.SERVICES, CityToolIds.Services.HOSPITAL)
+			if ai.day >= int(plan.get("leisure_due", 0)) and city.funds() >= ai.reserve() + 12000:
+				if not tiles(B.ZOO):
+					return Vector2i(G.RECREATION, CityToolIds.Recreation.ZOO)
+				if not tiles(B.STADIUM):
+					return Vector2i(G.RECREATION, CityToolIds.Recreation.STADIUM)
 		var coal := tiles(B.COAL_POWER) / 16
 		var fusion := tiles(B.FUSION_POWER) / 16
 		if coal > 3 and fusion == 0 and city.population() >= 300000 and ToolAvailability.is_available(city, G.POWER, P.FUSION):
@@ -479,6 +496,11 @@ func invest() -> Dictionary:
 		var rebuild: Dictionary = ai.Renewal.new(ai).retire(choice.y)
 		if not rebuild.is_empty():
 			return rebuild
+	if choice.x == G.SERVICES and choice.y == CityToolIds.Services.HOSPITAL:
+		var clinic: Dictionary = ai.Renewal.new(ai).prepare(choice.x, choice.y)
+		if not clinic.is_empty():
+			plan.civic_due = ai.day + 600
+			return clinic
 	if choice.x == G.SERVICES and choice.y == CityToolIds.Services.POLICE_STATION and city.population() >= 800000:
 		var patrol: Dictionary = ai.Renewal.new(ai).prepare(choice.x, choice.y)
 		if not patrol.is_empty():
@@ -487,7 +509,7 @@ func invest() -> Dictionary:
 			plan.civic_due = ai.day + 300
 			return {}
 		plan.patrol_due = ai.day + 1500
-	if choice.x == G.RECREATION and city.population() >= 4180000:
+	if choice.x == G.RECREATION and choice.y == CityToolIds.Recreation.BIG_PARK and city.population() >= 4180000:
 		plan.invest_due = ai.day + 120
 		return ai.Renewal.new(ai).prepare(choice.x, choice.y)
 	var order := locate(choice.x, choice.y)
@@ -645,6 +667,10 @@ func water_reserve() -> Dictionary:
 			return {}
 	elif plan.get("site_kind", -1) != G.WATER * 256 + CityToolIds.Water.PUMP:
 		return {}
+	if not scanning and ai.day >= int(plan.get("salt_due", 0)):
+		var source: Dictionary = ai.Resources.new(ai).coastal(false)
+		if not source.is_empty():
+			return source
 	var order := locate(G.WATER, CityToolIds.Water.PUMP)
 	if order.is_empty() and not plan.has("site_scan"):
 		plan.bank_due = ai.day + 300

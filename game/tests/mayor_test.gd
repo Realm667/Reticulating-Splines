@@ -110,6 +110,11 @@ func metropolitan_limits() -> void:
 			routes.append([65 * int(size) + 8 + 6 * y, 0, 9, 2, 0, CityToolIds.Group.COMMERCIAL, 0, 1, 0])
 		var plan := {"blocks": blocks, "routes": routes, "streets": streets}
 		check(CoopSession.Mayors.Planner.valid(JSON.parse_string(JSON.stringify(plan)), size), "large city checkpoint")
+		plan.satellite = int(streets[1]) - 4
+		check(CoopSession.Mayors.Planner.valid(JSON.parse_string(JSON.stringify(plan)), size), "satellite after JSON round trip")
+		plan.satellite += 1
+		check(not CoopSession.Mayors.Planner.valid(plan, size), "unknown satellite street")
+		plan.erase("satellite")
 		var renewal := {"rebuild": 5 * size + 8, "rebuild_due": 2000, "previous": CityToolIds.Group.POWER,
 			"new_kind": 256 * CityToolIds.Group.REWARDS + CityToolIds.Rewards.FOREST}
 		check(CoopSession.Mayors.Planner.valid(renewal, size), "replacement can resume")

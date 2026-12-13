@@ -39,6 +39,22 @@ func approach() -> Dictionary:
 	var count := 0
 	for i in range(cursor, stop):
 		var kind := city.buildings[i]
+		if kind >= B.DEVELOPED_FIRST and kind != B.WATER_PUMP and city.tile_flags[i] & 192 == 128 and ai.day >= int(plan.get("verify", 0)):
+			# Shared facilities can have over a hundred separate sites.
+			# Inspect a perimeter cell even if the RCI census is green.
+			var dark: Vector2i = ai.point(i)
+			for axis: Vector2i in DIR:
+				if not ai.clear_site(dark + axis, 1, 1, true):
+					continue
+				var connection := wire(dark)
+				plan.access_walk = i if connection.get("kind") == "land_buy" else (i + 1) % total
+				if not connection.is_empty():
+					return connection
+				count += 1
+				break
+			if count >= 3:
+				return {}
+			continue
 		if kind == B.WATER_PUMP and not city.tile_flags[i] & Sc2TileFlags.POWERED:
 			if ai.day >= int(plan.get("verify", 0)) and not plan.has("bank_site"):
 				plan.access_walk = (i + 1) % total
@@ -49,14 +65,14 @@ func approach() -> Dictionary:
 				return retire_pump(pump)
 			continue
 		var airport := kind in [B.CONTROL_TOWER_1, B.CONTROL_TOWER_2, B.RUNWAY, B.RUNWAY_CROSSING, B.AIRPORT_BUILDING_1, B.AIRPORT_BUILDING_2]
-		var civic := kind in [B.MUSEUM, B.LIBRARY, B.LLAMA_DOME, B.ZOO, B.COLLEGE, B.STADIUM, B.CITY_HALL, B.MAYOR_HOUSE]
+		var civic := kind in [B.MUSEUM, B.LIBRARY, B.LLAMA_DOME, B.HOSPITAL, B.MARINA, B.ZOO, B.COLLEGE, B.STADIUM, B.CITY_HALL, B.MAYOR_HOUSE]
 		if not civic and not airport and kind != B.CRANE and (kind < B.PLYMOUTH_ARCOLOGY or kind > B.LAUNCH_ARCOLOGY):
 			continue
 		var point: Vector2i = ai.point(i)
 		if not airport and (city.building_id(point.x - 1, point.y) == kind or city.building_id(point.x, point.y - 1) == kind):
 			continue
 		var width := 1 if airport or kind == B.CRANE else 4
-		if kind in [B.MUSEUM, B.CITY_HALL]:
+		if kind in [B.MUSEUM, B.CITY_HALL, B.HOSPITAL, B.MARINA]:
 			width = 3
 		elif kind in [B.MAYOR_HOUSE, B.LIBRARY]:
 			width = 2

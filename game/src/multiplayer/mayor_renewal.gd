@@ -94,7 +94,11 @@ func prepare(group: int, tool: int) -> Dictionary:
 		# Prefer low-value, underused or polluting sites. Keep dense
 		# employment and housing next to the busiest transit corridors.
 		var score := 1100 - value - 2 * people + pollution - city.traffic_density(centre.x, centre.y)
-		if group == G.SERVICES:
+		if group == G.SERVICES and tool == CityToolIds.Services.HOSPITAL:
+			score += 3 * people - 2 * pollution - 2 * city.traffic_density(centre.x, centre.y)
+			if category == 2 or not ai.Access.new(ai).accessible(start, width):
+				continue
+		elif group == G.SERVICES:
 			var strength := local_value("XPLC" if tool == CityToolIds.Services.POLICE_STATION else "XFIR", centre)
 			score += local_value("XCRM", centre) * 2 - strength * 2
 			if category == 2:

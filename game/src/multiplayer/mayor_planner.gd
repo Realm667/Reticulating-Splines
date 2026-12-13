@@ -3,6 +3,7 @@ extends RefCounted
 ## each turn. The checkpoint stores sites and deadlines, never pending edits.
 @warning_ignore_start("integer_division")
 
+const Resources = preload("res://src/multiplayer/mayor_resources.gd")
 const Frontier = preload("res://src/multiplayer/mayor_frontier.gd")
 const Access = preload("res://src/multiplayer/mayor_access.gd")
 const Transit = preload("res://src/multiplayer/mayor_transit.gd")
@@ -76,7 +77,7 @@ static func valid(value: Variant, size: int) -> bool:
 				return false
 		elif entry.x != town.x + 4 or absi(entry.y - town.y) > 24 or (entry.y >= town.y and entry.y < town.y + 8):
 			return false
-	if value.has("satellite") and (not CoopWorld.whole_number(value.satellite, 0, size * size - 1) or not value.has("streets") or int(value.satellite) + 4 not in value.streets):
+	if value.has("satellite") and (not CoopWorld.whole_number(value.satellite, 0, size * size - 1) or not value.get("streets") is Array or not value.streets.any(func(index: Variant) -> bool: return (index is float or index is int) and int(index) == int(value.satellite) + 4)):
 		return false
 	if value.has("passage"):
 		if not CoopWorld.whole_number(value.passage, 0, size * size - 1) or not CoopWorld.whole_number(value.get("exit_tile"), 0, size * size - 1):
@@ -96,7 +97,7 @@ static func valid(value: Variant, size: int) -> bool:
 			if choice % 256 != CityToolIds.Recreation.BIG_PARK:
 				return false
 		elif choice / 256 == G.SERVICES:
-			if choice % 256 not in [CityToolIds.Services.POLICE_STATION, CityToolIds.Services.FIRE_STATION]:
+			if choice % 256 not in [CityToolIds.Services.POLICE_STATION, CityToolIds.Services.FIRE_STATION, CityToolIds.Services.HOSPITAL]:
 				return false
 		elif choice / 256 != G.REWARDS or choice % 256 < CityToolIds.Rewards.PLYMOUTH or choice % 256 > 16:
 			return false
@@ -208,6 +209,10 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 			if not order.is_empty() or (plan.has("site_scan") and plan.get("site_kind", -1) == G.WATER * 256 + CityToolIds.Water.PUMP):
 				return order
 			if developed >= 250:
+				if sites.tiles(B.CRANE) and not sites.tiles(B.MARINA) and surplus >= 400 and city.funds() >= reserve() + 4500:
+					order = Resources.new(self).coastal(true)
+					if not order.is_empty():
+						return order
 				order = Access.new(self).check(sites)
 				if not order.is_empty():
 					return order
@@ -241,7 +246,11 @@ func military_offer() -> bool:
 	if city.funds() < RESERVE[level] * 2 or plan.has("full"):
 		return false
 	var report := BudgetReport.capture(city, BudgetPhase.funding_values(city), false)
-	if report.estimated_cash < 500 or city.document.misc_u32(Sc2MiscLayout.BONDS) > 0:
+	# A base can displace an entire neighbourhood. Require liquidity
+	# after near-term debt service and room for both future housing
+	# and industry even after accepting the offer.
+	var debt := city.document.misc_u32(Sc2MiscLayout.BONDS) * BondCommand.BOND_VALUE
+	if report.estimated_cash < 500 or city.funds() + report.estimated_cash * 4 < debt + RESERVE[level] * 3:
 		return false
 	var usable := 0
 	var total := 0
@@ -257,7 +266,7 @@ func military_offer() -> bool:
 				usable += 1
 	# Land bases require an eight-square plot. Leave capacity for
 	# large rewards, utility replacement and future neighbourhoods.
-	return usable * 16 >= 64 * 24 and usable * 4 > total
+	return usable * 16 >= 64 * 24 and usable * 4 > total and (not debt or usable * 16 >= 16384)
 
 
 func reserve() -> int:
@@ -1057,6 +1066,8 @@ func complete(command: Dictionary, result: Dictionary) -> void:
 			plan.rebuild_due = day
 		if command.get("group") == G.POWER and command.get("tool", 0) >= 2:
 			plan.site_scan = (int(plan.get("site_scan", 0)) + Sites.SLICE) % city.buildings.size()
+			plan.declined_site = tile(Vector2i(command.start[0], command.start[1]))
+			plan.reassess = day + 3000
 		if command.kind == "decision" and command.get("accept") == true:
 			plan.decline = 1
 			plan.next = day
