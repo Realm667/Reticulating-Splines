@@ -16,6 +16,7 @@ func _run() -> void:
 	assert(tab.building_mix_panel.get_parent() == tab.pages[-1])
 	tab.building_mix_panel.show_values({"enabled": true, "original_weight": 30})
 	_check_cloud_settings(tab)
+	_check_performance_indicator(tab)
 	var defaults := VisualEnhancementOptions.normalize({})
 	(tab.controls.tree_shadows_enabled as CheckBox).button_pressed = false
 	assert(not tab.selected_values().tree_shadows_enabled)
@@ -190,3 +191,43 @@ func _check_cloud_settings(tab: VisualEnhancementsTab) -> void:
 	(tab.controls.cloud_density as SpinBox).value = 15.0
 	assert(tab.selected_values().fog_density == 1.0 and tab.selected_values().cloud_density == 0.15)
 	tab.changed.disconnect(count_change)
+
+
+func _check_performance_indicator(tab: VisualEnhancementsTab) -> void:
+	tab._apply_preset(0)
+	assert(tab.performance_bar.value == 0.0, "Vanilla has no extra graphics load")
+	(tab.controls.tree_shadows_enabled as CheckBox).button_pressed = true
+	assert(tab.performance_bar.value == 0.0, "Shadows require enhanced forests")
+	(tab.controls.nature_forests_enabled as CheckBox).button_pressed = true
+	assert(tab.performance_bar.value > 0.0)
+	(tab.controls.nature_forests_enabled as CheckBox).button_pressed = false
+	var reflections := tab.controls.water_reflections as OptionButton
+	reflections.select(1)
+	reflections.item_selected.emit(1)
+	var reflection_cost := tab.performance_bar.value
+	assert(reflection_cost > 0.0)
+	(tab.controls.brightmaps as CheckBox).button_pressed = true
+	assert(tab.performance_bar.value == reflection_cost, "Inactive lighting adds no load")
+	(tab.controls.night_daytime_enabled as CheckBox).button_pressed = true
+	assert(tab.performance_bar.value > reflection_cost)
+	(tab.controls.tilt_shift_enabled as CheckBox).button_pressed = true
+	var with_blur := tab.performance_bar.value
+	(tab.controls.tilt_shift_strength as SpinBox).value = 0.0
+	assert(tab.performance_bar.value < with_blur, "Zero blur strength disables the blur pass")
+	tab._apply_preset(4)
+	assert(tab.performance_bar.value == 100.0)
+	var displayed_total := 0
+	for label: Label in tab.performance_labels.values():
+		displayed_total += int(label.text.trim_suffix("%"))
+	assert(displayed_total == 100, "The options add up to the displayed total")
+	var with_clouds := tab.performance_bar.value
+	(tab.controls.cloud_enabled as CheckBox).button_pressed = false
+	assert(tab.performance_bar.value < with_clouds)
+	for key in ["cloud_enabled", "cloud_shadow_strength", "fog_density"]:
+		assert(tab.performance_labels[key].text == "0%")
+	var fixed_fog := tab.selected_values()
+	fixed_fog.merge({"cloud_enabled": true, "cloud_mode": VisualEnhancementOptions.FIXED_FOG_MODE,
+		"weather_enabled": false}, true)
+	tab.show_values(fixed_fog)
+	assert(tab.performance_labels.cloud_enabled.text == "0%" and tab.performance_labels.cloud_shadow_strength.text == "0%")
+	assert(tab.performance_labels.fog_density.text != "0%")

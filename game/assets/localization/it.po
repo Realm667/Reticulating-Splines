@@ -42686,6 +42686,18 @@ msgstr "%d / %d strade"
 msgid "Figures appear on connected streets in the City view at 50% zoom or closer."
 msgstr "Le figure appaiono sulle strade collegate nella vista della città con uno zoom del 50% o superiore."
 
+#. Visual Enhancements performance estimate.
+msgid "Estimated graphics load"
+msgstr "Carico grafico stimato"
+
+#. Visual Enhancements performance estimate.
+msgid "Relative cost with all effects as 100%. Actual performance varies with the city, zoom and hardware."
+msgstr "Tutti gli effetti insieme corrispondono al 100%. Le prestazioni effettive dipendono dalla città, dallo zoom e dall’hardware."
+
+#. Visual Enhancements performance estimate.
+msgid "Adds up to %d%% to the estimated load."
+msgstr "Aggiunge fino al %d%% al carico stimato."
+
 #. Water supply map tooltip.
 msgid "Buildings add their own plumbing when they develop."
 msgstr "Gli edifici installano le loro tubature al momento della costruzione."

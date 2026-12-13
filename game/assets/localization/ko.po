@@ -12561,6 +12561,18 @@ msgstr "도로 %d / %d"
 msgid "Figures appear on connected streets in the City view at 50% zoom or closer."
 msgstr "시가지 보기에서 확대율이 50% 이상이면 연결된 도로에 차량과 보행자가 나타납니다."
 
+#. Visual Enhancements performance estimate.
+msgid "Estimated graphics load"
+msgstr "예상 그래픽 부하"
+
+#. Visual Enhancements performance estimate.
+msgid "Relative cost with all effects as 100%. Actual performance varies with the city, zoom and hardware."
+msgstr "모든 효과를 켰을 때의 부하를 100%로 표시합니다. 실제 성능은 도시, 확대 수준, 하드웨어에 따라 달라집니다."
+
+#. Visual Enhancements performance estimate.
+msgid "Adds up to %d%% to the estimated load."
+msgstr "예상 부하에 최대 %d%%를 더합니다."
+
 #. Water supply map tooltip.
 msgid "Buildings add their own plumbing when they develop."
 msgstr "건물이 들어설 때 자체 수도관이 설치됩니다."

@@ -89,6 +89,62 @@ const FIELDS := [
 const PRESET_NAMES := ["Vanilla SimCity 2000", "Lightweight", "Balanced", "Detailed", "Reticulated Splines Experience"]
 const PRESET_INDEPENDENT := ["tree_growth_enabled", "idle_saving_enabled", "speed_link", "pause_freezes", "brightmap_folder", "lut_path", "lut_folder"]
 
+## Reference shares of extra graphics work. The native frame comparison guides
+## the weight of the larger passes; rare and shared work has an estimated share.
+const PERFORMANCE_COSTS := {
+	"abandoned_enabled": 1, "artwork_color_enabled": 1, "map_strata_enabled": 1,
+	"water_depth_enabled": 1, "tilt_shift_enabled": 7, "tree_shadows_enabled": 3,
+	"nature_forests_enabled": 3, "nature_terrain_enabled": 3,
+	"disaster_enabled": 2, "disaster_crowds": 1, "disaster_dust": 1,
+	"disaster_blending": 1, "disaster_lights": 1,
+	"water_reflections": 18, "water_topography": 3, "water_waves_enabled": 2,
+	"cloud_enabled": 8, "fog_density": 6, "cloud_shadow_strength": 3,
+	"life_cars_enabled": 3, "life_people_enabled": 2,
+	"traffic_vehicles_enabled": 1, "traffic_shadows_enabled": 1,
+	"day_enabled": 1, "sunrise_enabled": 1, "sunset_enabled": 1,
+	"brightmaps": 5, "night_glow": 10, "night_ground": 5,
+	"season_enabled": 1, "season_water_strength": 1, "weather_enabled": 2,
+}
+const FIXED_FOG_MODE := 6
+
+
+## Estimate configured cost. Weather, hour, zoom and map contents determine
+## which effects actually run on any particular frame.
+static func performance_contributions(values: Dictionary) -> Dictionary:
+	var sunlight: bool = values.day_enabled and values.day_glow_intensity > 0.0
+	var lighting: bool = values.brightmaps and values.night_light_strength > 0.0 and (
+		(values.day_enabled and values.night_strength > 0.0) or values.night_daytime_enabled
+		or (values.weather_enabled and values.rain_lights_enabled and values.rain_light_strength > 0.0))
+	var disasters: bool = values.disaster_enabled and values.disaster_strength > 0.0
+	var fixed_fog: bool = values.cloud_mode == FIXED_FOG_MODE
+	var cloud_bodies: bool = values.cloud_enabled and not fixed_fog and (
+		values.cloud_density > 0.0 or values.weather_enabled)
+	var enabled := {
+		"abandoned_enabled": values.abandoned_enabled and values.abandoned_share > 0.0,
+		"artwork_color_enabled": values.artwork_color_enabled and values.artwork_color_strength > 0.0,
+		"tilt_shift_enabled": values.tilt_shift_enabled and values.tilt_shift_strength > 0.0,
+		"tree_shadows_enabled": values.nature_forests_enabled and values.tree_shadows_enabled,
+		"nature_terrain_enabled": values.nature_terrain_enabled and values.nature_terrain_strength > 0.0,
+		"disaster_enabled": disasters,
+		"disaster_crowds": disasters and values.disaster_crowds,
+		"disaster_dust": disasters and values.disaster_dust,
+		"disaster_lights": disasters and values.disaster_lights > 0.0,
+		"water_reflections": values.water_reflections != 0,
+		"cloud_enabled": cloud_bodies,
+		"fog_density": values.cloud_enabled and values.fog_density > 0.0 and (values.weather_enabled or fixed_fog),
+		"cloud_shadow_strength": cloud_bodies and values.cloud_shadow_strength > 0.0,
+		"sunrise_enabled": sunlight and values.sunrise_enabled and values.sunrise_strength > 0.0,
+		"sunset_enabled": sunlight and values.sunset_enabled and values.sunset_strength > 0.0,
+		"brightmaps": lighting,
+		"night_glow": lighting and values.night_glow > 0.0,
+		"night_ground": lighting and values.night_ground > 0.0,
+		"season_water_strength": values.season_enabled and values.season_water_strength > 0.0,
+	}
+	var result := {}
+	for key: String in PERFORMANCE_COSTS:
+		result[key] = PERFORMANCE_COSTS[key] if enabled.get(key, values[key]) else 0
+	return result
+
 
 ## Performance tiers enable progressively more rendering work. Simulation and
 ## user file locations are independent; no preset enables saved tree growth.

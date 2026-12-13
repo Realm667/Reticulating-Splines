@@ -120,6 +120,9 @@ var dependency_hints: Dictionary = {}
 var preset_selector: OptionButton
 var action_message: Label
 var last_values: Dictionary = {}
+var performance_bar: ProgressBar
+var performance_value: Label
+var performance_labels: Dictionary = {}
 
 
 func _ready() -> void:
@@ -150,9 +153,12 @@ func _ready() -> void:
 	page_scroll.follow_focus = true
 	page_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.add_child(page_scroll)
+	var page_margin := MarginContainer.new()
+	page_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page_margin.add_theme_constant_override("margin_right", 8)
+	page_scroll.add_child(page_margin)
 	var page_stack := VBoxContainer.new()
-	page_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	page_scroll.add_child(page_stack)
+	page_margin.add_child(page_stack)
 	var group := ButtonGroup.new()
 	var fields := {}
 	for field in VisualEnhancementOptions.FIELDS:
@@ -200,6 +206,7 @@ func _ready() -> void:
 	add_child(preset_selector)
 	action_message = _help("Presets change visual effects only. Tree growth and custom file paths stay unchanged.")
 	add_child(action_message)
+	_add_performance_footer()
 	select_category(0)
 	show_values({})
 
@@ -217,6 +224,41 @@ func _help(text: String) -> Label:
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.theme_type_variation = &"HelpLabel"
 	return label
+
+
+func _add_performance_footer() -> void:
+	add_child(HSeparator.new())
+	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 10)
+	add_child(footer)
+	var title := Label.new()
+	title.text = "Estimated graphics load"
+	footer.add_child(title)
+	performance_bar = ProgressBar.new()
+	performance_bar.show_percentage = false
+	performance_bar.custom_minimum_size = Vector2(48, 8)
+	performance_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	performance_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	performance_bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	performance_bar.tooltip_text = "Relative cost with all effects as 100%. Actual performance varies with the city, zoom and hardware."
+	footer.add_child(performance_bar)
+	performance_value = Label.new()
+	performance_value.custom_minimum_size.x = 52
+	performance_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	footer.add_child(performance_value)
+
+
+func _update_performance(values: Dictionary) -> void:
+	var total := 0
+	var contributions := VisualEnhancementOptions.performance_contributions(values)
+	for key: String in performance_labels:
+		var share: int = contributions[key]
+		var label: Label = performance_labels[key]
+		label.text = "%d%%" % share
+		label.tooltip_text = tr("Adds up to %d%% to the estimated load.") % VisualEnhancementOptions.PERFORMANCE_COSTS[key]
+		total += share
+	performance_bar.value = total
+	performance_value.text = "%d%%" % total
 
 
 func _add_button(parent: Node, text: String, action: Callable) -> void:
@@ -288,6 +330,16 @@ func _add_field(page: VBoxContainer, field: Array) -> void:
 		control.custom_minimum_size.x = 90
 	row.add_child(control)
 	controls[key] = control
+	if VisualEnhancementOptions.PERFORMANCE_COSTS.has(key):
+		var impact := Label.new()
+		impact.theme_type_variation = &"HelpLabel"
+		impact.custom_minimum_size.x = 38
+		impact.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		impact.mouse_filter = Control.MOUSE_FILTER_STOP
+		# The tooltip is already translated when the percentage is inserted.
+		impact.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		row.add_child(impact)
+		performance_labels[key] = impact
 	var hint := _help("")
 	hint.hide()
 	page.add_child(hint)
@@ -370,6 +422,7 @@ func _changed() -> void:
 
 func _update_availability() -> void:
 	var values := selected_values()
+	_update_performance(values)
 	var lighting: bool = values.day_enabled or values.night_daytime_enabled or (values.weather_enabled and values.rain_lights_enabled)
 	for key: String in controls:
 		var available := true
