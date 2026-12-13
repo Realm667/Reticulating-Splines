@@ -108,9 +108,13 @@ func locate(group: int, tool: int) -> Dictionary:
 	var seen := {}
 	var level_site := Vector2i(-1, -1)
 	var link := Vector2i.ZERO
+	var slope_sites := 0
+	var turn := int(plan.get("slope_turn", 0))
 	for index in range(cursor, stop):
 		var i := posmod(first + index, count)
 		if not (city.tile_flags[i] & Sc2TileFlags.POWERED):
+			continue
+		if group == G.REWARDS and tool in [5, 6, 7, 8] and not city.tile_flags[i] & Sc2TileFlags.WATERED:
 			continue
 		var source: Vector2i = ai.point(i)
 		for direction: Vector2i in RegionRules.DIRECTIONS:
@@ -135,9 +139,13 @@ func locate(group: int, tool: int) -> Dictionary:
 						quality = -1000000
 						continue
 				if not ai.clear_site(p, width, width):
-					if level_site.x < 0 and ai.clear_site(p, width, width, true):
-						level_site = p
-						link = source
+					if ai.clear_site(p, width, width, true):
+						# Rotate which of the uneven parcels gets the full
+						# terrain preview. Never stick to the first cliff.
+						if slope_sites <= turn or level_site.x < 0:
+							level_site = p
+							link = source
+						slope_sites += 1
 					continue
 				var score := suitability(p, width, group, tool)
 				if score > quality:
@@ -150,9 +158,12 @@ func locate(group: int, tool: int) -> Dictionary:
 	if level_site.x >= 0 and ai.day >= int(plan.get("grade_after", 0)):
 		var grade: Dictionary = ai.grade(level_site, width, link, width)
 		if not grade.is_empty():
+			if grade.get("kind") == "build":
+				plan.site_buy = ai.tile(level_site)
 			plan.site_scan = cursor
 			return grade
 	if stop == count:
+		plan.slope_turn = (turn + 1) % 40
 		plan.erase("site_scan")
 	else:
 		plan.site_scan = stop
@@ -265,7 +276,7 @@ func investment() -> Vector2i:
 			if city.document.misc_u32(Sc2MiscLayout.TREATMENT_SUFFICIENT) == 0 and tiles(B.WATER_TREATMENT) < ai.developed / 350:
 				return Vector2i(G.WATER, CityToolIds.Water.TREATMENT)
 			var issues := MayorApprovalPhase.complaint_weights(city)
-			if city.population() < 2000000 and ai.day >= int(plan.get("prison_due", 0)) and tiles(B.PRISON) == 0 and issues.size() == 7 and issues[2] > 12:
+			if city.population() < 1500000 and ai.day >= int(plan.get("prison_due", 0)) and tiles(B.PRISON) == 0 and issues.size() == 7 and issues[2] > 12:
 				return Vector2i(G.SERVICES, CityToolIds.Services.PRISON)
 			var patrols := tiles(B.POLICE_STATION) / 9
 			var demand := normal / 3000 + mini(100, city.population() / 52000 + maxi(0, int(plan.get("safety_trend", 0))))
@@ -277,7 +288,7 @@ func investment() -> Vector2i:
 			if demand and tiles(B.FIRE_STATION) / 9 < normal / 6000:
 				return Vector2i(G.SERVICES, CityToolIds.Services.FIRE_STATION)
 		if city.population() >= 4180000 and (int(plan.get("support", 0)) < 8550 or int(plan.get("smoke_trend", 0)) > 2 or spare_records() <= 4):
-			if ai.zones.z > 600 and workers(3) + workers(5) >= workers(1) + 200 and tiles(B.BIG_PARK) / 9 < 95:
+			if ai.zones.z > 540 and workers(3) + workers(5) >= workers(1) + 140 and tiles(B.BIG_PARK) / 9 < 95:
 				return Vector2i(G.RECREATION, CityToolIds.Recreation.BIG_PARK)
 			return Vector2i(-1, -1)
 		return Vector2i(G.REWARDS, arcology())
@@ -304,6 +315,10 @@ func invest() -> Dictionary:
 	if ai.day < int(plan.get("invest_due", 0)):
 		return {}
 	var choice := investment()
+	if plan.has("site_scan") and plan.has("site_kind"):
+		var key := int(plan.site_kind)
+		if key / 256 in [G.REWARDS, G.SERVICES, G.EDUCATION, G.RECREATION, G.PORTS] and ToolAvailability.is_available(city, key / 256, key % 256):
+			choice = Vector2i(key / 256, key % 256)
 	if choice.x < 0:
 		return {}
 	var entry := ToolCatalog.tool(choice.x, choice.y)
@@ -320,7 +335,7 @@ func invest() -> Dictionary:
 		var patrol: Dictionary = ai.Renewal.new(ai).prepare(choice.x, choice.y)
 		if not patrol.is_empty():
 			return patrol
-		if city.population() > 4100000 and ai.day < int(plan.get("patrol_due", 0)):
+		if city.population() > 4000000 and ai.day < int(plan.get("patrol_due", 0)):
 			plan.civic_due = ai.day + 300
 			return {}
 		plan.patrol_due = ai.day + 1500
@@ -442,7 +457,7 @@ func arcology() -> int:
 		var score := int(capacity[i]) * 1000 / price
 		if city.population() >= 500000 and count == 0:
 			score += 600
-		if city.population() >= 650000:
+		if city.population() >= 600000:
 			score += int(capacity[i]) / 40
 		if score > best:
 			chosen = tool
@@ -453,7 +468,8 @@ func arcology() -> int:
 func water_reserve() -> Dictionary:
 	if plan.has("bank_site"):
 		return finish_bank()
-	if ai.developed < 600 or ai.day < int(plan.get("bank_due", 0)) or city.funds() < ai.reserve() + 1800:
+	var scanning: bool = plan.has("site_scan") and plan.get("site_kind", -1) == G.WATER * 256 + CityToolIds.Water.PUMP
+	if not scanning and (ai.developed < 600 or ai.day < int(plan.get("bank_due", 0)) or city.funds() < ai.reserve() + 1800):
 		return {}
 	if not plan.has("site_buy") and not plan.has("site_scan"):
 		# Newly zoned tiles can be unwatered until the next network pass.
@@ -469,7 +485,7 @@ func water_reserve() -> Dictionary:
 		return {}
 	var order := locate(G.WATER, CityToolIds.Water.PUMP)
 	if order.is_empty() and not plan.has("site_scan"):
-		plan.bank_due = ai.day + 60
+		plan.bank_due = ai.day + 300
 	return order
 
 
@@ -519,4 +535,51 @@ func reconnect() -> Dictionary:
 			if edit.ok and PowerPhase.run(copy, SimRandom.new(1)).ok and copy.tile_flags[dark] & Sc2TileFlags.POWERED:
 				plan.tie_due = ai.day + 20
 				return ai.build(G.POWER, P.WIRES, p)
+	return {}
+
+
+# An airport, power station or arcology can touch a live conductor
+# without its internal pipes reaching the pumped network. Search one
+# band at a time for the shortest feasible independent supply.
+func water_link() -> Dictionary:
+	if ai.day < int(plan.get("pipe_due", 0)) or city.funds() < ai.reserve() + 300:
+		return {}
+	var total := city.buildings.size()
+	var cursor := clampi(int(plan.get("pipe_walk", 0)), 0, total - 1)
+	var end := mini(total, cursor + SLICE)
+	plan.pipe_walk = end % total
+	plan.pipe_due = ai.day + (600 if end == total else 15)
+	var flags := city.tile_flags
+	var tried := 0
+	for i in range(cursor, end):
+		if city.buildings[i] < B.DEVELOPED_FIRST or flags[i] & Sc2TileFlags.WATERED or not flags[i] & Sc2TileFlags.PIPED:
+			continue
+		var p: Vector2i = ai.point(i)
+		for step: Vector2i in RegionRules.DIRECTIONS:
+			var start := p + step
+			var index: int = ai.tile(start)
+			if index < 0 or flags[index] & Sc2TileFlags.PIPED:
+				continue
+			for length in range(2, 8):
+				var q := p + step * length
+				var j: int = ai.tile(q)
+				if j < 0:
+					break
+				if not flags[j] & Sc2TileFlags.PIPED:
+					continue
+				if not flags[j] & Sc2TileFlags.WATERED:
+					break
+				var copy := CityState.copy_for_edit(city)
+				var order := NetworkCommand.apply(copy, G.WATER, 0, start, q - step, -1, 0)
+				if order.ok and not order.stopped_early and WaterPhase.run(copy).ok and copy.tile_flags[i] & Sc2TileFlags.WATERED:
+					var action: Dictionary = ai.build(G.WATER, 0, start, q - step)
+					if not action.is_empty():
+						if action.kind == "land_buy":
+							plan.pipe_walk = i
+						return action
+				tried += 1
+				if tried >= 2:
+					plan.pipe_walk = (i + 1) % total
+					return {}
+				break
 	return {}

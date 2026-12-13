@@ -157,8 +157,12 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 	if developed > 75 and plan.has("blocks") and not plan.blocks.is_empty() and plan.blocks.back()[Districts.FINISHED]:
 		if not plan.has("routes") or plan.routes.is_empty() or plan.routes.back()[Corridors.DONE]:
 			var sites := Sites.new(self)
+			if developed > 600:
+				var tie := sites.water_link()
+				if not tie.is_empty():
+					return tie
 			var order := sites.water_reserve()
-			if not order.is_empty():
+			if not order.is_empty() or (plan.has("site_scan") and plan.get("site_kind", -1) == G.WATER * 256 + CityToolIds.Water.PUMP):
 				return order
 			order = sites.freight()
 			if not order.is_empty():
@@ -257,6 +261,8 @@ func finance(annual: bool) -> Dictionary:
 		var value := tax if index < 3 else (85 if crisis else 100)
 		if mature and index < 3:
 			value = (5 if index == 0 else 7) if city.population() < 2000000 else (1 if index == 0 else 5)
+			if city.population() >= 3800000 and city.funds() >= reserve() + 30000 and surplus > 5000:
+				value = 0 if index == 0 else 6
 		elif index == 2 and goal == "endless" and tax == 5 and city.rci_demand().z < 0:
 			value = 3
 		changed = changed or rates[index] != value

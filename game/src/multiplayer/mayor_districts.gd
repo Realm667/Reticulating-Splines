@@ -128,7 +128,7 @@ func grow(rush: bool) -> Dictionary:
 	# suit a centre, shorter ones fit the edge of a hill or an inlet.
 	if plan.has("outskirts"):
 		return outskirts(rush)
-	if plan.has("full") and ai.developed > 600 and ai.day >= int(plan.get("hub_due", 0)):
+	if plan.has("full") and ai.developed > 50 and ai.day >= int(plan.get("hub_due", 0)):
 		var extension := frontage(rush)
 		if not extension.is_empty() or plan.has("hub_scan"):
 			return extension
@@ -180,7 +180,7 @@ func grow(rush: bool) -> Dictionary:
 					var finish: Vector2i = start + step * int(length) + normal * 7
 					candidates.append(Rect2i(start.min(finish), (start - finish).abs() + Vector2i.ONE))
 	var regular := candidates.size()
-	if ai.owner != 0 and level > 1 and plan.has("full") and ai.city.funds() >= 2 * ai.RESERVE[level]:
+	if level > 1 and plan.has("full") and ai.city.funds() >= 2 * ai.RESERVE[level]:
 		for row: Array in section:
 			if int(row[FRONTAGE]):
 				continue
@@ -459,6 +459,7 @@ func frontage(rush: bool) -> Dictionary:
 	var feed := -1
 	var score := 0
 	var tested := 0
+	var hills: Array[Rect2i] = []
 	for i in range(cursor, stop):
 		if not (city.tile_flags[i] & Sc2TileFlags.POWERED):
 			continue
@@ -466,18 +467,20 @@ func frontage(rush: bool) -> Dictionary:
 		for direction: Vector2i in DIRECTIONS:
 			var start := source + direction
 			var inside := start + direction
-			if not ai.clear_site(inside, 1, 1):
+			if not ai.clear_site(inside, 1, 1, true):
 				continue
 			var along := Vector2i(absi(direction.y), absi(direction.x))
 			if not ai.road_at(start) and not ai.road_at(start + along) and not ai.road_at(start - along):
 				continue
-			for length in [7, 5]:
-				for shift in [1, 3, 4]:
+			for length in [7, 5, 4]:
+				for shift in [1, 2, 3, 4]:
 					var a: Vector2i = start - along * int(shift)
 					var b: Vector2i = a + along * int(length) + direction * int(length)
 					var area := Rect2i(a.min(b), (a - b).abs() + Vector2i.ONE)
 					var lots := area.grow(-1)
 					if not ai.clear_site(lots.position, lots.size.x, lots.size.y):
+						if ai.day >= int(plan.get("grade_after", 0)) and ai.surplus > 150:
+							hills.append(area)
 						continue
 					var result := evaluate(area)
 					if result.x > score:
@@ -499,6 +502,11 @@ func frontage(rush: bool) -> Dictionary:
 			plan.walk = 0
 			plan.front = 0
 			return repair()
+	if not hills.is_empty():
+		var grade := extend_terrace(hills)
+		if not grade.is_empty():
+			plan.hub_scan = cursor
+			return grade
 	if stop == count:
 		plan.erase("hub_scan")
 		plan.hub_due = ai.day + 600

@@ -150,6 +150,9 @@ func candidates() -> Array[Vector2i]:
 	# of the street is already against a cliff.
 	for row: Array in routes:
 		var s := Strip.new(row, city.map_size)
+		if plan.has("full") and ai.developed < 1200:
+			for k in range(1, s.length - 1):
+				result.append(s.lot(k, 0))
 		if s.length > s.bend + 4:
 			result.append(s.lot(s.length - 1, 0))
 	return result
@@ -213,7 +216,7 @@ func search(rush: bool) -> Dictionary:
 	# A more distant slope can also move during levelling. Try a short
 	# alternative if the best estimate fails the actual tool preview.
 	options.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0] if a[0] != b[0] else a[2] < b[2])
-	for i in mini(options.size(), 3):
+	for i in mini(options.size(), 4):
 		var best: Array = options[i][1]
 		var prepare := prepare_site(Strip.new(best, city.map_size))
 		if prepare.is_empty():
@@ -230,7 +233,7 @@ func search(rush: bool) -> Dictionary:
 	if stop < anchors.size():
 		plan.route_scan = stop
 		plan.next = ai.day
-	elif attempt < 6 and routes.size() < 7:
+	elif attempt < 6 and (routes.size() < 7 or (plan.has("full") and ai.developed < 1200)):
 		plan.route_scan = 0
 		plan.climb = attempt + 1
 		plan.next = ai.day

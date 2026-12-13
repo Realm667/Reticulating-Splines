@@ -74,6 +74,15 @@ func prepare(group: int, tool: int) -> Dictionary:
 		if not city.is_powered(feed.x, feed.y) or not city.is_piped(feed.x, feed.y):
 			continue
 		var start := (feed - Vector2i.ONE * (width / 2)).clamp(area.position, area.end - Vector2i.ONE * width)
+		if group in [G.RECREATION, G.SERVICES]:
+			# Put parks on the far side of the block. The feed itself
+			# often carries electricity through to the next district.
+			var turn := int(plan.get("corner", 0)) % 5
+			if turn < 4:
+				var span := area.size - Vector2i.ONE * width
+				start = area.position + Vector2i(span.x if turn & 1 else 0, span.y if turn & 2 else 0)
+			if start.x < 0 or ai.tile(start) == int(plan.get("avoid_site", -1)):
+				continue
 		if not construction_site(start, width):
 			continue
 		var centre := start + Vector2i.ONE * (width / 2)
@@ -99,9 +108,14 @@ func prepare(group: int, tool: int) -> Dictionary:
 			corner = start
 			old = int(row[D.USE])
 	plan.renew_walk = end % maxi(1, blocks.size())
+	if end == blocks.size():
+		plan.corner = (int(plan.get("corner", 0)) + 1) % 5
 	if best < 0:
 		return {}
-	return replace(corner, group, tool, old)
+	var action := replace(corner, group, tool, old)
+	if action.is_empty():
+		plan.avoid_site = ai.tile(corner)
+	return action
 
 
 func replace(p: Vector2i, group: int, tool: int, old: int) -> Dictionary:
@@ -137,10 +151,17 @@ func replace(p: Vector2i, group: int, tool: int, old: int) -> Dictionary:
 		return {}
 	# The power tally only includes components reached from a plant.
 	# Compare flags as well, so an island cannot vanish from both totals.
-	for i in city.tile_flags.size():
-		if city.tile_flags[i] & Sc2TileFlags.POWERED and not copy.tile_flags[i] & Sc2TileFlags.POWERED:
-			if not bounds.has_point(ai.point(i)):
-				return {}
+	# Any new island borders the cleared site or a changed neighbour
+	# (including the rest of a demolished multi-tile RCI building).
+	var flags := city.tile_flags
+	var after := copy.tile_flags
+	for x in range(maxi(0, p.x - 3), mini(city.map_size, p.x + width + 3)):
+		for y in range(maxi(0, p.y - 3), mini(city.map_size, p.y + width + 3)):
+			var i := city.index_of(x, y)
+			if flags[i] & Sc2TileFlags.POWERED and not after[i] & Sc2TileFlags.POWERED and not bounds.has_point(Vector2i(x, y)):
+				if copy.buildings[i] != city.buildings[i]:
+					continue
+				return bypass(copy, Vector2i(x, y), bounds)
 	var order: Dictionary = ai.build(G.BULLDOZER, 0, p, p + Vector2i.ONE * (width - 1))
 	if order.get("kind") != "build":
 		return {}
@@ -254,4 +275,27 @@ func upgrade() -> Dictionary:
 			return {}
 		return {"kind": "upgrade", "start": [p.x, p.y], "finish": [p.x, p.y],
 			"identity": info.identity, "level": info.level}
+	return {}
+
+
+# Reroute the load before demolition through a second crossing if it
+# would leave a neighbouring district without a feed.
+func bypass(after: CityState, dark: Vector2i, bounds: Rect2i) -> Dictionary:
+	for step: Vector2i in RegionRules.DIRECTIONS:
+		for distance in range(1, 8):
+			var p := dark + step * distance
+			var i: int = ai.tile(p)
+			if i < 0 or bounds.has_point(p):
+				break
+			if after.tile_flags[i] & Sc2TileFlags.POWERABLE:
+				continue
+			if city.buildings[i] not in [B.ROAD_STRAIGHT_1, B.ROAD_STRAIGHT_2] or (ai.owner and ai.world.owners[i] != ai.owner):
+				break
+			if not after.is_powered(p.x + step.x, p.y + step.y):
+				break
+			var test := NetworkCommand.apply(after, G.POWER, P.WIRES, p, p, -1, 0)
+			if test.ok and PowerPhase.run(after, SimRandom.new(1)).ok and after.is_powered(dark.x, dark.y):
+				plan.renew_due = ai.day + 30
+				return ai.build(G.POWER, P.WIRES, p)
+			return {}
 	return {}
