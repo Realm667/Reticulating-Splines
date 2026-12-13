@@ -38,6 +38,8 @@ func refresh() -> void:
 		map.layers.data_key_origin(), Vector2(320, 174 if map.data_view_mode == CityViewMode.Mode.HEIGHT else 96))
 	position = area.position
 	size = area.size
+	var available := map.camera._camera_rect().end - area.position - Vector2(8, 8)
+	scale = Vector2.ONE if has_trip else Vector2.ONE * clampf(minf(available.x / size.x, available.y / size.y), 0.1, 1.0)
 	_content.size = size
 	_content.queue_redraw()
 

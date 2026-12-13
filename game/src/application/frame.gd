@@ -185,6 +185,7 @@ func consume_simulation_result(result: SimulationTickResult) -> void:
 			app.simulation_state.simulation_map_dirty = true
 
 	if ran_days:
+		app.city_workspace.refresh_comparison(true)
 		app.interface.refresh_details()
 		app.debug_tools.on_days_completed()
 	elif not result.disaster_results.is_empty():

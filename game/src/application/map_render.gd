@@ -23,6 +23,7 @@ func _init(application: CityApplication) -> void:
 
 
 func refresh_map(force := true) -> void:
+	app.city_workspace.refresh_comparison()
 	app.visual_preparation.select_direction()
 	if app.visual_preparation.busy:
 		app.visual_preparation.refresh()
@@ -226,6 +227,7 @@ func close_region_cache() -> void:
 
 
 func refresh_region_map(force: bool, dirty := Rect2i()) -> void:
+	app.city_workspace.refresh_comparison()
 	var prepared := (app.visual_preparation.ready or app.visual_preparation.busy) and app.view_state.overlay_mode == CityViewMode.Mode.CITY
 	var switched_bank := false
 	# Prepared banks belong to the surface view. Reconfiguring one for pipes

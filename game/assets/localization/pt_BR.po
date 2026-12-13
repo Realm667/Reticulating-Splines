@@ -34417,3 +34417,18 @@ msgstr "Densidade de árvores: %d%%"
 #. Terrain editor and height map.
 msgid "Water at or above sea level"
 msgstr "Água no nível do mar ou acima"
+
+#. Supplementary Reticulating Splines translation
+#: game/src/ui/shell/city_menu_bar.gd
+msgid "Compare Views (A/B)"
+msgstr "Comparar visualizações (A/B)"
+
+#. Supplementary Reticulating Splines translation
+#: game/src/view/city_map_comparison.gd
+msgid "Comparison view (B)"
+msgstr "Visualização de comparação (B)"
+
+#. Supplementary Reticulating Splines translation
+#: game/src/view/city_map_comparison.gd
+msgid "Could not display the comparison view."
+msgstr "Não foi possível exibir a visualização de comparação."

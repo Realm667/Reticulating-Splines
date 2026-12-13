@@ -179,6 +179,11 @@ func on_view_menu(id: int) -> void:
 	match id:
 		MENU_VIEW_CITY_MAP:
 			app.reports.city_map.open_window()
+		CityMenuBarView.MENU_VIEW_COMPARISON:
+			if app.document_state.city != null:
+				app.city_workspace.toggle_comparison(app)
+				var popup := app.view_menu.get_popup()
+				popup.set_item_checked(popup.get_item_index(id), app.city_workspace.comparison != null)
 		MENU_VIEW_BUILDINGS:
 			set_surface_visibility(not bool(app.view_state.surface_visibility.buildings), "buildings")
 		MENU_VIEW_NETWORKS:
@@ -317,8 +322,8 @@ func _sync_view_controls() -> void:
 func _rebuild_view_layer_menu(underground_active: bool) -> void:
 	var popup := app.view_menu.get_popup()
 
-	# keep the view items, the zones view and the separator after them
-	while popup.item_count > CityViewMode.DISPLAY_MODES.size() + 3:
+	var layer_start := popup.get_item_index(CityMenuBarView.MENU_VIEW_LAYER_SEPARATOR) + 1
+	while popup.item_count > layer_start:
 		popup.remove_item(popup.item_count - 1)
 
 	if underground_active:

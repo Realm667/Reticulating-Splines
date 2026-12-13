@@ -12604,3 +12604,18 @@ msgstr "나무 밀도: %d%%"
 #. Terrain editor and height map.
 msgid "Water at or above sea level"
 msgstr "해수면과 같거나 높은 물"
+
+#. Supplementary Reticulating Splines translation
+#: game/src/ui/shell/city_menu_bar.gd
+msgid "Compare Views (A/B)"
+msgstr "보기 비교 (A/B)"
+
+#. Supplementary Reticulating Splines translation
+#: game/src/view/city_map_comparison.gd
+msgid "Comparison view (B)"
+msgstr "비교 보기 (B)"
+
+#. Supplementary Reticulating Splines translation
+#: game/src/view/city_map_comparison.gd
+msgid "Could not display the comparison view."
+msgstr "비교 보기를 표시할 수 없습니다."

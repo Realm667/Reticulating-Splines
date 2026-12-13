@@ -10,6 +10,7 @@ const COMPACT_SHADER := preload("res://src/view/map/palette_cycle_compact.gdshad
 const WATER_SCALE_TOP := 96
 
 var map: CityMapControl
+var data_key_position := Vector2.INF
 # the price label draws above the network preview layer, not under it
 var price_layer: Node2D
 # the selection preview, bulldozer and trip routes draw above the map's own commands
@@ -272,6 +273,8 @@ func _draw_scale_labels(canvas: Control, font: Font, font_size: int, ink: Color,
 
 
 func data_key_origin() -> Vector2:
+	if data_key_position.is_finite():
+		return data_key_position
 	# match trip query: anchor inside the map area, clear of the sidebar
 	var workspace := map.get_parent()
 	while workspace != null and not workspace.has_node("Page/Content/MapSpace"):

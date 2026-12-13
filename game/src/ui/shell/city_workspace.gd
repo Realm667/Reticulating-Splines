@@ -6,6 +6,7 @@ var menu_bar: CityMenuBar
 var toolbar: CityToolbar
 var map_view: CityMapControl
 var status_bar: CityStatusBar
+var comparison: CityMapComparison
 @onready var map_background: CityMapBackground = $Background
 var _palette_scroll: ScrollContainer
 var _dock_scroll: ScrollContainer
@@ -68,17 +69,44 @@ func set_editor_controls_visible(value: bool) -> void:
 	_sync_dos_scrolls()
 
 
+func toggle_comparison(app: CityApplication) -> void:
+	if comparison == null:
+		comparison = CityMapComparison.new()
+		comparison.app = app
+		$LiveCity.add_child(comparison)
+	else:
+		$LiveCity.remove_child(comparison)
+		comparison.queue_free()
+		comparison = null
+	_sync_camera_rect()
+	app.camera_input.update_zoom_controls(map_view.zoom_percent())
+
+
+func refresh_comparison(data_only := false) -> void:
+	if comparison != null and (not data_only or CityViewMode.is_data(comparison.mode)):
+		comparison.refresh_pending = true
+
+
 func _sync_map_rect() -> void:
-	map_view.position = Vector2.ZERO
-	map_view.size = size
+	_sync_camera_rect()
 
 
 func _sync_camera_rect() -> void:
 	var map_space: Control = $Page/Content/MapSpace
-	map_view.camera_view_rect = (
-		Rect2(map_space.global_position - map_view.global_position, map_space.size)
-		if $Page.visible else Rect2()
-	)
+	var area := Rect2(map_space.global_position - global_position, map_space.size)
+	var split: bool = comparison != null and $Page.visible and area.size.x >= 2.0
+	var divider := size.x
+	if split:
+		area.size.x = floorf(area.size.x * 0.5)
+		divider = area.end.x
+	map_view.size = Vector2(divider, size.y)
+	map_view.camera_view_rect = area if $Page.visible else Rect2()
+	if comparison != null:
+		comparison.visible = split
+		if split:
+			comparison.position.x = divider
+			comparison.size = Vector2(size.x - divider, size.y)
+			comparison.set_camera_area(Rect2(Vector2(0, area.position.y), area.size))
 
 
 func _sync_classic_layout() -> void:
@@ -166,8 +194,7 @@ func _sync_dos_scrolls() -> void:
 	if not active:
 		return
 	syncing_scrolls = true
-	var area: Rect2 = $Page/Content/MapSpace.get_global_rect()
-	area.position -= global_position
+	var area := map_view.camera_view_rect
 	dos_hscroll.position = Vector2(area.position.x, area.end.y - 16)
 	dos_hscroll.size = Vector2(maxf(16, area.size.x - 16), 16)
 	dos_vscroll.position = Vector2(area.end.x - 16, area.position.y)

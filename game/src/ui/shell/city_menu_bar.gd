@@ -51,6 +51,8 @@ const MENU_VIEW_VEHICLES := 0x8109
 const MENU_VIEW_DATA_SEPARATOR := 0x810a
 const MENU_VIEW_SUBWAYS := 0x810b
 const MENU_VIEW_TUNNELS := 0x810c
+const MENU_VIEW_COMPARISON := 0x810d
+const MENU_VIEW_LAYER_SEPARATOR := 0x810e
 const MENU_SCURK_PLACE_PRINT := 0x8200
 # the name of each disaster type. the debug tools list all of them
 const DISASTER_ITEMS := [
@@ -178,6 +180,7 @@ func _ready() -> void:
 	data_view_items.append(["Zones", MENU_VIEW_ZONES])
 
 	view_menu = _add_menu(menu_row, "View", view_items, _on_view_menu)
+	view_menu.get_popup().add_check_item("Compare Views (A/B)", MENU_VIEW_COMPARISON)
 	view_menu.get_popup().add_separator("", MENU_VIEW_DATA_SEPARATOR)
 	data_view_items.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for item in data_view_items:
@@ -187,7 +190,7 @@ func _ready() -> void:
 		var item_index := view_menu.get_popup().get_item_index(view_id)
 		view_menu.get_popup().set_item_as_radio_checkable(item_index, true)
 
-	view_menu.get_popup().add_separator()
+	view_menu.get_popup().add_separator("", MENU_VIEW_LAYER_SEPARATOR)
 
 	for view_item in [
 		["Show Buildings", MENU_VIEW_BUILDINGS],

@@ -172,8 +172,65 @@ func check_ui() -> void:
 		main.view_state.overlay_mode == CityViewMode.Mode.CITY and main.map_view.data_view_mesh == null,
 		"Construction restores city view",
 	)
+	await _check_comparison(main, doc)
 	main.queue_free()
 	await process_frame
+
+
+func _check_comparison(main: CityApplication, doc: Sc2File) -> void:
+	var before := DocumentState.capture(doc)
+	var primary := main.map_view
+	var full_size := primary.size
+	var popup := main.view_menu.get_popup()
+	var menu_id := CityMenuBar.MENU_VIEW_COMPARISON
+	popup.id_pressed.emit(menu_id)
+	var comparison := main.city_workspace.comparison
+	var secondary := comparison._map
+	var deadline := Time.get_ticks_msec() + 5000
+	while comparison._cache == null or not comparison._cache.covered() or not secondary.visible:
+		if Time.get_ticks_msec() >= deadline:
+			break
+		await process_frame
+	check(secondary.visible and comparison._cache != null and comparison._cache.covered() and secondary.base_palette_lookup_all,
+		"Comparison opens a second underground rendering")
+	check(primary.get_rect().end.x == comparison.position.x and comparison.get_rect().end.x == full_size.x,
+		"Comparison lays out two adjacent map panes")
+	check(is_equal_approx(primary.camera_view_rect.size.x, secondary.camera_view_rect.size.x),
+		"Both cameras show equal-width areas of the city")
+
+	for mode in CityViewMode.DATA_MODES:
+		var index := comparison._selector.get_item_index(mode)
+		comparison._selector.select(index)
+		comparison._selector.item_selected.emit(index)
+		await process_frame
+		await process_frame
+		check(secondary.data_view_mode == mode and secondary.data_view_mesh != null,
+			"Comparison can select data mode %d" % mode)
+	check(main.view_state.overlay_mode == CityViewMode.Mode.CITY and not secondary.edit_enabled,
+		"Comparison mode changes leave the editable city view selected")
+	check(DocumentState.capture(doc) == before, "Comparison preserves city bytes")
+
+	primary.zoom_factor = 1.0
+	primary.camera._on_resized()
+	primary.camera.pan_screen(Vector2(35, 18))
+	check(secondary.source_center.is_equal_approx(primary.source_center), "Both cameras follow a pan")
+	check(primary.zoom_in(), "Comparison fixture can start an animated zoom")
+	primary.camera.advance_zoom(0.06)
+	check(is_equal_approx(primary.camera._view_scale(), secondary.camera._view_scale()),
+		"Both cameras share the intermediate zoom scale")
+	check(secondary.source_center.is_equal_approx(primary.source_center), "Both cameras share the zoom anchor")
+	primary.camera.advance_zoom(1.0)
+
+	main.menus.select_view(CityViewMode.Mode.CRIME)
+	main.camera_input.rotate_city(false)
+	await process_frame
+	await process_frame
+	check(secondary.city.compass_rotation() == primary.city.compass_rotation(),
+		"Comparison follows the map rotation")
+	check(secondary.source_center.is_equal_approx(primary.source_center), "Both cameras share the rotated center")
+	popup.id_pressed.emit(menu_id)
+	check(main.city_workspace.comparison == null and primary.size.is_equal_approx(full_size),
+		"Closing comparison restores the full-width map")
 
 
 func _check_water_tooltips() -> void:
