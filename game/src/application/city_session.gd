@@ -73,6 +73,7 @@ func activate_document(
 	app.current_tool.select_tool_group(CityToolIds.Group.CENTERING)
 	app.view_state.overlay_mode = CityViewMode.Mode.CITY
 	document_state.current_document = document
+	app.visual_environment.set_city_biome(CityBiome.read(document))
 	# a large city computes its snapshot while it loads
 	document_state.saved_city_snapshot = content_snapshot if not content_snapshot.is_empty() else document.content_snapshot()
 	var facility_repair := FacilityRecordRepair.apply(app.document_state.city)

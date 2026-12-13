@@ -601,8 +601,10 @@ func purchase_designed_terrain(candidate: Sc2File) -> void:
 		app.interface.show_error(tr(result.error))
 		app.knowledge.region_tip("mp_equity")
 		return
+	var id := RegionRules.key(_purchase_position)
+	CityBiome.assign_new_city(staged.documents[id], app.city_dialogs.new_city_dialog.setup_options().biome)
 	var path: String = app.document_state.current_save_path
-	if not _activate_staged(staged, RegionRules.key(_purchase_position), path, not path.is_empty(), true):
+	if not _activate_staged(staged, id, path, not path.is_empty(), true):
 		return
 	_finish_terrain_design()
 	app.knowledge.region_tip("mp_administration")

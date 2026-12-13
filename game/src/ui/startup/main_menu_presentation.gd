@@ -30,6 +30,7 @@ func _init(parent: Control, city: CityState, controller: GameSpeedController,
 	else:
 		app.asset_state.small_medium_sprites = graphics
 	app.preferences.visual_enhancements = options.duplicate()
+	app.visual_environment.biome = int(options.get("preview_biome", 0))
 	app.visual_environment.reload_brightmaps(false)
 	map = CityMapControl.new()
 	map.name = "MenuCityView"
@@ -67,6 +68,7 @@ static func copy_graphics(source: Sc2SpriteArchive) -> Sc2SpriteArchive:
 	copy.visual_nature.assign(source.visual_nature)
 	copy.visual_nature_masks.assign(source.visual_nature_masks)
 	copy.visual_nature_enabled = source.visual_nature_enabled
+	copy.visual_biome = source.visual_biome
 	copy.visual_terrain_enabled = source.visual_terrain_enabled
 	copy.visual_revision = source.visual_revision
 	copy.water_reflections = source.water_reflections

@@ -215,6 +215,7 @@ func begin() -> void:
 		archive.visual_nature = original.visual_nature
 		archive.visual_nature_masks = original.visual_nature_masks
 		archive.visual_nature_enabled = original.visual_nature_enabled
+		archive.visual_biome = original.visual_biome
 		archive.visual_tree_shadows_enabled = original.visual_tree_shadows_enabled
 		archive.visual_terrain_enabled = original.visual_terrain_enabled
 		archive.visual_revision = original.visual_revision

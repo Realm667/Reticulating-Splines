@@ -13,6 +13,16 @@ func _run() -> void:
 	root.add_child(app)
 	await process_frame
 	app.set_process(false)
+	var example: Sc2File = Sc2xDocument.create_empty(64, "Biome").document
+	assert(ExpandedRules.enable(example).is_empty())
+	assert(CityBiome.read(example) == 0)
+	for kind in range(1, 4):
+		CityBiome.assign_new_city(example, kind)
+		var loaded := Sc2File.new()
+		assert(loaded.parse(example.serialize().data))
+		assert(CityBiome.read(loaded) == kind)
+	example.sc2x_extra_entries[CityBiome.ENTRY] = "unknown".to_ascii_buffer()
+	assert(CityBiome.read(example) == 0)
 	var dialog := app.city_dialogs.new_city_dialog
 	dialog.reset_fields("Test Mayor")
 	assert(not dialog.setup_options().expanded)

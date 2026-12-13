@@ -13144,3 +13144,27 @@ msgstr ""
 #. City reports and local SCURK recovery.
 msgid "Invalid · %s"
 msgstr ""
+
+#. Landscape appearance in the Expanded tab.
+msgid "Biome"
+msgstr ""
+
+#. Landscape appearance in the Expanded tab.
+msgid "Standard"
+msgstr ""
+
+#. Landscape appearance in the Expanded tab.
+msgid "Granite coast"
+msgstr ""
+
+#. Landscape appearance in the Expanded tab.
+msgid "Dry highlands"
+msgstr ""
+
+#. Landscape appearance in the Expanded tab.
+msgid "Boreal forest"
+msgstr ""
+
+#. Landscape appearance in the Expanded tab.
+msgid "Changes the landscape’s appearance only. Seasons and lighting still apply."
+msgstr ""

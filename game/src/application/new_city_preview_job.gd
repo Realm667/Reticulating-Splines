@@ -10,6 +10,7 @@ var view_size := CityIsometricRenderer.VIEW_SMALL
 var maximum_size := Vector2i.ZERO
 var region_boundaries := PackedInt32Array()
 var visual_options: Dictionary = {}
+var biome := 0
 var visual_sprites: Sc2SpriteArchive
 var visual_image: Image
 var visual_data: Dictionary = {}
@@ -39,10 +40,12 @@ func _generate(
 	sprites: Sc2SpriteArchive,
 ) -> NewCityTerrainSession.PreviewResult:
 	if not visual_options.is_empty():
-		CityNatureArtwork.prepare(visual_sprites, palette)
-		visual_sprites.visual_seasons.merge(visual_sprites.visual_nature_masks)
-		visual_sprites.visual_nature_enabled = true
-		visual_sprites.visual_terrain_enabled = true
+		visual_options["preview_biome"] = biome
+		CitySeasonColors.prepare(visual_sprites, palette, biome)
+		CityNatureArtwork.prepare(visual_sprites, palette, null, biome)
+		visual_sprites.visual_seasons.merge(visual_sprites.visual_nature_masks, true)
+		visual_sprites.visual_nature_enabled = visual_options.nature_forests_enabled
+		visual_sprites.visual_terrain_enabled = visual_options.nature_terrain_enabled
 		visual_sprites.water_reflections = true
 		visual_sprites.water_indices = CityWaterLayer.blue_indices(palette)
 	var result := session.generate_preview(options, true, region_boundaries)
@@ -74,7 +77,7 @@ func _generate(
 		var elevation := CityTerrainElevation.new()
 		elevation.range_for(result.city)
 		visual_data = {"seasons": seasons, "elevation": elevation}
-	result.minimap_image = NewCityPreviewArtwork.minimap(result.city)
+	result.minimap_image = NewCityPreviewArtwork.minimap(result.city, biome)
 	_progress(1.0)
 
 	return result

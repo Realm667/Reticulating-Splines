@@ -78,6 +78,15 @@ func schedule_new_city_preview(_value: Variant = null) -> void:
 		app.city_dialogs.new_city_dialog.invalidate()
 
 
+func refresh_biome_preview() -> void:
+	var dialog := app.city_dialogs.new_city_dialog
+	if not dialog.candidate_valid or app.new_city_state.preview_job != null:
+		return
+	# Reuse the current candidate's two starting seeds. Only the explicit
+	# Regenerate Terrain action may advance the player's preview sequence.
+	_generate_new_city_preview(false)
+
+
 func make_new_city_preview() -> void:
 	if app.new_city_state.preview_job != null:
 		return
@@ -98,6 +107,7 @@ func _generate_new_city_preview(advance_seed: bool) -> bool:
 		return false
 
 	app.new_city_state.preview_job = NewCityPreviewJob.new()
+	app.new_city_state.preview_job.biome = app.city_dialogs.new_city_dialog.setup_options().biome
 	app.new_city_state.preview_job.visual_options = NewCityPreviewPresentation.options(app.preferences.visual_enhancements)
 	app.new_city_state.preview_job.revision = app.city_dialogs.new_city_dialog.generation_revision
 	var terrain := app.city_dialogs.new_city_dialog.terrain_options()
@@ -237,6 +247,7 @@ func create_new_city_unchecked() -> void:
 		if not expanded_error.is_empty():
 			app.interface.show_error(tr(expanded_error))
 			return
+		CityBiome.assign_new_city(document, setup.biome)
 	app.city_session.activate_document(
 		document,
 		null,

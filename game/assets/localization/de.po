@@ -31673,3 +31673,27 @@ msgstr "Fehlt · %s"
 #. City reports and local SCURK recovery.
 msgid "Invalid · %s"
 msgstr "Ungültig · %s"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Biome"
+msgstr "Biom"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Standard"
+msgstr "Standard"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Granite coast"
+msgstr "Granitküste"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Dry highlands"
+msgstr "Trockenes Hochland"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Boreal forest"
+msgstr "Borealer Wald"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Changes the landscape’s appearance only. Seasons and lighting still apply."
+msgstr "Ändert nur das Aussehen der Landschaft. Jahreszeiten und Beleuchtung bleiben wirksam."

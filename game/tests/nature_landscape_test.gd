@@ -87,5 +87,49 @@ func _run() -> void:
 		archive.visual_terrain_enabled = false
 		archive.visual_revision += 1
 	assert(DocumentState.capture(city.document) == before, "Nature rendering changed city data or RNG")
+	_check_biomes(pack.large_sprites, pack.palette)
 	print("PASS: bounded forest artwork, density, clearings, masks, cache reuse, classic restoration and unchanged city")
 	quit()
+
+
+func _check_biomes(archive: Sc2SpriteArchive, palette: Sc2Palette) -> void:
+	var original := archive.find_sprite(1006)
+	var id := CityNatureArtwork.sprite_id(2, 5, 0, 0)
+	var original_pixels := archive.find_sprite(id).decode_indices().pixels
+	var silhouettes := {}
+	for kind in range(1, 4):
+		CitySeasonColors.prepare(archive, palette, kind)
+		CityNatureArtwork.prepare(archive, palette, null, kind)
+		assert(archive.find_sprite(1006) == original)
+		assert(archive.visual_seasons.has(1006))
+		var pixels := archive.find_sprite(id).decode_indices().pixels
+		assert(pixels != original_pixels)
+		silhouettes[pixels] = true
+	assert(silhouettes.size() == 3)
+	# Front lawns behind paved paths and the small rear lawns of original houses.
+	for house in range(1116, 1124):
+		var entry := archive.find_sprite(house)
+		var pixels := entry.decode_indices().pixels
+		var mask: Image = archive.visual_seasons[house]
+		var green := 0
+		var tinted := 0
+		for at in pixels.size():
+			if pixels[at] < 0:
+				continue
+			var color := palette.color(pixels[at])
+			if color.g > 0.14 and color.g > color.r * 1.4 and color.g > color.b * 1.35:
+				green += 1
+				tinted += int(mask.get_pixel(at % entry.width, at / entry.width).g > 0.4)
+		assert(green > 0 and tinted >= green * 0.90, str(house, " lawn coverage: ", tinted, "/", green))
+	var lawn := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	var indices := PackedInt32Array()
+	indices.resize(256)
+	indices.fill(-1)
+	var green := CityNatureArtwork._nearest(palette, Color(0.02, 0.72, 0))
+	for row in [2, 12, 13, 14, 15]:
+		indices[row * 16 + 8] = green
+	CitySeasonColors._mark_lawn(lawn, indices, palette)
+	assert(lawn.get_pixel(8, 2).a == 0 and lawn.get_pixel(8, 12).g > 0.4)
+	CitySeasonColors.prepare(archive, palette)
+	CityNatureArtwork.prepare(archive, palette)
+	assert(archive.find_sprite(id).decode_indices().pixels == original_pixels)

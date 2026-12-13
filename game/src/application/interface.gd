@@ -132,6 +132,7 @@ func build_interface(original_assets: OriginalGameAssets) -> void:
 	app.city_dialogs.new_city_dialog.cancel_requested.connect(app.new_city.cancel_new_city)
 	app.city_dialogs.new_city_dialog.build_requested.connect(app.new_city.create_new_city)
 	app.city_dialogs.new_city_dialog.preview_requested.connect(app.new_city.schedule_new_city_preview)
+	app.city_dialogs.new_city_dialog.biome_changed.connect(app.new_city.refresh_biome_preview)
 	app.city_dialogs.new_city_dialog.terrain_regeneration_requested.connect(app.new_city.make_new_city_preview)
 	app.city_dialogs.sign_dialog.confirmed.connect(app.query_choices.commit_sign)
 	app.city_dialogs.sign_dialog.canceled.connect(app.query_choices.cancel_sign)

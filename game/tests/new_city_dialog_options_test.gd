@@ -12,6 +12,7 @@ func _run() -> void:
 	dialog.reset_fields("Test Mayor")
 	dialog.preview_requested.connect(func() -> void: preview_requests += 1)
 	assert(dialog.rules_tabs.current_tab == 0 and not dialog.setup_options().expanded)
+	assert(not dialog.biome_input.visible and dialog.setup_options().biome == 0)
 	assert(dialog.classic_size.visible and not dialog.size_input.visible and not dialog.game_type_input.visible)
 	assert(not dialog.mayor_name_input.visible)
 	var terrain := dialog.terrain_options()
@@ -29,6 +30,9 @@ func _run() -> void:
 	dialog.difficulty_input.select(2)
 	dialog.rules_tabs.current_tab = 1
 	assert(dialog.setup_options().expanded and dialog.size_input.visible and dialog.game_type_input.visible)
+	assert(dialog.biome_input.visible and dialog.biome_input.item_count == 4)
+	dialog.biome_input.select(CityBiome.Kind.GRANITE)
+	assert(dialog.setup_options().biome == CityBiome.Kind.GRANITE)
 	assert(dialog.mayor_name_input.visible and not dialog.classic_size.visible)
 	for index in dialog.size_input.item_count:
 		assert(dialog.size_input.get_item_id(index) >= 128 and not dialog.size_input.is_item_disabled(index))
@@ -50,6 +54,7 @@ func _run() -> void:
 	assert(dialog.region_edge() == 3)
 	dialog.rules_tabs.current_tab = 0
 	assert(dialog.region_edge() == 0 and not dialog.region_size_input.visible)
+	assert(not dialog.biome_input.visible and dialog.setup_options().biome == 0)
 	assert(dialog.terrain_options().hills == 7 and dialog.terrain_options().features == ["bay"])
 	assert(not dialog.river_input.disabled)
 	dialog.rules_tabs.current_tab = 1
@@ -57,6 +62,7 @@ func _run() -> void:
 	assert(terrain.size == 256 and terrain.hills == 11 and terrain.water == 13 and terrain.trees == 21)
 	assert(terrain.features == ["branch", "bay"], "Each tab retains its terrain settings")
 	assert(dialog.region_edge() == 0, "Returning to Expanded does not silently found a region")
+	assert(dialog.setup_options().biome == CityBiome.Kind.GRANITE)
 	var setup := dialog.setup_options()
 	assert(setup.city_name == "Test City" and setup.mayor_name == "Test Mayor")
 	assert(setup.starting_year == 2050 and setup.difficulty == 3)

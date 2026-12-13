@@ -5,6 +5,7 @@ extends RefCounted
 var app: CityApplication
 var phase := 0.5
 var season_phase := 1.0
+var biome := 0
 const SHARED_OPTIONS := ["tree_growth_enabled", "day_enabled", "day_mode", "day_seconds", "day_hour",
 	"season_enabled", "season_mode", "season_seconds", "season_fixed", "season_transition",
 	"weather_enabled", "weather_mode", "weather_fixed", "weather_seconds", "weather_transition",
@@ -115,6 +116,15 @@ func _authored_visuals() -> VisualArtwork:
 	return source.assets.visual_artwork if source != null and source.assets != null else null
 
 
+func set_city_biome(value: int) -> void:
+	if biome == value:
+		return
+	biome = value
+	reload_brightmaps(false)
+	if app.map_view != null:
+		app.map_view.layers._visual_materials.clear()
+
+
 func reload_brightmaps(refresh := true) -> void:
 	if refresh and app.main_menu != null:
 		app.main_menu.city_background.reload_visual_assets()
@@ -124,10 +134,7 @@ func reload_brightmaps(refresh := true) -> void:
 			CityBrightmaps.load_archive(archive, app.preferences.visual_enhancements.brightmap_folder, pair[1])
 			if app.asset_state.palette != null:
 				CityDispatchLights.prepare(archive, app.asset_state.palette)
-				CitySeasonColors.prepare(archive, app.asset_state.palette)
-				if app.preferences.visual_enhancements.nature_forests_enabled or app.preferences.visual_enhancements.nature_terrain_enabled:
-					CityNatureArtwork.prepare(archive, app.asset_state.palette, _authored_visuals())
-					archive.visual_seasons.merge(archive.visual_nature_masks, true)
+				CitySeasonColors.prepare(archive, app.asset_state.palette, biome)
 			archive.visual_revision += 1
 	_configure_water(app.preferences.visual_enhancements, refresh)
 	_configure_nature(app.preferences.visual_enhancements, refresh)
@@ -152,7 +159,7 @@ func _configure_nature(options: Dictionary, refresh := true) -> void:
 		if archive == null or app.asset_state.palette == null:
 			continue
 		if options.nature_forests_enabled or options.nature_terrain_enabled:
-			CityNatureArtwork.prepare(archive, app.asset_state.palette, _authored_visuals())
+			CityNatureArtwork.prepare(archive, app.asset_state.palette, _authored_visuals(), biome)
 			archive.visual_seasons.merge(archive.visual_nature_masks, true)
 		if archive.visual_nature_enabled != options.nature_forests_enabled or archive.visual_terrain_enabled != options.nature_terrain_enabled \
 				or archive.visual_tree_shadows_enabled != options.tree_shadows_enabled:
@@ -259,6 +266,7 @@ func process(delta: float) -> void:
 	# Artificial light never changes daylight, grading or simulation weather.
 	night = artificial_light_level(options, ambient_night, weather.rain, clouds.precipitation_readiness) if active else 0.0
 	var parameters := {
+		"environment_biome": biome if surface_active else 0,
 		"artwork_color_strength": options.artwork_color_strength if surface_active and options.artwork_color_enabled else 0.0,
 		"map_strata_enabled": surface_active and options.map_strata_enabled,
 		"map_edge_size": float(city.map_size) if city != null else 128.0,

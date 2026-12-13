@@ -4,6 +4,7 @@ extends ColorRect
 signal cancel_requested
 signal build_requested
 signal preview_requested
+signal biome_changed
 signal terrain_regeneration_requested
 
 const NewCity = preload("res://src/model/new_city_setup.gd")
@@ -43,6 +44,8 @@ const FEATURE_TOOLTIPS := {
 
 var city_name_input: LineEdit
 var rules_tabs: TabBar
+var biome_input := OptionButton.new()
+var biome_label := Label.new()
 var rules_description: Label
 var classic_size: Label
 var _active_rules := -1
@@ -225,6 +228,7 @@ func reset_fields(default_mayor: String) -> void:
 	clear_preview()
 	_terrain_settings = [NewTerrain.Options.new(), NewTerrain.Options.new()]
 	_active_rules = -1
+	biome_input.select(0)
 	_multiplayer_setup = false
 	rules_tabs.set_tab_disabled(0, false)
 	rules_tabs.set_block_signals(true)
@@ -326,6 +330,16 @@ func focus_city_name() -> void:
 
 
 func _build_region_fields() -> void:
+	var terrain_fields := $Center/NewCityDialog/Content/Body/Columns/Fields/TerrainFields
+	biome_label.text = "Biome"
+	biome_input.tooltip_text = "Changes the landscape’s appearance only. Seasons and lighting still apply."
+	for i in CityBiome.TITLES.size():
+		biome_input.add_item(CityBiome.TITLES[i], i)
+	biome_input.item_selected.connect(func(_index: int) -> void: biome_changed.emit())
+	terrain_fields.add_child(biome_label)
+	terrain_fields.add_child(biome_input)
+	terrain_fields.move_child(biome_label, 0)
+	terrain_fields.move_child(biome_input, 1)
 	var fields := city_name_input.get_parent().get_parent()
 	var label := Label.new()
 	label.text = "Game type"
@@ -382,6 +396,8 @@ func _rules_changed(index: int) -> void:
 		feature_inputs[key].set_pressed_no_signal(key in terrain.features)
 		feature_inputs[key].visible = true
 	size_input.visible = expanded
+	biome_label.visible = expanded
+	biome_input.visible = expanded
 	classic_size.visible = not expanded
 	$Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures.visible = expanded
 	preview_view.get_parent().custom_minimum_size.y = 272 if expanded else 320
@@ -427,6 +443,7 @@ func set_multiplayer_setup(value: bool, region_campaign := false) -> void:
 func setup_options() -> SetupOptions:
 	var options := SetupOptions.new()
 	options.expanded = _active_rules == 1
+	options.biome = biome_input.get_selected_id() if options.expanded else CityBiome.Kind.STANDARD
 	options.city_name = city_name_input.text
 	options.mayor_name = mayor_name_input.text
 	options.difficulty = difficulty_input.get_selected_id()
@@ -653,6 +670,7 @@ func _compact_feature_rows() -> void:
 
 class SetupOptions extends RefCounted:
 	var expanded := false
+	var biome := 0
 	var city_name := ""
 	var mayor_name := ""
 	var difficulty := 0

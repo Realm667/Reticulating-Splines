@@ -12813,3 +12813,27 @@ msgstr "누락 · %s"
 #. City reports and local SCURK recovery.
 msgid "Invalid · %s"
 msgstr "잘못됨 · %s"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Biome"
+msgstr "생물 군계"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Standard"
+msgstr "기본"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Granite coast"
+msgstr "화강암 해안"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Dry highlands"
+msgstr "건조 고원"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Boreal forest"
+msgstr "북방림"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Changes the landscape’s appearance only. Seasons and lighting still apply."
+msgstr "풍경의 모습만 바뀝니다. 계절과 조명 효과는 그대로 적용됩니다."

@@ -42,9 +42,19 @@ static func preview_palette(source: Sc2Palette) -> Sc2Palette:
 	return result
 
 
-static func minimap(city: CityState) -> Image:
-	# Bounded topographic overview, using the same summer greens and cool
-	# water family as the enhanced landscape instead of palette neon colors.
+static func minimap(city: CityState, biome := 0) -> Image:
+	# Water, lowlands, high ground and the two ends of the forest ramp.
+	var colors: Array = [
+		["3f7586", "889267", "c4c0a1", "41684b", "698259"],
+		["3f7f8a", "636851", "a7a38f", "29433a", "526649"],
+		["58a997", "be9c5e", "d68e5c", "6a6437", "888445"],
+		["447f7c", "577649", "919885", "153d36", "32624c"],
+	][biome]
+	var water := Color(colors[0])
+	var low := Color(colors[1])
+	var high := Color(colors[2])
+	var pine := Color(colors[3])
+	var grove := Color(colors[4])
 	var edge := mini(city.map_size, 512)
 	var image := Image.create(edge, edge, false, Image.FORMAT_RGB8)
 	for y in edge:
@@ -53,11 +63,11 @@ static func minimap(city: CityState) -> Image:
 			var tile_x := mini(city.map_size - 1, int((x + 0.5) * city.map_size / edge))
 			var index := tile_y * city.map_size + tile_x
 			var height := city.land_altitude(tile_x, tile_y)
-			var color := Color("3f7586")
+			var color := water
 			if not city.is_water(tile_x, tile_y):
-				color = Color("889267").lerp(Color("c4c0a1"), clampf(height / 31.0, 0, 1))
+				color = low.lerp(high, clampf(height / 31.0, 0, 1))
 				if city.buildings[index] >= 6 and city.buildings[index] <= 13:
-					color = Color("41684b").lerp(Color("698259"), (city.buildings[index] - 6) / 7.0)
+					color = pine.lerp(grove, (city.buildings[index] - 6) / 7.0)
 				var slope := height - city.land_altitude(maxi(0, tile_x - 1), maxi(0, tile_y - 1))
 				color = color.lightened(minf(slope * 0.055, 0.2)) if slope > 0 else color.darkened(minf(-slope * 0.055, 0.2))
 			image.set_pixel(x, y, color)

@@ -42938,3 +42938,27 @@ msgstr "Mancante · %s"
 #. City reports and local SCURK recovery.
 msgid "Invalid · %s"
 msgstr "Non valido · %s"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Biome"
+msgstr "Bioma"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Standard"
+msgstr "Standard"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Granite coast"
+msgstr "Costa granitica"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Dry highlands"
+msgstr "Altopiano arido"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Boreal forest"
+msgstr "Foresta boreale"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Changes the landscape’s appearance only. Seasons and lighting still apply."
+msgstr "Cambia solo l’aspetto del paesaggio. Le stagioni e l’illuminazione restano attive."

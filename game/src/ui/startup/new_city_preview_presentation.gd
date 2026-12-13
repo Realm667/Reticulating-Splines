@@ -9,7 +9,7 @@ var palette_frame := -1
 
 static func options(saved: Dictionary) -> Dictionary:
 	var result := saved.duplicate(true)
-	result.merge({"nature_forests_enabled": true, "nature_terrain_enabled": true,
+	result.merge({"nature_forests_enabled": saved.get("nature_forests_enabled", true), "nature_terrain_enabled": saved.get("nature_terrain_enabled", true),
 		"water_reflections": 1, "water_waves_enabled": true, "disaster_blending": true,
 		"season_enabled": true, "season_mode": 2, "season_fixed": 1,
 		"day_enabled": false, "weather_enabled": false, "cloud_enabled": false,

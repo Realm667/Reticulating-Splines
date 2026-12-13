@@ -5,7 +5,7 @@ extends RefCounted
 
 @warning_ignore_start("integer_division")
 
-static func prepare(archive: Sc2SpriteArchive, palette: Sc2Palette) -> void:
+static func prepare(archive: Sc2SpriteArchive, palette: Sc2Palette, biome := 0) -> void:
 	archive.visual_seasons.clear()
 	var soil_indices: Dictionary[int, bool] = {}
 	# Zone ground contains both soil and saturated zoning marks. Match the
@@ -30,11 +30,18 @@ static func prepare(archive: Sc2SpriteArchive, palette: Sc2Palette) -> void:
 		var ground := (offset >= 256 and offset <= 268) or (offset >= 270 and offset <= 283) or (offset >= 285 and offset <= 290)
 		var zone_ground := offset >= 291 and offset <= 299
 		var ramp_ground := offset >= BuildingTileIds.HIGHWAY_ONRAMP_1 and offset <= BuildingTileIds.HIGHWAY_ONRAMP_4
-		if not trees and not ground and not zone_ground and not ramp_ground and not power_warning and not water_side and not land_side and not waterfront:
+		var parcel := biome != 0 and (offset == BuildingTileIds.SMALL_PARK or (offset >= 112 and offset <= 255))
+		if not parcel and not trees and not ground and not zone_ground and not ramp_ground and not power_warning and not water_side and not land_side and not waterfront:
 			continue
 		var entry := archive.find_sprite(id)
 		var pixels := entry.decode_indices().pixels
 		var image := Image.create(entry.width, entry.height, false, Image.FORMAT_RGBA8)
+		if parcel:
+			_mark_lawn(image, pixels, palette)
+			if not waterfront:
+				if not image.is_invisible():
+					archive.visual_seasons[id] = image
+				continue
 		if land_side:
 			# Keep the material tag in transparent texels too: filtered artwork
 			# may cover them at fractional zoom. Alpha still follows the sprite.
@@ -59,6 +66,9 @@ static func prepare(archive: Sc2SpriteArchive, palette: Sc2Palette) -> void:
 				# shades (including imported variants), not only the animated ramp.
 				# Never replace blue pixels globally across unrelated buildings.
 				image.set_pixel(at % entry.width, at / entry.width, Color(0, 0, 0.6, 1))
+			elif biome != 0 and offset > 256 and offset <= 268:
+				var rock := color.g < color.r * 0.76 or (absf(color.g - color.r) < 0.04 and color.b > 0.1)
+				image.set_pixel(at % entry.width, at / entry.width, Color(0, 1, 0, 0.55 if rock else 0.92))
 			elif foliage or soil or power_warning:
 				image.set_pixel(at % entry.width, at / entry.width, Color(float(foliage), float(soil), float(power_warning), 1))
 			if offset > 256 and offset <= 268:
@@ -71,6 +81,45 @@ static func prepare(archive: Sc2SpriteArchive, palette: Sc2Palette) -> void:
 					image.set_pixelv(point, mark)
 		if not image.is_invisible():
 			archive.visual_seasons[id] = image
+
+
+## Only contiguous lawn pixels on the ground diamond may take the biome
+## palette. Avoid isolated signage, roof colors and cycling indices.
+static func _mark_lawn(image: Image, pixels: PackedInt32Array, palette: Sc2Palette) -> void:
+	var w := image.get_width()
+	var h := image.get_height()
+	var candidates := PackedByteArray()
+	candidates.resize(pixels.size())
+	var queue := PackedInt32Array()
+	for x in w:
+		var inset := absi(2 * x + 1 - w) / 4
+		var bottom := h - 1 - inset
+		var top := maxi(0, h - w / 2 + inset - 1)
+		for y in range(top, mini(h, bottom + 1)):
+			var at := y * w + x
+			var index := pixels[at]
+			if index < 0 or index >= 170:
+				continue
+			var color := palette.color(index)
+			if color.g < 0.14 or color.g < color.r * 1.4 or color.g < color.b * 1.35:
+				continue
+			candidates[at] = 1
+			# Sidewalks can separate front gardens from the outer grass
+			# strip. Back gardens instead meet the far edge of the lot.
+			if y >= bottom - maxi(1, w / 10) or (h >= w / 2 and y <= top + 1):
+				queue.append(at)
+	var cursor := 0
+	while cursor < queue.size():
+		var at := queue[cursor]
+		cursor += 1
+		if not candidates[at]:
+			continue
+		candidates[at] = 0
+		var x := at % w
+		image.set_pixel(x, at / w, Color(0, 0.45, 0, 1))
+		for next in [at - w, at + w, at - 1, at + 1]:
+			if next >= 0 and next < pixels.size() and candidates[next] and absi(next % w - x) <= 1:
+				queue.append(next)
 
 
 static func _is_soil(color: Color) -> bool:

@@ -1,4 +1,6 @@
 uniform bool environment_enabled = false;
+// 0 original, 1 granite coast, 2 dry highlands, 3 boreal forest.
+uniform int environment_biome = 0;
 uniform vec3 environment_tint = vec3(1.0);
 uniform float environment_saturation = 1.0;
 uniform float environment_night = 0.0;
@@ -115,6 +117,25 @@ vec3 season_color(vec3 base, vec2 uv) {
 	vec4 mask = environment_season_sample(uv);
 	float amount = clamp((mask.r + mask.g) * mask.a, 0.0, 1.0);
 	if (amount <= 0.0) { return base; }
+	if (environment_biome != 0) {
+		// Grade in the same display space as the palette. Evergreen needles
+		// retain color in autumn. Bare stone receives less frost than grass.
+		vec3 c = environment_lut_linear_canvas ? lut_srgb(base) : base;
+		bool needles = mask.r > 0.5 && environment_biome != 2;
+		bool rock = mask.g > 0.5 && mask.a < 0.7;
+		bool dry = environment_biome == 2;
+		float tone = dot(c, vec3(0.30, 0.59, 0.11));
+		vec3 fresh = c * (dry ? vec3(0.90, 1.13, 0.92) : vec3(1.03, 1.16, 0.99));
+		vec3 fall = needles ? c * vec3(1.12, 0.98, 0.88) : mix(c, vec3(0.80, 0.53, 0.23) * (tone + 0.43), dry ? 0.50 : 0.65);
+		vec3 snow = vec3(0.86, 0.92, 0.97) * (0.53 + tone * 0.72);
+		vec3 cold = mix(c * vec3(0.78, 0.88, 0.98), snow, needles ? 0.42 : (dry ? 0.48 : 0.84));
+		vec3 result = fresh * environment_seasons.x + c * environment_seasons.y
+			+ fall * environment_seasons.z + cold * environment_seasons.w;
+		result = mix(result, snow, environment_frost * (needles ? 0.66 : 1.0));
+		result = mix(c, result, rock ? 0.28 : 1.0);
+		if (environment_lut_linear_canvas) { result = lut_linear(result); }
+		return lut_four(1, result, environment_season_lut_weights, environment_season_lut_strength);
+	}
 	float shade = dot(base, vec3(0.2126, 0.7152, 0.0722));
 	vec3 spring = mix(vec3(0.49, 0.59, 0.29), vec3(0.34, 0.72, 0.16), mask.r) * (0.35 + shade);
 	vec3 autumn = mix(vec3(0.65, 0.43, 0.23), mix(vec3(0.86, 0.42, 0.12), vec3(0.71, 0.57, 0.18), base.g), mask.r) * (0.35 + shade);

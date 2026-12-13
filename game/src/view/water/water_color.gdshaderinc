@@ -22,6 +22,18 @@ vec3 water_depth_color(vec3 original, float depth, float coast) {
 }
 
 vec3 water_season_color(vec3 base) {
+	if (environment_biome != 0) {
+		vec3 source_rgb = environment_lut_linear_canvas ? lut_srgb(base) : base;
+		vec3 shore = environment_biome == 1 ? vec3(63.0, 127.0, 138.0)
+			: (environment_biome == 2 ? vec3(88.0, 169.0, 151.0) : vec3(68.0, 127.0, 124.0));
+		vec3 deep = environment_biome == 1 ? vec3(35.0, 77.0, 101.0)
+			: (environment_biome == 2 ? vec3(35.0, 97.0, 121.0) : vec3(35.0, 63.0, 90.0));
+		float value = dot(source_rgb, vec3(0.14, 0.49, 0.37));
+		vec3 water = mix(deep, shore, smoothstep(0.20, 0.49, value)) / 255.0;
+		water *= 0.87 + value * 0.38;
+		water = mix(water, source_rgb, smoothstep(0.60, 0.90, value));
+		base = environment_lut_linear_canvas ? lut_linear(water) : water;
+	}
 	if (!environment_enabled || water_season_strength <= 0.0) { return base; }
 	vec3 input_color = environment_lut_linear_canvas ? lut_srgb(base) : base;
 	float blue = max(input_color.b - min(input_color.r, input_color.g), 0.0);

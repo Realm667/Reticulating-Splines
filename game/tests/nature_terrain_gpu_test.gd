@@ -130,11 +130,58 @@ func _run() -> void:
 	material.set_shader_parameter("environment_enabled", false)
 	await RenderingServer.frame_post_draw
 	assert(viewport.get_texture().get_image().get_data() == summer.get_data(), "Seasons off did not restore the nature artwork")
+	await _check_biomes(viewport, material, mask, summer)
 	viewport.queue_free()
 	await process_frame
 	print("PASS: native GPU terrain masks, quiet patches, stationary texture, all tree species and terrain in four seasons, field edges and exact off state")
 	await _check_tree_shadow()
 	quit()
+
+
+func _check_biomes(viewport: SubViewport, material: ShaderMaterial, mask: Image, standard: Image) -> void:
+	mask.fill_rect(Rect2i(0, 0, 64, 64), Color(1, 0, 0, 1))
+	mask.fill_rect(Rect2i(128, 0, 64, 64), Color(0, 0.45, 0, 1))
+	material.set_shader_parameter("environment_season_mask", ImageTexture.create_from_image(mask))
+	var emission := Image.create(256, 128, false, Image.FORMAT_RGBA8)
+	emission.fill_rect(Rect2i(240, 0, 16, 16), Color(1, 0.8, 0.4, 1))
+	material.set_shader_parameter("environment_emission", ImageTexture.create_from_image(emission))
+	material.set_shader_parameter("environment_has_emission", true)
+	var samples := {}
+	for kind in range(1, 4):
+		material.set_shader_parameter("environment_biome", kind)
+		material.set_shader_parameter("environment_enabled", false)
+		material.set_shader_parameter("environment_night", 0.0)
+		material.set_shader_parameter("environment_tint", Vector3.ONE)
+		material.set_shader_parameter("nature_forests_enabled", false)
+		await RenderingServer.frame_post_draw
+		var day := viewport.get_texture().get_image()
+		samples[day.get_pixel(80, 80).to_rgba32()] = true
+		assert(day.get_pixel(210, 32) == standard.get_pixel(210, 32))
+		assert(day.get_pixel(160, 32) != day.get_pixel(210, 32), "Lawn stayed the color of the facade")
+		assert(day.get_pixel(32, 32) != day.get_pixel(210, 32), "Original tree ignored biome")
+		material.set_shader_parameter("nature_forests_enabled", true)
+		material.set_shader_parameter("environment_enabled", true)
+		var phases := {}
+		for i in 4:
+			var weights := Vector4.ZERO
+			weights[i] = 1.0
+			material.set_shader_parameter("environment_seasons", weights)
+			await RenderingServer.frame_post_draw
+			var result := viewport.get_texture().get_image()
+			phases[result.get_pixel(80, 80).to_rgba32()] = true
+			assert(result.get_pixel(210, 32) == day.get_pixel(210, 32))
+			if i == 2 and kind == CityBiome.Kind.BOREAL:
+				var pine := result.get_pixel(96, 32)
+				assert(pine.g > pine.r)
+		assert(phases.size() == 4)
+		material.set_shader_parameter("environment_seasons", Vector4(0, 1, 0, 0))
+		material.set_shader_parameter("environment_tint", Vector3(0.20, 0.24, 0.41))
+		material.set_shader_parameter("environment_night", 1.0)
+		await RenderingServer.frame_post_draw
+		var night := viewport.get_texture().get_image()
+		assert(night.get_pixel(80, 80).get_luminance() < day.get_pixel(80, 80).get_luminance())
+		assert(night.get_pixel(248, 8).r > 0.85, "Biome changed window emission")
+	assert(samples.size() == 3)
 
 
 func _color_distance(a: Color, b: Color) -> float:

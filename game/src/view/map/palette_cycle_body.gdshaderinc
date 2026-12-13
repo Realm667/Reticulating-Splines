@@ -279,6 +279,45 @@ vec3 waterfall_flow(vec3 material) {
 #define ATLAS(texel) texture(TEXTURE, (clamp(texel, vec2(0.0), 1.0 / pixel_size - 1.0) + 0.5) * pixel_size)
 #endif
 
+// Indexed and full-color artwork share the same material mask. World-space
+// variation follows the terrain under camera movement, never the framebuffer.
+vec3 biome_land(vec3 base, vec4 material_mask) {
+	if (material_mask.a <= 0.0 || (material_mask.g < 0.38 && material_mask.r < 0.5)) { return base; }
+	bool granite = environment_biome == 1;
+	bool dry = environment_biome == 2;
+	vec3 source_rgb = environment_lut_linear_canvas ? lut_srgb(base) : base;
+	vec3 tint;
+	if (material_mask.r > 0.5) {
+		vec3 shadow = granite ? vec3(41.0, 67.0, 58.0) : (dry ? vec3(106.0, 100.0, 55.0) : vec3(21.0, 61.0, 54.0));
+		vec3 bright = granite ? vec3(109.0, 132.0, 84.0) : (dry ? vec3(178.0, 171.0, 80.0) : vec3(82.0, 121.0, 87.0));
+		tint = mix(shadow, bright, clamp((source_rgb.g - 0.23) * 1.60, 0.0, 1.0));
+	} else {
+		vec3 stone = granite ? vec3(140.0, 137.0, 121.0) : (dry ? vec3(187.0, 135.0, 90.0) : vec3(114.0, 121.0, 104.0));
+		vec3 turf = granite ? vec3(99.0, 104.0, 81.0) : (dry ? vec3(190.0, 156.0, 94.0) : vec3(87.0, 118.0, 73.0));
+		vec3 moss = granite ? vec3(86.0, 100.0, 81.0) : (dry ? vec3(148.0, 129.0, 71.0) : vec3(66.0, 103.0, 74.0));
+		bool lawn = material_mask.g < 0.5;
+		float rock = lawn ? 0.0 : 1.0 - smoothstep(0.60, 0.90, material_mask.a);
+		float slope = !lawn && material_mask.a < 0.97 ? 1.0 : 0.0;
+		float shade = dot(source_rgb, vec3(0.30, 0.59, 0.11));
+		float value = lawn ? 0.66 + source_rgb.g * 0.62 : clamp(0.35 + shade * 1.30, 0.42, 1.38);
+		tint = mix(turf, stone, granite && !lawn ? 0.50 : 0.0);
+		if (nature_terrain_enabled && nature_terrain_strength > 0.0) {
+			vec3 patch = ground_patch(nature_grid);
+			vec3 grain = texture(nature_ground, (floor(nature_grid * 16.0) + 0.5) / 32.0).rgb;
+			float field = dot(patch, vec3(0.65, 0.35, 0.0)) + (grain.r - 0.5) * 0.09;
+			float limit = (granite ? 0.46 : (dry ? 0.37 : 0.25)) + slope * 0.16;
+			float exposed = lawn ? 0.0 : 1.0 - smoothstep(limit - 0.04, limit + 0.04, field);
+			vec3 meadow = mix(turf, moss, smoothstep(0.45, 0.68, field));
+			float strength = min(nature_terrain_strength * 1.8, 1.0);
+			tint = mix(tint, mix(meadow, stone, exposed), strength);
+			value += (grain.g - 0.5) * 0.09 * strength;
+		}
+		tint = mix(tint, stone, rock) * value;
+	}
+	tint /= 255.0;
+	return environment_lut_linear_canvas ? lut_linear(tint) : tint;
+}
+
 void fragment() {
 	bool sediment_slope = false;
 #ifdef USE_PAGED_ATLAS
@@ -335,7 +374,9 @@ void fragment() {
 		if (!enhanced_tree && hazard_draw < 0.5 && fullbright_draw < 0.5 && !indexed_power_warning && !dark_underground) {
 			COLOR.rgb = artwork_color(COLOR.rgb);
 		}
-		if (enhanced_tree && !dark_underground) {
+		if (environment_biome != 0 && !dark_underground && hazard_draw < 0.5 && fullbright_draw < 0.5 && !indexed_power_warning) {
+			COLOR.rgb = biome_land(COLOR.rgb, natural_mask);
+		} else if (enhanced_tree && !dark_underground) {
 			// Restore the selected artwork's dark greens after indexed palette
 			// lookup, which otherwise makes the imported greens unnaturally vivid.
 			float leaf = clamp((COLOR.g - 0.15) / 0.85, 0.0, 1.0);
@@ -346,7 +387,7 @@ void fragment() {
 				COLOR.rgb = nature_foliage_color(COLOR.rgb, 0.40);
 			}
 		}
-		if (nature_terrain_enabled && nature_terrain_strength > 0.0 && natural_mask.g > 0.5 && !dark_underground) {
+		if (environment_biome == 0 && nature_terrain_enabled && nature_terrain_strength > 0.0 && natural_mask.g > 0.5 && !dark_underground) {
 			// Broad related meadow/dry-soil patches, with narrow pixel-dither
 			// boundaries and sparse detail. World-fixed: no per-frame randomness.
 			vec3 patch = ground_patch(nature_grid);
@@ -402,7 +443,7 @@ void fragment() {
 			vec4 edge_color = map_edge_color(COLOR.rgb, natural_mask.b);
 			COLOR.rgb = edge_color.rgb;
 			natural_mask.b = edge_color.a;
-			if (water_enabled && ((natural_mask.b > 0.2 && natural_mask.b < 0.3) || (natural_mask.b > 0.55 && natural_mask.b < 0.65))) {
+			if ((water_enabled || environment_biome != 0) && ((natural_mask.b > 0.2 && natural_mask.b < 0.3) || (natural_mask.b > 0.55 && natural_mask.b < 0.65))) {
 				if (natural_mask.b > 0.55) { COLOR.rgb = water_depth_color(COLOR.rgb, 0.0, 0.0); }
 				// Water sides keep their original shading/animation and painter
 				// occlusion. Only share the surface tint; no flat waves or mirrors.
@@ -491,13 +532,14 @@ void fragment() {
 			// Authored waterfall frames use ANIMATION_TAG, not WATERFALL_TAG.
 			// Identify water from the shared mask so every frame gets grading.
 			vec4 natural_mask = environment_has_seasons ? environment_season_sample(center * pixel_size) : vec4(0.0);
+			if (environment_biome != 0) { COLOR.rgb = biome_land(COLOR.rgb, natural_mask); }
 			sediment_slope = map_edge_slope(natural_mask.b, terrain_elevation);
 			if (sediment_slope) { natural_mask.b = 0.4; }
 			COLOR.a *= map_edge_coverage(natural_mask.b, terrain_elevation);
 			vec4 edge_color = map_edge_color(COLOR.rgb, natural_mask.b);
 			COLOR.rgb = edge_color.rgb;
 			natural_mask.b = edge_color.a;
-			if (water_enabled && ((natural_mask.b > 0.2 && natural_mask.b < 0.3) || (natural_mask.b > 0.55 && natural_mask.b < 0.65))) {
+			if ((water_enabled || environment_biome != 0) && ((natural_mask.b > 0.2 && natural_mask.b < 0.3) || (natural_mask.b > 0.55 && natural_mask.b < 0.65))) {
 				if (natural_mask.b > 0.55) { COLOR.rgb = water_depth_color(COLOR.rgb, 0.0, 0.0); }
 				COLOR.rgb = water_season_color(COLOR.rgb);
 				if (water_reflections_enabled || water_topography || water_waves_enabled) {

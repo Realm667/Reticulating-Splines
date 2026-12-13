@@ -31,10 +31,20 @@ static func sprite_id(view: int, density: int, neighbors: int, variant: int) -> 
 	return FIRST + (neighbors * VARIANTS + variant) * SPAN + view * 500 + 5 + density
 
 
-static func prepare(archive: Sc2SpriteArchive, palette: Sc2Palette, authored: VisualArtwork = null) -> void:
+static func prepare(archive: Sc2SpriteArchive, palette: Sc2Palette, authored: VisualArtwork = null, biome := 0) -> void:
+	if archive.visual_biome != biome:
+		# Discard only generated art. Pack buildings, SCURK overrides and the
+		# indexed originals remain available for the non-enhanced path.
+		for id in archive.visual_nature:
+			archive.high_resolution.erase(id)
+			archive.visual_season_artwork.erase(id)
+			archive.visual_seasons.erase(id)
+		archive.visual_nature.clear()
+		archive.visual_nature_masks.clear()
+		archive.visual_biome = biome
 	if not archive.visual_nature.is_empty():
 		return
-	var trees := _templates(palette)
+	var trees := _templates(palette) if biome == 0 else preload("res://src/view/environment/biome_trees.gd").templates(biome, palette)
 	# Six shared silhouettes, sampled by the ground projection in the existing
 	# indexed atlas. No per-tree texture or per-frame image generation.
 	for index in trees.size():
@@ -78,7 +88,7 @@ static func prepare(archive: Sc2SpriteArchive, palette: Sc2Palette, authored: Vi
 				var color := palette.color(pixels[at])
 				# Alpha distinguishes original rock faces from soil. Other mask
 				# channels retain their shared foliage/ground/power contracts.
-				var rock := offset != 256 and color.g < color.r * 0.76
+				var rock := offset != 256 and (color.g < color.r * 0.76 or (biome != 0 and absf(color.g - color.r) < 0.04 and color.b > 0.1))
 				mask.set_pixel(at % entry.width, at / entry.width, Color(0, 1, 0, 0.55 if rock else (1.0 if offset == 256 else 0.92)))
 			archive.visual_nature_masks[id] = CitySeasonColors.terrain_side_mask(mask, offset - 256, Vector2(entry.width, entry.height))
 	if authored != null:
@@ -93,6 +103,8 @@ static func _apply_authored(archive: Sc2SpriteArchive, palette: Sc2Palette, auth
 			colors[color] = index
 	var decoded_cache := {}
 	for key: String in authored.frames:
+		if archive.visual_biome != 0 and key.begins_with("woodland/"):
+			continue
 		var frame := authored.frames[key]
 		if not key.begins_with("woodland/") and not key.begins_with("ground/"):
 			continue
