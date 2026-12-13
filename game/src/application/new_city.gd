@@ -277,6 +277,7 @@ func _enter_landscape_editor() -> void:
 	app.tool_state.landscape_editor = true
 	app.frame.select_speed(GameSpeed.Speed.PAUSED)
 	app.city_toolbar.set_landscape_editor(true)
+	app.city_toolbar.update_sea_level(app.document_state.city)
 	app.city_menu_bar.disasters_menu.disabled = true
 	app.menus.set_overlay(CityViewMode.Mode.CITY)
 	app.current_tool.select_tool_group(CityToolIds.Group.BULLDOZER)

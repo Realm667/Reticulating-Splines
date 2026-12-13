@@ -224,6 +224,17 @@ func draw_data_key(canvas: Control) -> void:
 			)
 
 		if map.data_view_mode == CityViewMode.Mode.HEIGHT:
+			var level := map.city.sea_level()
+			var marker := origin + Vector2(12 + (level + 0.5) * 9.25, 38)
+			var marker_color := Color("a0ecff")
+			canvas.draw_line(marker, marker + Vector2(0, 20), Color("17344d"), 4.0)
+			canvas.draw_line(marker, marker + Vector2(0, 20), marker_color, 2.0)
+			canvas.draw_colored_polygon(PackedVector2Array([marker + Vector2(-4, -5),
+				marker + Vector2(4, -5), marker + Vector2(0, 1)]), marker_color)
+			var caption := tr("Sea level: %d") % (level + 1)
+			var caption_width := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+			canvas.draw_string(font, origin + Vector2(308 - caption_width, 24), caption,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 14, canvas.get_theme_color("font_color", "MapLegend"))
 			# underwater tiles have their own scale, the same size as the land scale
 			for index in 32:
 				var depth := roundi(index * CityDataView.MAX_SHOWN_DEPTH / 31.0)
@@ -231,6 +242,10 @@ func draw_data_key(canvas: Control) -> void:
 					CityDataView.color(CityDataView.UNDERWATER_BASE + depth, map.data_view_mode))
 
 			_draw_scale_labels(canvas, font, origin + Vector2(0, WATER_SCALE_TOP + 42), "Shallow water", "Deep water")
+			canvas.draw_rect(Rect2(origin + Vector2(12, 149), Vector2(17, 12)), CityDataView.color(
+				CityDataView.INLAND_WATER_BASE, CityViewMode.Mode.HEIGHT))
+			canvas.draw_string(font, origin + Vector2(35, 160), tr("Water at or above sea level"),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 14, canvas.get_theme_color("font_color", "MapLegend"))
 
 		var labels := CityDataView.range_labels(map.data_view_mode)
 		_draw_scale_labels(canvas, font, origin + Vector2(0, 80), labels[0], labels[1])

@@ -369,6 +369,7 @@ func _apply_landscape_brush(
 		tool.tool_random,
 		free,
 		true,
+		int(app.city_toolbar.forest_density.value) if tool.landscape_editor else 100,
 	)
 
 	if command.ok or command.error != "no eligible tiles changed":

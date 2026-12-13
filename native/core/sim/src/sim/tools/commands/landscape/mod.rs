@@ -41,7 +41,7 @@ gd_edit_result! {
 }
 
 /// LandscapeCommand.apply_path. A brush forest plants at a share of the brush points.
-pub fn apply(city: &mut City, args: &ToolArgs, points: &[Vec2i], random: &mut SimRandom, use_brush_points: bool) -> LandscapeResult {
+pub fn apply(city: &mut City, args: &ToolArgs, points: &[Vec2i], random: &mut SimRandom, brush_density: Option<i64>) -> LandscapeResult {
     let edge = city.map_size;
 
     if points.is_empty() {
@@ -57,7 +57,7 @@ pub fn apply(city: &mut City, args: &ToolArgs, points: &[Vec2i], random: &mut Si
     let old_funds = city.funds();
     let random_before = random.state;
     let placement = if args.subtool == SUBTOOL_FOREST {
-        forest_points(points, random, use_brush_points)
+        forest_points(points, random, brush_density)
     } else {
         points.to_vec()
     };
@@ -121,10 +121,10 @@ pub fn apply(city: &mut City, args: &ToolArgs, points: &[Vec2i], random: &mut Si
 
 /// The points that a forest plants: a random share of the brush points, or
 /// of the disc around the first point.
-fn forest_points(points: &[Vec2i], random: &mut SimRandom, use_brush_points: bool) -> Vec<Vec2i> {
+fn forest_points(points: &[Vec2i], random: &mut SimRandom, brush_density: Option<i64>) -> Vec<Vec2i> {
     let mut candidates = Vec::new();
 
-    if use_brush_points {
+    if brush_density.is_some() {
         candidates.extend_from_slice(points);
     } else {
         for x in -FOREST_REACH..=FOREST_REACH {
@@ -138,8 +138,9 @@ fn forest_points(points: &[Vec2i], random: &mut SimRandom, use_brush_points: boo
 
     let mut attempts = 8 + random.next_u15() % 13;
 
-    if use_brush_points {
-        attempts = 1.max((candidates.len() as i64 * (25 + random.next_u15() % 36)) / 100);
+    if let Some(density) = brush_density {
+        let percent = 25 + random.next_u15() % 36;
+        attempts = (candidates.len() as i64 * percent * density.clamp(50, 150) / 10_000).max(1);
     }
 
     let mut result = Vec::new();

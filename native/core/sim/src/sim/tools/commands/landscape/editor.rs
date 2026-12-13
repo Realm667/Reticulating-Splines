@@ -4,12 +4,13 @@
 use crate::sim::city::{CHUNK_IDS, City};
 use crate::sim::geom::Vec2i;
 use crate::sim::ids::sc2misc_layout as misc_layout;
+use crate::sim::ids::{sc2tile_flags as flag_bits, terrain_tile_ids as terrain_ids};
 use crate::sim::random::SimRandom;
 use crate::sim::tools::commands::landscape::terrain::{self, SUBTOOL_LOWER, SUBTOOL_RAISE, TerrainPath, TerrainResult};
 use crate::sim::tools::commands::landscape::{self, SUBTOOL_TREES};
 use crate::sim::tools::commands::{EditBase, ToolArgs};
 use crate::sim::tools::new_terrain::editor_stream;
-use crate::sim::tools::terrain::retile_region;
+use crate::sim::tools::terrain::{land_altitude, retile_region, water_altitude};
 use crate::sim::value::Ints32;
 
 /// CityToolIds.Group and the editor subtools.
@@ -83,7 +84,7 @@ pub fn apply(city: &mut City, group: i64, subtool: i64, point: Vec2i, random: &m
         }
 
         for _ in 0..FOREST_PASSES {
-            landscape::apply(&mut staged, &trees, &points, &mut staged_random, false);
+            landscape::apply(&mut staged, &trees, &points, &mut staged_random, None);
         }
     } else if group == GROUP_LANDSCAPE {
         // The generator stream and its waterfall repair.
@@ -95,7 +96,18 @@ pub fn apply(city: &mut City, group: i64, subtool: i64, point: Vec2i, random: &m
         let sea = (staged.misc_u32(misc_layout::WATER_LEVEL) + step).clamp(0, MAX_SEA_LEVEL);
         staged.set_misc_u32(misc_layout::WATER_LEVEL, sea);
 
-        let indices: Vec<i64> = (0..edge * edge).collect();
+        // Inland surface water, channels and waterfalls carry their own water
+        // level. Only replace them if the new sea actually reaches them.
+        let indices: Vec<i64> = (0..edge * edge)
+            .filter(|&index| {
+                let i = index as usize;
+                let wet = staged.xbit.data[i] as i64 & flag_bits::WATER != 0;
+                let tile = staged.xter.data[i] as i64;
+                let inland = (terrain_ids::SURFACE_WATER_FIRST..=terrain_ids::CHANNEL_LAST).contains(&tile);
+                let altitude = &staged.altm.data;
+                !(wet && inland && land_altitude(altitude, index).max(water_altitude(altitude, index)) >= sea)
+            })
+            .collect();
         let maps = staged.maps();
         retile_region(
             maps.altitude,

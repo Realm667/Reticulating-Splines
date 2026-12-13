@@ -75,8 +75,10 @@ static var LAND_HEIGHT_COLORS := PackedColorArray([
 	Color8(68, 204, 0), Color8(150, 150, 0), Color8(204, 68, 0), Color8(255, 0, 17),
 ])
 static var UNDERWATER_COLORS := PackedColorArray([Color8(17, 0, 255), Color8(0, 0, 204), Color8(0, 0, 120)])
+static var INLAND_WATER_COLORS := PackedColorArray([Color("77e7e1"), Color("28b3ba"), Color("006c7d")])
 # heightmap values from this one are underwater tiles: this value plus the depth
 const UNDERWATER_BASE := 32
+const INLAND_WATER_BASE := 64
 const MAX_LEVEL := 31
 const MAX_SHOWN_DEPTH := 15
 # decline, steady, and growth. steady tiles use the base color, and decline and
@@ -112,6 +114,8 @@ static func color(data_value: int, mode: CityViewMode.Mode) -> Color:
 		return Color("535b67")
 
 	if mode == CityViewMode.Mode.HEIGHT:
+		if data_value >= INLAND_WATER_BASE:
+			return _ramp(INLAND_WATER_COLORS, float(data_value - INLAND_WATER_BASE) / MAX_SHOWN_DEPTH)
 		if data_value >= UNDERWATER_BASE:
 			return _ramp(UNDERWATER_COLORS, float(data_value - UNDERWATER_BASE) / MAX_SHOWN_DEPTH)
 
@@ -281,7 +285,7 @@ static func value_image(city: CityState, mode: CityViewMode.Mode) -> Image:
 		return Image.create(city.map_size, city.map_size, false, Image.FORMAT_R8)
 
 	var power := mode == CityViewMode.Mode.POWER
-	var data := (NativeCityDataMesh.height_values(city.altitude_words, city.document.find_chunk("XBIT").decoded_payload)
+	var data := (NativeCityDataMesh.height_values_at_sea_level(city.altitude_words, city.document.find_chunk("XBIT").decoded_payload, city.sea_level())
 		if mode == CityViewMode.Mode.HEIGHT
 		else NativeCityDataMesh.utility_values(city.document.find_chunk("XBIT").decoded_payload,
 			0x40 if power else 0x10, 0x80 if power else 0x20))
@@ -300,6 +304,9 @@ static func color_image(mode: CityViewMode.Mode) -> Image:
 
 static func signature(city: CityState, mode: CityViewMode.Mode) -> Array:
 	var result: Array = [city.document.get_instance_id(), city.map_size, mode, city.visible_altitude_levels]
+	if mode == CityViewMode.Mode.HEIGHT:
+		result.append(city.sea_level())
+		result.append(city.masked_tile_flag_signature(Sc2TileFlags.WATER))
 
 	for id in ["ALTM", "XTER", CHUNKS.get(mode, "ALTM" if mode == CityViewMode.Mode.HEIGHT else "XBIT")]:
 		var chunk := city.document.find_chunk(id)

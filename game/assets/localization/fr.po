@@ -43248,3 +43248,27 @@ msgstr "Les bâtiments installent leurs canalisations lors de leur construction.
 #. Water supply map tooltip.
 msgid "Check pipe continuity, pump power and available capacity."
 msgstr "Vérifiez les raccordements, l’alimentation des pompes et la capacité disponible."
+
+#. Clock period.
+msgid "AM"
+msgstr "AM"
+
+#. Clock period.
+msgid "PM"
+msgstr "PM"
+
+#. Terrain editor and height map.
+msgid "Sea level: %d"
+msgstr "Niveau de la mer : %d"
+
+#. Terrain editor and height map.
+msgid "Show the sea-level reference on the height map."
+msgstr "Afficher le niveau de la mer sur la carte des hauteurs."
+
+#. Terrain editor and height map.
+msgid "Tree density: %d%%"
+msgstr "Densité des arbres : %d %%"
+
+#. Terrain editor and height map.
+msgid "Water at or above sea level"
+msgstr "Eau au niveau de la mer ou au-dessus"

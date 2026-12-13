@@ -22,7 +22,8 @@ static func apply_path(
 	points: Array[Vector2i],
 	random: SimRandom,
 	free_mode := false,
-	use_brush_points := false
+	use_brush_points := false,
+	brush_density := 100,
 ) -> LandscapeEditResult:
 	if city == null or not city.is_valid():
 		return LandscapeEditResult.rejected("city is invalid")
@@ -36,6 +37,7 @@ static func apply_path(
 	var args := NativeToolEdit.tool_args(group_index, subtool_index, free_mode)
 	args.points = points
 	args.use_brush_points = use_brush_points
+	args.brush_density = brush_density
 
 	return NativeToolEdit.run("tool.landscape", city, args, PAYLOAD_IDS, random)
 

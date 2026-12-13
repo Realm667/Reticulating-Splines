@@ -326,6 +326,8 @@ func apply_settings() -> void:
 	if preferences.ui_language != str(values.ui_language):
 		preferences.ui_language = AppLocalization.normalize(values.ui_language)
 		AppLocalization.select(preferences.ui_language)
+		app.interface.refresh_date_and_funds()
+		app.interface.refresh_status_summary()
 
 	if preferences.ui_theme != str(values.ui_theme) or preferences.translucent_menus != bool(values.translucent_menus):
 		preferences.ui_theme = str(values.ui_theme)

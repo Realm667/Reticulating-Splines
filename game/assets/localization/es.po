@@ -33018,3 +33018,27 @@ msgstr "Los edificios instalan sus propias tuberías al construirse."
 #. Water supply map tooltip.
 msgid "Check pipe continuity, pump power and available capacity."
 msgstr "Revisa la conexión de las tuberías, la alimentación de la bomba y la capacidad."
+
+#. Clock period.
+msgid "AM"
+msgstr "a. m."
+
+#. Clock period.
+msgid "PM"
+msgstr "p. m."
+
+#. Terrain editor and height map.
+msgid "Sea level: %d"
+msgstr "Nivel del mar: %d"
+
+#. Terrain editor and height map.
+msgid "Show the sea-level reference on the height map."
+msgstr "Muestra el nivel del mar en el mapa de alturas."
+
+#. Terrain editor and height map.
+msgid "Tree density: %d%%"
+msgstr "Densidad de árboles: %d %%"
+
+#. Terrain editor and height map.
+msgid "Water at or above sea level"
+msgstr "Agua al nivel del mar o por encima"

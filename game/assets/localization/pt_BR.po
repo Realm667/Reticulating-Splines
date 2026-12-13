@@ -2695,7 +2695,7 @@ msgstr "Chuva"
 
 #. Original Brazilian CD WIN95/SC2K/SIMCITY.EXE STRINGTABLE 68
 msgid "Raise Sea Level"
-msgstr "Almentar Nível do Mar"
+msgstr "Aumentar Nível do Mar"
 
 #. Original Brazilian CD WIN95/SC2K/SIMCITY.EXE STRINGTABLE 86
 msgid "Raise Terrain"
@@ -34381,3 +34381,27 @@ msgstr "Os edifícios instalam suas próprias tubulações ao serem construídos
 #. Water supply map tooltip.
 msgid "Check pipe continuity, pump power and available capacity."
 msgstr "Confira a conexão dos canos, a energia da bomba e a capacidade disponível."
+
+#. Clock period.
+msgid "AM"
+msgstr "AM"
+
+#. Clock period.
+msgid "PM"
+msgstr "PM"
+
+#. Terrain editor and height map.
+msgid "Sea level: %d"
+msgstr "Nível do mar: %d"
+
+#. Terrain editor and height map.
+msgid "Show the sea-level reference on the height map."
+msgstr "Mostra a referência do nível do mar no mapa de altura."
+
+#. Terrain editor and height map.
+msgid "Tree density: %d%%"
+msgstr "Densidade de árvores: %d%%"
+
+#. Terrain editor and height map.
+msgid "Water at or above sea level"
+msgstr "Água no nível do mar ou acima"

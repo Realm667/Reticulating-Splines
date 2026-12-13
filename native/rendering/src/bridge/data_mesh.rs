@@ -56,6 +56,12 @@ impl NativeCityDataMesh {
         PackedByteArray::from(data_view::height_values(altitude.as_slice(), flags.as_slice()).as_slice())
     }
 
+    #[func]
+    fn height_values_at_sea_level(altitude: PackedInt32Array, flags: PackedByteArray, sea_level: i32) -> PackedByteArray {
+        let values = data_view::height_values_at_sea_level(altitude.as_slice(), flags.as_slice(), Some(sea_level));
+        PackedByteArray::from(values.as_slice())
+    }
+
     #[constant]
     const UNDERWATER_BASE: i32 = data_view::UNDERWATER_BASE as i32;
 

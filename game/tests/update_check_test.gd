@@ -10,10 +10,11 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	AppLocalization.select("en")
 	_check_versions()
 	AppLocalization.select("de")
 	var translated := Check.status_text(1790345100, "GitHub has no published Reticulating Splines release.", 0)
-	assert(translated.contains("2026-09-25 14:05") and not translated.contains("Last check") and not translated.contains("GitHub has no"))
+	assert(translated.contains("25.09.2026 14:05") and not translated.contains("Last check") and not translated.contains("GitHub has no"))
 	AppLocalization.select("en")
 	_check_responses()
 	var path := "user://update_check_%d.cfg" % OS.get_process_id()
@@ -65,8 +66,8 @@ func _check_versions() -> void:
 		assert(Check.parse_version(invalid).is_empty(), invalid)
 
 	# 2026-09-25 14:05 UTC, shown in local time
-	assert(Check.status_text(1790345100, "", 0).contains("2026-09-25 14:05"))
-	assert(Check.status_text(1790345100, "", -300).contains("2026-09-25 09:05"))
+	assert(Check.status_text(1790345100, "", 0).contains("9/25/2026 2:05 PM"))
+	assert(Check.status_text(1790345100, "", -300).contains("9/25/2026 9:05 AM"))
 	assert(Check.status_text(1790345100, "GitHub is down.", 0).contains("GitHub is down."))
 
 	var day := Check.CHECK_INTERVAL_SECONDS

@@ -12568,3 +12568,27 @@ msgstr "건물이 들어설 때 자체 수도관이 설치됩니다."
 #. Water supply map tooltip.
 msgid "Check pipe continuity, pump power and available capacity."
 msgstr "수도관 연결, 펌프 전력, 공급 여유를 확인하세요."
+
+#. Clock period.
+msgid "AM"
+msgstr "오전"
+
+#. Clock period.
+msgid "PM"
+msgstr "오후"
+
+#. Terrain editor and height map.
+msgid "Sea level: %d"
+msgstr "해수면: %d"
+
+#. Terrain editor and height map.
+msgid "Show the sea-level reference on the height map."
+msgstr "고도 지도에 해수면 기준을 표시합니다."
+
+#. Terrain editor and height map.
+msgid "Tree density: %d%%"
+msgstr "나무 밀도: %d%%"
+
+#. Terrain editor and height map.
+msgid "Water at or above sea level"
+msgstr "해수면과 같거나 높은 물"

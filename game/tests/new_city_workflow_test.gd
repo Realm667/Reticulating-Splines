@@ -149,6 +149,12 @@ func _run() -> void:
 	assert(main.document_state.city.founding_year() == dialog.year_input.get_selected_id())
 	assert(main.document_state.city.difficulty() == dialog.difficulty_input.get_selected_id())
 	assert(main.tool_state.landscape_editor)
+	var sea_reference := main.city_toolbar.get_node("%SeaLevelReference") as Button
+	assert(sea_reference.is_visible_in_tree() and not sea_reference.text.is_empty())
+	sea_reference.pressed.emit()
+	await process_frame
+	assert(main.view_state.overlay_mode == CityViewMode.Mode.HEIGHT)
+	main.menus.select_view(CityViewMode.Mode.CITY)
 	for id in ["ALTM", "XTER", "XBLD", "XBIT"]:
 		assert(main.document_state.current_document.find_chunk(id).decoded_payload == generated.find_chunk(id).decoded_payload)
 	await _test_landscape_controls(main)

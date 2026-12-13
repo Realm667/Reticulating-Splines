@@ -353,7 +353,7 @@ fn run(session: &mut Session, selection: &Selection, slot: i64, args: &ToolArgs)
     if group == group::LANDSCAPE && LANDSCAPE_SUBTOOLS.contains(&subtool) {
         return (
             "landscape",
-            landscape::apply(city, args, &selection.path, &mut randoms.random, false).to_value(),
+            landscape::apply(city, args, &selection.path, &mut randoms.random, None).to_value(),
         );
     }
 

@@ -329,6 +329,7 @@ func update_edit_state() -> void:
 		if not app.map_view.placement_ghost_provider.is_valid():
 			app.map_view.placement_ghost_provider = _building_ghost
 	app.city_toolbar.brush_controls.visible = app.tool_state.landscape_editor and app.map_view.landscape_brush and not level_brush
+	app.city_toolbar.show_forest_density(app.tool_state.landscape_editor and app.map_view.continuous_placement)
 
 	if level_brush:
 		app.map_view.brush_size = EDITOR_LEVEL_BRUSH_SIZE if app.tool_state.landscape_editor else LEVEL_BRUSH_SIZE

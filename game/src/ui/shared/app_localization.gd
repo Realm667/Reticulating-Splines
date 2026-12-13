@@ -51,6 +51,28 @@ static func select(value: String) -> void:
 	TranslationServer.set_locale(normalize(value))
 
 
+static func date_text(year: int, month: int, day: int) -> String:
+	match TranslationServer.get_locale().get_slice("_", 0):
+		"de": return "%02d.%02d.%04d" % [day, month, year]
+		"es", "fr", "it", "pt": return "%02d/%02d/%04d" % [day, month, year]
+		"ko": return "%d. %d. %d." % [year, month, day]
+		_: return "%d/%d/%04d" % [month, day, year]
+
+
+static func time_text(hour: int, minute: int) -> String:
+	var language := TranslationServer.get_locale().get_slice("_", 0)
+	if language not in ["en", "ko"]:
+		return "%02d:%02d" % [hour, minute]
+
+	var period := TranslationServer.translate("AM" if hour < 12 else "PM")
+	var clock := "%d:%02d" % [12 if hour % 12 == 0 else hour % 12, minute]
+	return "%s %s" % [period, clock] if language == "ko" else "%s %s" % [clock, period]
+
+
+static func date_and_time_text(date: Dictionary) -> String:
+	return "%s %s" % [date_text(date.year, date.month, date.day), time_text(date.hour, date.minute)]
+
+
 # Legacy network feedback arrives already formatted in the source language.
 # Translate its template locally; never translate player names or saved data.
 static func message(value: String) -> String:

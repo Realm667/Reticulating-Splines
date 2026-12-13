@@ -12899,3 +12899,27 @@ msgstr ""
 #. Water supply map tooltip.
 msgid "Check pipe continuity, pump power and available capacity."
 msgstr ""
+
+#. Clock period.
+msgid "AM"
+msgstr ""
+
+#. Clock period.
+msgid "PM"
+msgstr ""
+
+#. Terrain editor and height map.
+msgid "Sea level: %d"
+msgstr ""
+
+#. Terrain editor and height map.
+msgid "Show the sea-level reference on the height map."
+msgstr ""
+
+#. Terrain editor and height map.
+msgid "Tree density: %d%%"
+msgstr ""
+
+#. Terrain editor and height map.
+msgid "Water at or above sea level"
+msgstr ""

@@ -20,12 +20,7 @@ static func format_timestamp(value: Variant) -> String:
 	if not is_finite(seconds) or seconds <= 0.0:
 		return "—"
 	var date := Time.get_datetime_dict_from_unix_time(int(seconds) + Time.get_time_zone_from_system().bias * 60)
-	var day := "%04d-%02d-%02d" % [date.year, date.month, date.day]
-	match TranslationServer.get_locale().get_slice("_", 0):
-		"de": day = "%02d.%02d.%04d" % [date.day, date.month, date.year]
-		"es", "fr", "it", "pt": day = "%02d/%02d/%04d" % [date.day, date.month, date.year]
-		"ko": day = "%04d.%02d.%02d" % [date.year, date.month, date.day]
-	return "%s %02d:%02d" % [day, date.hour, date.minute]
+	return AppLocalization.date_and_time_text(date)
 
 
 func _draw() -> void:

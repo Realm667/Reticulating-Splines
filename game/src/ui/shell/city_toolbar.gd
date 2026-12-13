@@ -54,6 +54,8 @@ const LANDSCAPE_TOOL_ORDER := [
 const Tools = preload("res://src/tools/shared/tool_catalog.gd")
 const HoldMenu = preload("res://src/ui/shell/city_tool_hold_menu.gd")
 const ToolbarIcons = preload("res://src/ui/shell/city_toolbar_icons.gd")
+const LANDSCAPE_ICONS := preload("res://src/ui/shell/icons/landscape_editor.png")
+const LANDSCAPE_ICON_SIZE := 24
 const HOLD_SECONDS := 0.35
 # data view list id of the zones view, after the data mode ids
 const ZONES_VIEW_ID := 1000
@@ -72,6 +74,7 @@ var land_mode := false
 var brush_controls: VBoxContainer
 var brush_size_input: SpinBox
 var brush_shape_input: OptionButton
+var forest_density: HSlider
 var _brush_wheel_updated_ms := -50
 var landscape_tools: GridContainer
 var regenerate_button: Button
@@ -178,6 +181,10 @@ func _ready() -> void:
 	brush_controls = %BrushControls
 	brush_size_input = %BrushSizeInput
 	brush_shape_input = %BrushShapeInput
+	forest_density = %ForestDensity
+	forest_density.value_changed.connect(_refresh_forest_density)
+	_refresh_forest_density(forest_density.value)
+	%SeaLevelReference.pressed.connect(overlay_requested.emit.bind(CityViewMode.Mode.HEIGHT))
 	brush_size_input.get_line_edit().set("minimum_character_width", 2)
 	landscape_tools = %LandscapeTools
 	regenerate_button = %RegenerateTerrainButton
@@ -344,6 +351,25 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED:
 		for group: int in _group_subtools:
 			_refresh_group_icon(group)
+		if is_node_ready():
+			_refresh_forest_density(forest_density.value)
+			if _current_city != null:
+				update_sea_level(_current_city)
+
+
+func _refresh_forest_density(value: float) -> void:
+	var caption := tr("Tree density: %d%%") % int(value)
+	%ForestDensityLabel.text = caption
+	forest_density.tooltip_text = caption
+
+
+func show_forest_density(enabled: bool) -> void:
+	%ForestDensityRow.visible = enabled
+
+
+func update_sea_level(city: CityState) -> void:
+	if landscape_editor:
+		%SeaLevelReference.text = tr("Sea level: %d") % (city.sea_level() + 1)
 
 
 func show_tool_group(
@@ -569,11 +595,28 @@ func _open_group_menu(group_index: int) -> void:
 	hold_menu.show_palette(_selected_subtool, anchor)
 
 
+func focus_gamepad_tools(group_index: int) -> void:
+	var button := toolbar_buttons[group_index] if not landscape_editor else start_city_button
+	if button.disabled or not button.is_visible_in_tree():
+		button = toolbar_buttons[CityToolIds.Group.BULLDOZER]
+	button.grab_focus()
+
+
+func activate_gamepad_group(focus: Control) -> bool:
+	var group := toolbar_buttons.find(focus)
+	if group < 0 or toolbar_buttons[group].disabled:
+		return false
+	_activate_group(group)
+	_open_group_menu(group)
+	return true
+
+
 func set_landscape_editor(enabled: bool) -> void:
 	_cancel_hold()
 	landscape_editor = enabled
 	start_city_button.visible = enabled
 	regenerate_button.visible = enabled
+	%SeaLevelReference.visible = enabled
 	landscape_tools.visible = enabled
 	hold_menu.hide()
 	child_palette.free_landscape = enabled
@@ -691,7 +734,8 @@ func _build_landscape_tools() -> void:
 	if not landscape_buttons.is_empty():
 		return
 	var selection := ButtonGroup.new()
-	for key in LANDSCAPE_TOOL_ORDER:
+	for index in LANDSCAPE_TOOL_ORDER.size():
+		var key: Vector2i = LANDSCAPE_TOOL_ORDER[index]
 		var group: int = key.x
 		var tool: int = key.y
 		var button := Button.new()
@@ -701,17 +745,14 @@ func _build_landscape_tools() -> void:
 		button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		button.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
 		button.tooltip_text = str(Tools.GROUPS[group].tools[tool].name)
-		button.icon = _icon_provider.call(group, tool) if _icon_provider.is_valid() else null
-		if (group in [CityToolIds.Group.BULLDOZER, CityToolIds.Group.LANDSCAPE] and button.icon != null
-				and button.icon is HdArtworkTexture and button.icon.get_meta("terrain_toolbar", false)):
-			button.icon = HdArtworkTexture.create(button.icon.source.diffuse_texture.get_image(), button.icon.logical_size / 2)
-		elif (group in [CityToolIds.Group.BULLDOZER, CityToolIds.Group.LANDSCAPE] and button.icon != null
-				and not button.icon is HdArtworkTexture):
-			# terrain symbols are 19-pixel native icons, like the city toolbar
-			var native_icon := PixelArtTexture.unwrap(button.icon).get_image()
-			native_icon.resize(native_icon.get_width() / 2,
-				(native_icon.get_height() / 2), Image.INTERPOLATE_NEAREST)
-			button.icon = PixelArtTexture.wrap(ImageTexture.create_from_image(native_icon))
+		if group in [CityToolIds.Group.BULLDOZER, CityToolIds.Group.LANDSCAPE]:
+			var icon := AtlasTexture.new()
+			icon.atlas = LANDSCAPE_ICONS
+			icon.region = Rect2(index * LANDSCAPE_ICON_SIZE, 0, LANDSCAPE_ICON_SIZE, LANDSCAPE_ICON_SIZE)
+			icon.filter_clip = true
+			button.icon = icon
+		elif _icon_provider.is_valid():
+			button.icon = _icon_provider.call(group, tool)
 		button.text = button.tooltip_text if button.icon == null else ""
 		button.theme_type_variation = "ToolbarArtworkButton"
 		button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

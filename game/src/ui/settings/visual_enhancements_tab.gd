@@ -36,7 +36,7 @@ const LABELS := {
 	"disaster_crowds": "Animated riot crowds", "disaster_lights": "Fire and impact lighting",
 	"disaster_shake": "Earthquake camera shake",
 	"pause_freezes": "Pause environment cycles with the game",
-	"day_mode": "Time source", "day_hour": "Fixed time (HH:MM)", "day_seconds": "Day cycle duration",
+	"day_mode": "Time source", "day_hour": "Fixed time", "day_seconds": "Day cycle duration",
 	"day_lut_strength": "Time-of-day color strength", "night_strength": "Night darkness",
 	"brightmaps": "Building and vehicle lights", "night_light_strength": "Light brightness",
 	"season_seconds": "Year cycle duration", "season_transition": "Season blend duration", "season_lut_strength": "Season color strength",

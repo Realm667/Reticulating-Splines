@@ -45,8 +45,17 @@ func _run() -> void:
 	var notifications := [0]
 	dialog.settings_changed.connect(func() -> void: notifications[0] += 1)
 	var clock := tab.controls.day_hour as VisualTimeEdit
-	assert(clock.text == "07:30" and clock.value == 7.5)
-	clock.text = "09:45"
+	AppLocalization.select("en")
+	assert(clock.text == "7:30 AM" and clock.value == 7.5)
+	AppLocalization.select("ko")
+	assert(clock.text == "오전 7:30" and clock.value == 7.5)
+	clock.text = "오후 9:45"
+	assert(clock.pending_value() == 21.75)
+	AppLocalization.select("pt_BR")
+	assert(clock.text == "07:30" and AppLocalization.date_text(1927, 10, 13) == "13/10/1927")
+	assert(DisplayNumberFormat.format(14050) == "14.050")
+	AppLocalization.select("en")
+	clock.text = "9:45 AM"
 	clock.text_submitted.emit(clock.text)
 	assert(tab.selected_values().day_hour == 9.75 and notifications[0] == 1)
 	clock.focus_exited.emit()

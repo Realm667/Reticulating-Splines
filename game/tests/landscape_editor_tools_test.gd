@@ -30,5 +30,16 @@ func _initialize() -> void:
 	var repeated := LandscapeCommand.apply_path(city, 1, 3, [Vector2i(60, 60)], random)
 	assert(repeated.tile_indices == forest.tile_indices and repeated.random_state_after == forest.random_state_after)
 	assert(LandscapeCommand.undo(city, repeated, random).ok)
+	var brush: Array[Vector2i] = []
+	for x in range(50, 60):
+		for y in range(50, 60):
+			brush.append(Vector2i(x, y))
+	var previous_count := 0
+	for density in [50, 100, 150]:
+		var planted := LandscapeCommand.apply_path(city, 1, 3, brush, random, true, true, density)
+		assert(planted.ok and planted.cost == 0 and planted.tile_indices.size() > previous_count)
+		previous_count = planted.tile_indices.size()
+		assert(LandscapeCommand.undo(city, planted, random).ok)
+		assert(document.serialize().data == bytes and random.state == 22)
 	print("PASS: editor stretch, both sea levels, stream and forest change terrain for free with exact Undo")
 	quit()

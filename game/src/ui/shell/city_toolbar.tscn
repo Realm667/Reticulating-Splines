@@ -40,6 +40,12 @@ visible = false
 layout_mode = 2
 text = "Regenerate Terrain"
 
+[node name="SeaLevelReference" type="Button" parent="Margin/Column"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+tooltip_text = "Show the sea-level reference on the height map."
+
 [node name="LandscapeTools" type="GridContainer" parent="Margin/Column"]
 unique_name_in_owner = true
 visible = false
@@ -159,6 +165,23 @@ popup/item_0/text = "Square"
 popup/item_0/id = 0
 popup/item_1/text = "Round"
 popup/item_1/id = 1
+
+[node name="ForestDensityRow" type="VBoxContainer" parent="Margin/Column/BrushControls"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="ForestDensityLabel" type="Label" parent="Margin/Column/BrushControls/ForestDensityRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ForestDensity" type="HSlider" parent="Margin/Column/BrushControls/ForestDensityRow"]
+unique_name_in_owner = true
+layout_mode = 2
+min_value = 50.0
+max_value = 150.0
+step = 25.0
+value = 100.0
 
 [node name="Divider" type="HSeparator" parent="Margin/Column/BrushControls"]
 layout_mode = 2

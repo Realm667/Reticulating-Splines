@@ -198,6 +198,10 @@ func water_altitude(x: int, y: int) -> int:
 	return 0 if index < 0 else (altitude_words[index] >> Sc2AltitudeLayout.WATER_SHIFT) & Sc2AltitudeLayout.LEVEL_MASK
 
 
+func sea_level() -> int:
+	return document.misc_u32(Sc2MiscLayout.WATER_LEVEL) & Sc2AltitudeLayout.LEVEL_MASK
+
+
 func ground_override(x: int, y: int) -> int:
 	var index := index_of(x, y)
 

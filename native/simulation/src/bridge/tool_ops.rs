@@ -169,7 +169,7 @@ pub fn dispatch(op: &str, args: &VarDictionary, city: &mut City, randoms: &mut R
             &tool,
             &convert::points(args, "points"),
             &mut randoms.random,
-            convert::boolean(args, "use_brush_points", false),
+            convert::boolean(args, "use_brush_points", false).then(|| convert::int(args, "brush_density", 100)),
         )
         .to_value(),
         "tool.landscape_editor" => landscape::editor::apply(

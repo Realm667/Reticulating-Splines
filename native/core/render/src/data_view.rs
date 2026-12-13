@@ -236,11 +236,17 @@ pub fn build(city: &DataCity, height_view: bool) -> DataMesh {
 /// The first height map value of underwater tiles. Dry tiles hold their land
 /// level below it; an underwater tile holds this value plus its water depth.
 pub const UNDERWATER_BASE: u8 = 32;
+pub const INLAND_WATER_BASE: u8 = 64;
 const MAX_DEPTH: i32 = 31;
 
 /// Height map values: the land level of each dry tile, and the underwater base
 /// plus the depth of each tile under water.
 pub fn height_values(altitude: &[i32], flags: &[u8]) -> Vec<u8> {
+    height_values_at_sea_level(altitude, flags, None)
+}
+
+/// Distinguish water at or above the global sea level from submerged terrain.
+pub fn height_values_at_sea_level(altitude: &[i32], flags: &[u8], sea_level: Option<i32>) -> Vec<u8> {
     use super::ids::{sc2altitude_layout as layout, sc2tile_flags};
     altitude
         .iter()
@@ -253,7 +259,12 @@ pub fn height_values(altitude: &[i32], flags: &[u8]) -> Vec<u8> {
             }
 
             let water = (word >> layout::WATER_SHIFT) & layout::LEVEL_MASK;
-            UNDERWATER_BASE + (water - land).clamp(0, MAX_DEPTH) as u8
+            let base = if sea_level.is_some_and(|sea| land >= sea || water > sea) {
+                INLAND_WATER_BASE
+            } else {
+                UNDERWATER_BASE
+            };
+            base + (water - land).clamp(0, MAX_DEPTH) as u8
         })
         .collect()
 }
@@ -327,6 +338,14 @@ mod tests {
         assert_eq!(
             super::height_values(&words, &[WATER_FLAG, 0, 0]),
             vec![super::UNDERWATER_BASE + 2, 7, 31]
+        );
+        assert_eq!(
+            height_values_at_sea_level(&words, &[WATER_FLAG, 0, 0], Some(7)),
+            vec![UNDERWATER_BASE + 2, 7, 31]
+        );
+        assert_eq!(
+            height_values_at_sea_level(&words, &[WATER_FLAG, 0, 0], Some(6)),
+            vec![INLAND_WATER_BASE + 2, 7, 31]
         );
         assert_eq!(super::utility_values(&[0xc0, 0x80, 0x40, 0], 0x40, 0x80), vec![2, 1, 2, 0]);
     }

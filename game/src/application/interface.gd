@@ -318,17 +318,20 @@ func refresh_details() -> void:
 		if weather_trend < RciAftermath.WEATHER_NAMES.size()
 		else "Unknown"
 	)
-	var display_date := "%02d/%02d/%04d" % [
-		app.document_state.city.current_month(),
-		app.document_state.city.current_day(),
-		app.document_state.city.current_year(),
-	]
-	app.city_menu_bar.set_date(display_date)
-	app.city_menu_bar.set_money("$%s" % format_number(app.document_state.city.funds()))
+	refresh_date_and_funds()
+	app.city_toolbar.update_sea_level(app.document_state.city)
 	refresh_status_summary(demand, weather_name)
 
 	if app.current_tool.refresh_tool_availability():
 		app.current_tool.update_edit_state()
+
+
+func refresh_date_and_funds() -> void:
+	var city := app.document_state.city
+	if city == null or app.city_menu_bar == null:
+		return
+	app.city_menu_bar.set_date(AppLocalization.date_text(city.current_year(), city.current_month(), city.current_day()))
+	app.city_menu_bar.set_money("$%s" % format_number(city.funds()))
 
 
 func refresh_status_summary(

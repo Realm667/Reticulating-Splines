@@ -169,7 +169,7 @@ func _update(city: CityState) -> void:
 	var values := {
 		"Name": city.city_name(), "Mayor": city.mayor_name(), "File format": DebugFileInfo.format_name(document),
 		"Map size": "%d x %d" % [city.map_size, city.map_size],
-		"Date": "%02d/%02d/%04d" % [city.current_month(), city.current_day(), city.current_year()],
+		"Date": AppLocalization.date_text(city.current_year(), city.current_month(), city.current_day()),
 		"Funds": str(city.funds()), "Population": str(city.population()), "RCI demand": str(city.rci_demand()),
 		"City mode": str(city.city_mode()), "Difficulty": str(city.difficulty()),
 		"Compass rotation": str(city.compass_rotation()), "Weather": str(city.weather_type()),

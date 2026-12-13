@@ -1,6 +1,6 @@
 class_name VisualTimeEdit
 extends LineEdit
-## Display a saved fractional hour as HH:MM without changing it until edited.
+## Display a saved fractional hour in the interface language.
 
 @warning_ignore_start("integer_division")
 
@@ -21,7 +21,12 @@ func _ready() -> void:
 
 func _show_time() -> void:
 	var minutes := clampi(roundi(value * 60.0), 0, 1439)
-	text = "%02d:%02d" % [minutes / 60, minutes % 60]
+	text = AppLocalization.time_text(minutes / 60, minutes % 60)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_show_time()
 
 
 func commit() -> void:
@@ -34,13 +39,24 @@ func commit() -> void:
 
 
 func pending_value() -> float:
-	var parts := text.strip_edges().split(":")
+	var entry := text.strip_edges().to_upper()
+	var period := -1
+	for marker in ["AM", "PM", str(tr("AM")).to_upper(), str(tr("PM")).to_upper()]:
+		if entry.begins_with(marker + " ") or entry.ends_with(" " + marker):
+			period = 0 if marker in ["AM", str(tr("AM")).to_upper()] else 1
+			entry = entry.trim_prefix(marker + " ").trim_suffix(" " + marker)
+			break
+	var parts := entry.split(":")
 	if parts.size() != 2 or not parts[0].is_valid_int() or not parts[1].is_valid_int():
 		return value
 	var hours := int(parts[0])
 	var minutes := int(parts[1])
 	if hours < 0 or hours > 23 or minutes < 0 or minutes > 59:
 		return value
+	if period >= 0:
+		if hours < 1 or hours > 12:
+			return value
+		hours = hours % 12 + period * 12
 	# Merely focusing an existing rounded display must retain its saved precision.
 	if hours * 60 + minutes == roundi(value * 60.0):
 		return value
