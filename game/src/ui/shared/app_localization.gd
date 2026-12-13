@@ -26,7 +26,7 @@ const TRANSLATIONS: Dictionary[String, String] = {
 const REGULAR_FONT = preload("res://assets/fonts/pretendard/Pretendard-Regular.otf")
 const BOLD_FONT = preload("res://assets/fonts/pretendard/Pretendard-Bold.otf")
 
-static var _loaded := false
+static var _loaded: Dictionary[String, bool] = {}
 static var _message_patterns: Array[Dictionary] = []
 
 
@@ -39,16 +39,25 @@ static func codes() -> Array[String]:
 	return LANGUAGES.keys()
 
 
-static func ensure_loaded() -> void:
-	if not _loaded:
-		for code: String in TRANSLATIONS:
-			TranslationServer.add_translation(load(TRANSLATIONS[code]) as Translation)
-		_loaded = true
+# Register the active catalog before changing locale. Keep it for later
+# switches. English uses the source text and does not need a catalog.
+static func ensure_loaded(code: String = "") -> void:
+	if code.is_empty():
+		code = TranslationServer.get_locale()
+		if not LANGUAGES.has(code):
+			code = code.get_slice("_", 0)
+	if not TRANSLATIONS.has(code) or _loaded.has(code):
+		return
+	var catalog := load(TRANSLATIONS[code]) as Translation
+	if catalog != null:
+		TranslationServer.add_translation(catalog)
+		_loaded[code] = true
 
 
 static func select(value: String) -> void:
-	ensure_loaded()
-	TranslationServer.set_locale(normalize(value))
+	var code := normalize(value)
+	ensure_loaded(code)
+	TranslationServer.set_locale(code)
 
 
 static func date_text(year: int, month: int, day: int) -> String:

@@ -75,6 +75,22 @@ pub struct NativePlatform {}
 #[godot_api]
 impl NativePlatform {
     #[func]
+    fn claim_player_profile(profile: GString) -> bool {
+        #[cfg(windows)]
+        {
+            sc2k_platform::instance::claim(&profile.to_string()).unwrap_or_else(|error| {
+                godot_error!("Cannot reserve the player profile: {error}");
+                false
+            })
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = profile;
+            true
+        }
+    }
+
+    #[func]
     fn cloud_credential(operation: GString, account: GString, token: GString) -> VarDictionary {
         let result = match operation.to_string().as_str() {
             "store" => sc2k_platform::credentials::store(&account.to_string(), &token.to_string()).map(|()| String::new()),

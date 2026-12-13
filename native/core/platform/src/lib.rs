@@ -5,6 +5,8 @@ pub mod config;
 pub mod console;
 pub mod credentials;
 pub mod dirs;
+#[cfg(windows)]
+pub mod instance;
 pub mod mods;
 pub mod paths;
 pub mod pointer_source;

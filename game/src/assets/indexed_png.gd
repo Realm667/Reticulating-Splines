@@ -7,10 +7,15 @@ const MAX_DIMENSION := 4096
 
 
 static func load_path(path: String, strict_palette := true) -> IndexedImageResult:
-	if not FileAccess.file_exists(path):
+	# A pack contains thousands of sprites. Use one open per file and close
+	# it before decoding instead of probing the same path a second time.
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
 		return IndexedImageResult.failure("PNG file does not exist: %s" % path)
 
-	return decode(FileAccess.get_file_as_bytes(path), strict_palette)
+	var bytes := file.get_buffer(file.get_length())
+	file.close()
+	return decode(bytes, strict_palette)
 
 
 static func decode(bytes: PackedByteArray, strict_palette := true) -> IndexedImageResult:

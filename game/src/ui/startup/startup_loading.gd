@@ -9,6 +9,14 @@ var _graphics_load
 
 
 func _ready() -> void:
+	# Separate portable installations and disposable test profiles can coexist.
+	# Reserve the profile before settings, pack workers or the main scene start.
+	if OS.has_feature("windows") and OS.has_feature("template"):
+		if not NativePlatform.claim_player_profile(AppPaths.root()):
+			print_verbose("startup_skipped=profile_unavailable")
+			get_tree().quit()
+			return
+
 	get_window().title = "Reticulating Splines"
 	overlay = preload("res://src/ui/shared/progress_overlay.tscn").instantiate()
 	add_child(overlay)
@@ -80,9 +88,14 @@ func _load_application() -> void:
 	application.set("startup_progress", overlay)
 	application.get("assets").adopt_startup_load(_graphics_load)
 	_graphics_load = null
-	application.connect("startup_finished", queue_free)
+	application.connect("startup_finished", _startup_finished, CONNECT_ONE_SHOT)
 	get_tree().root.add_child(application)
 	get_tree().current_scene = application
+
+
+func _startup_finished() -> void:
+	print_verbose("startup_ms=%d" % Time.get_ticks_msec())
+	queue_free()
 
 
 func _failed(message: String) -> void:

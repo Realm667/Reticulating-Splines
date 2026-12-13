@@ -88,7 +88,8 @@ func _run() -> void:
 		var speed_label := status_bar.speed_label
 		var speed_menu := main.get("speed_menu") as MenuButton
 		var rci_graph := status_bar.rci_graph
-		var expected_date := "%02d/%02d/%04d" % [
+		# The isolated profile uses the English month/day/year format.
+		var expected_date := "%d/%d/%04d" % [
 			loaded_city.current_month(),
 			loaded_city.current_day(),
 			loaded_city.current_year(),
