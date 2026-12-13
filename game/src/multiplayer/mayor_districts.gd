@@ -53,7 +53,7 @@ func _init(planner: RefCounted) -> void:
 	plan = ai.plan
 	blocks = plan.get("blocks", [])
 	level = ai.level
-	origin = ai.origin
+	origin = ai.point(int(plan.satellite)) if plan.has("satellite") else ai.origin
 
 
 func rect(row: Array) -> Rect2i:
@@ -132,6 +132,10 @@ func grow(rush: bool) -> Dictionary:
 		var addition := gap(rush)
 		if not addition.is_empty():
 			return addition
+	if plan.has("full") and not ai.Sites.new(ai).mature() and ai.developed >= 150:
+		var valley: Dictionary = ai.Frontier.new(ai).search()
+		if not valley.is_empty():
+			return valley
 	if plan.has("full") and ai.developed < 2200:
 		var extra := branch(rush)
 		if not extra.is_empty():

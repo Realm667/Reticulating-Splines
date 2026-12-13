@@ -48,17 +48,22 @@ func approach() -> Dictionary:
 					return link
 				return retire_pump(pump)
 			continue
-		var airport := kind in [B.CONTROL_TOWER_1, B.CONTROL_TOWER_2]
-		if not airport and kind != B.CRANE and (kind < B.PLYMOUTH_ARCOLOGY or kind > B.LAUNCH_ARCOLOGY):
+		var airport := kind in [B.CONTROL_TOWER_1, B.CONTROL_TOWER_2, B.RUNWAY, B.RUNWAY_CROSSING, B.AIRPORT_BUILDING_1, B.AIRPORT_BUILDING_2]
+		var civic := kind in [B.MUSEUM, B.LIBRARY, B.LLAMA_DOME, B.ZOO, B.COLLEGE, B.STADIUM, B.CITY_HALL, B.MAYOR_HOUSE]
+		if not civic and not airport and kind != B.CRANE and (kind < B.PLYMOUTH_ARCOLOGY or kind > B.LAUNCH_ARCOLOGY):
 			continue
 		var point: Vector2i = ai.point(i)
 		if not airport and (city.building_id(point.x - 1, point.y) == kind or city.building_id(point.x, point.y - 1) == kind):
 			continue
-		var width := 1 if kind <= B.CONTROL_TOWER_2 else 4
+		var width := 1 if airport or kind == B.CRANE else 4
+		if kind in [B.MUSEUM, B.CITY_HALL]:
+			width = 3
+		elif kind in [B.MAYOR_HOUSE, B.LIBRARY]:
+			width = 2
 		var action := {}
 		if not city.is_powered(point.x, point.y):
 			action = wire(point)
-		elif not accessible(point, width):
+		elif (kind not in [B.AIRPORT_BUILDING_1, B.AIRPORT_BUILDING_2]) and not accessible(point, width):
 			action = driveway(point, width)
 		if not action.is_empty():
 			if action.kind == "land_buy":

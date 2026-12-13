@@ -53,6 +53,73 @@ func plant_choice() -> int:
 	return best
 
 
+# Launch, fire or expiry can leave a well-supplied plant far from
+# the surviving consumers. A positive citywide balance says nothing
+# about capacity on the disconnected side of the break.
+func restore() -> Dictionary:
+	if ai.day < int(plan.get("restore_due", 0)) or ai.day < int(plan.get("verify", 0)):
+		return {}
+	var total := city.buildings.size()
+	var cursor := clampi(int(plan.get("restore_walk", 0)), 0, total - 1)
+	var stop := mini(total, cursor + SLICE)
+	plan.restore_due = ai.day + (40 if stop == total else 4)
+	plan.restore_walk = stop % total
+	var tool := plant_choice()
+	if tool < 0 or spare_records() < 1:
+		return {}
+	var best := -1
+	var site := Vector2i(-1, -1)
+	var attempts := 0
+	for i in range(cursor, stop):
+		if city.tile_flags[i] & (Sc2TileFlags.POWERABLE | Sc2TileFlags.POWERED) != Sc2TileFlags.POWERABLE:
+			continue
+		var p: Vector2i = ai.point(i)
+		for dir: Vector2i in RegionRules.DIRECTIONS:
+			if not ai.clear_site(p + dir, 1, 1):
+				continue
+			var axis := Vector2i(absi(dir.y), absi(dir.x))
+			for shift in 4:
+				var q := p + dir + dir.min(Vector2i.ZERO) * 3 - axis * shift
+				if not ai.clear_site(q, 4, 4):
+					continue
+				var score := 0
+				for x in range(maxi(0, q.x - 6), mini(city.map_size, q.x + 10)):
+					for y in range(maxi(0, q.y - 6), mini(city.map_size, q.y + 10)):
+						var j := x * city.map_size + y
+						if city.tile_flags[j] & 192 == 128:
+							score += 1
+				if score > best:
+					best = score
+					site = q
+			attempts += 1
+		if attempts >= 4:
+			plan.restore_walk = (i + 1) % total
+			break
+	if best < 16 or not BuildingSites.preview_valid(city, G.POWER, tool, site + Vector2i.ONE):
+		return {}
+	var copy := CityState.copy_for_edit(city)
+	var test := BuildingCommand.apply(copy, G.POWER, tool, site + Vector2i.ONE, SimLfsrRandom.new(1), SimRandom.new(1))
+	if not test.ok or city.funds() < test.cost + ai.reserve() + 2000:
+		return {}
+	var power := PowerPhase.run(copy, SimRandom.new(1))
+	if not power.ok:
+		return {}
+	var recovered := 0
+	for x in range(maxi(0, site.x - 6), mini(city.map_size, site.x + 10)):
+		for y in range(maxi(0, site.y - 6), mini(city.map_size, site.y + 10)):
+			var i := x * city.map_size + y
+			if city.tile_flags[i] & 192 == 128 and copy.tile_flags[i] & Sc2TileFlags.POWERED:
+				recovered += 1
+	if recovered < 16:
+		return {}
+	var action: Dictionary = ai.build(G.POWER, tool, site + Vector2i.ONE)
+	if action.get("kind") == "land_buy":
+		plan.restore_walk = cursor
+	else:
+		plan.restore_due = ai.day + 40
+	return action
+
+
 func supply() -> Dictionary:
 	if ai.day < int(plan.get("grid_due", 0)):
 		return {}
@@ -232,6 +299,10 @@ func place(group: int, tool: int, p: Vector2i, width: int) -> Dictionary:
 				return clear_reward(p, width, pointer, tool)
 			return {}
 		action = ai.build(group, tool, pointer)
+		if group == G.RECREATION and tool == CityToolIds.Recreation.STADIUM and action.get("kind") == "build":
+			var teams := BuildingFacilities.stadium_team_choices(city)
+			if not teams.is_empty():
+				action.team = teams[0]
 	if action.get("kind") == "land_buy":
 		plan.site_buy = ai.tile(p)
 	elif action.get("kind") == "build":
@@ -295,7 +366,13 @@ func space_program() -> bool:
 	plan.launch_peak = maxi(count, high)
 	if plan.has("recovery") or count + spare_records() < 316:
 		return false
-	return city.population() >= 4200000 and city.funds() >= ai.reserve() + 500000 and ai.surplus >= 15000
+	if city.population() < 4200000:
+		return false
+	if not plan.has("program_due"):
+		plan.program_due = ai.day + 150 * CityCalendar.DAYS_PER_YEAR
+	if ai.day < int(plan.program_due):
+		return false
+	return city.funds() >= ai.reserve() + 500000 and ai.surplus >= 15000
 
 
 func investment() -> Vector2i:
@@ -336,14 +413,16 @@ func investment() -> Vector2i:
 			var patrols := tiles(B.POLICE_STATION) / 9
 			var demand := normal / 3000 + mini(100, city.population() / 52000 + maxi(0, int(plan.get("safety_trend", 0))))
 			var spares := spare_records()
-			if city.microsim_count() >= 400 and ai.level == 3 and not plan.has("recovery"):
-				demand = mini(demand, 80)
+			if city.microsim_count() >= 400 and ai.level == 3 and not plan.has("recovery") and ExpandedRules.enabled(city.document):
+				demand = mini(demand, 105)
 			if spares <= maxi(4, (4200000 - city.population()) / 62000 + 4):
 				demand = 0
 			if issues.size() == 7 and issues[2] > 10 and patrols < demand:
 				return Vector2i(G.SERVICES, CityToolIds.Services.POLICE_STATION)
 			if demand and tiles(B.FIRE_STATION) / 9 < normal / 6000:
 				return Vector2i(G.SERVICES, CityToolIds.Services.FIRE_STATION)
+		if plan.has("recovery") and expected_population() >= 4250000:
+			return Vector2i(-1, -1)
 		if space_program():
 			return Vector2i(G.REWARDS, CityToolIds.Rewards.LAUNCH)
 		if city.population() >= 4180000 and (int(plan.get("support", 0)) < 8550 or int(plan.get("smoke_trend", 0)) > 2 or spare_records() <= 4):
@@ -511,6 +590,16 @@ func freight() -> Dictionary:
 
 func mature() -> bool:
 	return city.document.misc_u32(Sc2MiscLayout.PROGRESSION) >= 6 and ToolAvailability.is_available(city, G.REWARDS, CityToolIds.Rewards.PLYMOUTH)
+
+
+func expected_population() -> int:
+	# A commissioning wave can take decades to fill. Count homes that
+	# are already paid for when planning reconstruction after launch.
+	var total := city.document.misc_u32(Sc2MiscLayout.NORMAL_POPULATION)
+	for kind in 4:
+		var capacity: int = [55000, 30000, 45000, 65000][kind]
+		total += tiles(B.PLYMOUTH_ARCOLOGY + kind) / 16 * capacity
+	return total
 
 
 func arcology() -> int:

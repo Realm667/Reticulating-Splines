@@ -3,6 +3,7 @@ extends RefCounted
 ## each turn. The checkpoint stores sites and deadlines, never pending edits.
 @warning_ignore_start("integer_division")
 
+const Frontier = preload("res://src/multiplayer/mayor_frontier.gd")
 const Access = preload("res://src/multiplayer/mayor_access.gd")
 const Transit = preload("res://src/multiplayer/mayor_transit.gd")
 const Renewal = preload("res://src/multiplayer/mayor_renewal.gd")
@@ -60,6 +61,23 @@ static func valid(value: Variant, size: int) -> bool:
 			return false
 	if not Transit.valid(value, size):
 		return false
+	if value.has("outpost"):
+		if not CoopWorld.whole_number(value.outpost, 0, size * size - 1) or not CoopWorld.whole_number(value.get("access_road"), 0, size * size - 1) or not value.has("outpost_until"):
+			return false
+		var town := Vector2i(int(value.outpost) / size, int(value.outpost) % size)
+		var entry := Vector2i(int(value.access_road) / size, int(value.access_road) % size)
+		if town.x + 8 >= size or town.y + 8 >= size:
+			return false
+		if value.has("express"):
+			if int(value.express) not in [3, 5]:
+				return false
+			var offset := town + Vector2i(5, int(value.express)) - entry
+			if (offset.x and offset.y) or offset.length_squared() < 100 or offset.length_squared() > 1024:
+				return false
+		elif entry.x != town.x + 4 or absi(entry.y - town.y) > 24 or (entry.y >= town.y and entry.y < town.y + 8):
+			return false
+	if value.has("satellite") and (not CoopWorld.whole_number(value.satellite, 0, size * size - 1) or not value.has("streets") or int(value.satellite) + 4 not in value.streets):
+		return false
 	if value.has("passage"):
 		if not CoopWorld.whole_number(value.passage, 0, size * size - 1) or not CoopWorld.whole_number(value.get("exit_tile"), 0, size * size - 1):
 			return false
@@ -106,6 +124,8 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 	level = int(member.ai_level)
 	plan = member.plan
 	day = city.age_in_days()
+	if own.engine.arcology_launch_active:
+		return {}
 	if own.engine.active_disaster_type != 0:
 		return emergency()
 	if plan.has("dispatch"):
@@ -147,11 +167,21 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 		elif not locate():
 			return {}
 	origin = point(int(plan.origin))
+	if plan.has("outpost"):
+		return Frontier.new(self).resume()
 	if plan.has("passage"):
 		return Districts.new(self).complete_passage()
 	if plan.has("rebuild"):
 		return Renewal.new(self).resume()
 	census()
+	if plan.get("launch_peak", 0) >= 300 and Sites.new(self).tiles(B.LAUNCH_ARCOLOGY) == 0:
+		plan.recovery = 1
+		plan.launch_peak = 0
+		plan.erase("site_kind")
+		plan.erase("site_scan")
+		plan.erase("site_buy")
+		plan.erase("bank_site")
+		plan.erase("survey_due")
 	if city.population() >= 120000:
 		var manager := Renewal.new(self)
 		var improvement := manager.upgrade()
@@ -281,7 +311,7 @@ func finance(annual: bool) -> Dictionary:
 			# are still being commissioned. Reduce the household burden
 			# once actual cash can also cover recurring upgrade costs.
 			value = 5 if index == 0 else 7
-			if city.population() >= 3800000 and city.funds() >= reserve() + 30000 and surplus > 5000:
+			if (city.population() >= 3800000 or plan.has("recovery")) and city.funds() >= reserve() + 30000 and surplus > 5000:
 				value = 0 if index == 0 else 6
 		elif index == 2 and goal == "endless" and tax == 5 and city.rci_demand().z < 0:
 			value = 3
@@ -756,7 +786,15 @@ func utilities() -> Dictionary:
 		if city.buildings[tile(pump)] != B.WATER_PUMP:
 			return build(G.WATER, CityToolIds.Water.PUMP, pump)
 		if not city.is_piped(p.x + length - 1, p.y):
-			return build(G.WATER, 0, p, p + Vector2i(length - 1, 0))
+			var end_pipe := p + Vector2i(length - 1, 0)
+			var trial := NetworkCommand.apply(CityState.copy_for_edit(city), G.WATER, 0, p, end_pipe, -1, 0)
+			if trial.ok and trial.cost > 0:
+				return build(G.WATER, 0, p, end_pipe)
+			if not city.is_piped(p.x, p.y):
+				return build(G.WATER, 0, p)
+			# A station or a turn in an older subway can block a
+			# crossing. Let the independent water search approach it.
+
 		# Additional powered pumps form a continuous trunk. Dry cities with
 		# low groundwater need more sources, particularly as density rises.
 		var demand := developed + 16 + level * 3
@@ -787,6 +825,10 @@ func utilities() -> Dictionary:
 			var bridge := Sites.new(self).reconnect()
 			if not bridge.is_empty():
 				return bridge
+		if developed > 200 and powered * 100 < developed * 97 and city.funds() >= reserve() + 20000:
+			var local := Sites.new(self).restore()
+			if not local.is_empty():
+				return local
 		var plant_order := Sites.new(self).supply()
 		if not plant_order.is_empty():
 			return plant_order
@@ -878,12 +920,17 @@ func develop() -> Dictionary:
 	if goal == "wealth" and behind and total >= 36 and surplus < 50 * level:
 		return {}
 	if plan.has("compact"):
-		var east := origin + Vector2i(5, 0)
+		var hub := point(int(plan.get("satellite", plan.origin)))
+		var east := hub + Vector2i(5, 0)
+		if plan.has("satellite") and clear_site(east, 3, 3) and city.building_id(east.x, east.y + 3) == B.SUBWAY_STATION:
+			return build(G.RESIDENTIAL, 1, east, east + Vector2i(2, 2))
 		if clear_site(east, 3, 4):
 			return build(G.RESIDENTIAL, int(level > 1), east, east + Vector2i(2, 3))
+		if plan.has("satellite") and clear_site(east + Vector2i(0, 6), 3, 2) and city.building_id(east.x, east.y + 5) == B.SUBWAY_STATION:
+			return build(G.INDUSTRIAL, 0, east + Vector2i(0, 6), east + Vector2i(2, 7))
 		if clear_site(east + Vector2i(0, 5), 3, 3):
 			return build(G.INDUSTRIAL, 0, east + Vector2i(0, 5), east + Vector2i(2, 7))
-		var shops := origin + Vector2i(2, 5)
+		var shops := hub + Vector2i(2, 5)
 		if clear_site(shops, 2, 3):
 			return build(G.COMMERCIAL, 0, shops, shops + Vector2i(1, 2))
 		if plan.has("blocks") and not plan.blocks.is_empty() and plan.blocks.back()[Districts.FINISHED] and (developed >= 45 or plan.has("full")):
@@ -1004,6 +1051,8 @@ static func trend(series: PackedInt64Array) -> int:
 
 func complete(command: Dictionary, result: Dictionary) -> void:
 	if not result.ok:
+		if plan.has("outpost"):
+			Frontier.new(self).cancel()
 		if plan.has("rebuild"):
 			plan.rebuild_due = day
 		if command.get("group") == G.POWER and command.get("tool", 0) >= 2:
