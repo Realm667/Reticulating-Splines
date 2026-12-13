@@ -274,6 +274,8 @@ func select_parcel(start: Vector2i, finish: Vector2i) -> void:
 			groups[owner].append(tile)
 	if groups.has(0) and windows.land_action == "land_buy":
 		windows.coop.session.request({"kind": "land_buy", "start": [start.x, start.y], "finish": [finish.x, finish.y], "include_water": windows.include_water})
+	if CoopSession.Mayors.present(windows.coop.session.members):
+		return
 	groups.erase(0)
 	if groups.size() == 1:
 		var owner: int = groups.keys()[0]

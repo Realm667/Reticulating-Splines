@@ -14,7 +14,7 @@ static func present(members: Dictionary) -> bool:
 static func editable(session: CoopSession) -> bool:
 	if not session.hosting or not session.waiting_for_start or session.continuing or session.starts.assigned:
 		return false
-	if not session.world is RegionWorld or not session.channels.is_empty() or not session.seats.pending.is_empty():
+	if not session.world is SharedWorld or not session.channels.is_empty() or not session.seats.pending.is_empty():
 		return false
 	for actor: String in session.members:
 		if actor != session.token and not session.members[actor].has("ai_level"):
@@ -72,7 +72,7 @@ static func configure(session: CoopSession, actor: String, request: Dictionary) 
 static func valid(data: Dictionary, world: CoopWorld) -> bool:
 	if not present(data.members):
 		return true
-	if not world is RegionWorld or data.members[data.host].has("ai_level") or not data.get("seats") is Dictionary:
+	if not world is SharedWorld or data.members[data.host].has("ai_level") or not data.get("seats") is Dictionary:
 		return false
 	for key: String in data.members:
 		if key == data.host:

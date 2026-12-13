@@ -26,6 +26,7 @@ func start(level: int, seed_value: int, size := 64, count := 1, mode := "region"
 	var setup := NewCitySetup.create(terrain, "Home", "Mayor", 1, 1900, SimRandom.new(seed_value))
 	var document: Sc2File = Sc2xDocument.from_new_city(setup.document, "Home", "Mayor").document
 	CityState.from_document(document).set_no_disasters_enabled(true)
+	session.host_land_price = 5
 	session.host_goal_kind = "population"
 	session.host_goal_target = 100000
 	check(session.host(document, 0, "", "Host", mode).is_empty(), "host")
@@ -76,7 +77,7 @@ func run() -> void:
 			print("RESULT ", seed_value, " ", level, " day=", day, " pop=", own.city.population(),
 				" cash=", own.city.funds(), " balance=", BudgetReport.capture(own.city, BudgetPhase.funding_values(own.city), false).estimated_cash,
 				" RCI=", planner.zones, " built=", planner.developed, " power=", planner.powered,
-				" water=", planner.watered, " rejected=", rejected, " plan=", member.plan)
+				" water=", planner.watered, " land=", world.land_statistics[key].bought, " rejected=", rejected, " plan=", member.plan)
 			if day >= days:
 				check(planner.powered > 0 and supplied_years >= mini(2, days / 300) and own.city.population() > 0, "growth")
 				break

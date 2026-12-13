@@ -362,8 +362,12 @@ func update_state(value: Dictionary) -> void:
 				play_cue("joined", true)
 	previous_lead = lead
 	lead_initialized = true
+	var local_opponents := CoopSession.Mayors.present(coop.session.members)
+	for index in range(2, land_tool_buttons.size()):
+		land_tool_buttons[index].visible = not local_opponents
 	for id in [5, 6, 7, 11]:
-		menu.get_popup().set_item_disabled(menu.get_popup().get_item_index(id), value.get("mode") != "shared")
+		var disabled: bool = value.get("mode") != "shared" or (local_opponents and id != 5)
+		menu.get_popup().set_item_disabled(menu.get_popup().get_item_index(id), disabled)
 	menu.get_popup().set_item_disabled(menu.get_popup().get_item_index(9), value.get("mode") != "region")
 	menu.get_popup().set_item_disabled(menu.get_popup().get_item_index(10), not coop.session.hosting or value.get("goal", {}).get("winners", []).is_empty())
 	if scoreboard.visible:

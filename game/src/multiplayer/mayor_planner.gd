@@ -27,6 +27,9 @@ var traffic := 0
 var reason := ""
 var pending := -1
 var world: SharedWorld
+var owner := 0
+var center: Vector2i
+var purchase: Dictionary = {}
 
 
 static func valid(value: Variant, size: int) -> bool:
@@ -54,6 +57,12 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 	city = own.city
 	world = session.world
 	actor = key
+	if not world is RegionWorld:
+		owner = world.actors.find(actor) + 1
+		var placement: Array = session.starts.positions.get(actor, {}).get("point", [])
+		if placement.size() != 2:
+			return {}
+		center = Vector2i(int(placement[0]), int(placement[1]))
 	level = int(member.ai_level)
 	plan = member.plan
 	day = city.age_in_days()
@@ -86,7 +95,10 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 	if plan.has("quote_cell"):
 		return regional()
 	if not plan.has("origin"):
-		if not locate():
+		if owner != 0:
+			if not locate_shared():
+				return purchase
+		elif not locate():
 			return {}
 	origin = point(int(plan.origin))
 	survey()
@@ -149,7 +161,7 @@ func emergency() -> Dictionary:
 	for radius in range(1, 7):
 		for direction: Vector2i in RegionRules.DIRECTIONS:
 			var site := target + direction * radius
-			if tile(site) < 0 or city.is_water(site.x, site.y) or city.text_overlay_id(site.x, site.y) != 0:
+			if tile(site) < 0 or (owner != 0 and world.owners[tile(site)] != owner) or city.is_water(site.x, site.y) or city.text_overlay_id(site.x, site.y) != 0:
 				continue
 			for tool in order:
 				if own.engine.dispatch_capacity[tool] > 0:
@@ -172,8 +184,104 @@ func clear_site(p: Vector2i, width: int, height: int) -> bool:
 	for x in range(p.x, p.x + width):
 		for y in range(p.y, p.y + height):
 			var i := x * city.map_size + y
+			if owner != 0 and not available(i):
+				return false
 			if city.terrain[i] != 0 or city.tile_flags[i] & Sc2TileFlags.WATER or city.buildings[i] >= B.POWER_LINE_FIRST or city.buildings[i] == B.RADIOACTIVE_WASTE or city.zones[i] & 15:
 				return false
+	return true
+
+
+func available(index: int) -> bool:
+	return world.owners[index] == owner or (world.owners[index] == 0 and world.protection[index] in [0, owner])
+
+
+func locate_shared() -> bool:
+	# Search expanding rings around the assigned parcel. A paid site needs
+	# a legal edge connection from the parcel, even on a narrow coast.
+	var cursor := clampi(int(plan.get("scan", 0)), 0, 4095)
+	var best := int(plan.get("best", -1))
+	var quality := int(plan.get("quality", -100000))
+	for n in mini(24, 4096 - cursor):
+		var radius := ceili((sqrt(float(cursor + 1)) - 1) * 0.5)
+		var offset := Vector2i.ZERO
+		if radius > 0:
+			var step := cursor - (radius * 2 - 1) ** 2
+			var edge := step / (2 * radius)
+			var along := step % (2 * radius) - radius
+			offset = [Vector2i(along, -radius), Vector2i(radius, along),
+				Vector2i(-along, radius), Vector2i(-radius, -along)][edge]
+		cursor += 1
+		var p := center - Vector2i(4, 4) + offset
+		if clear_site(p, 8, 8):
+			var score := 0
+			for dx in 8:
+				for dy in 8:
+					score += int(world.owners[tile(p + Vector2i(dx, dy))] == owner)
+			# Paying for a few more tiles can avoid a dead end at the coast.
+			for row in level:
+				if not clear_site(p + Vector2i(0, 8 + row * 4), 8, 4):
+					break
+				score += 14 * level
+			if level > 1 and clear_site(p + Vector2i(8, 0), 8, 8):
+				score += 18 * level
+			score -= radius
+			if score > quality and acquire(p, Vector2i(8, 8), 5000, true):
+				best = tile(p)
+				quality = score
+		if best >= 0 and radius >= level * 3:
+			break
+	plan.scan = cursor % 4096
+	plan.next = day if cursor < 4096 else day + 100
+	if best >= 0 and cursor >= (level * 6 - 1) ** 2:
+		var site := point(best)
+		plan.erase("best")
+		plan.erase("quality")
+		if clear_site(site, 8, 8) and acquire(site, Vector2i(8, 8), 5000, true):
+			plan.next = day + PERIOD[level]
+			if not purchase.is_empty():
+				plan.best = best
+				plan.quality = quality
+				return false
+			plan.origin = best
+			plan.streets = [best + 4]
+			return true
+	else:
+		plan.best = best
+		plan.quality = quality
+	purchase.clear()
+	return false
+
+
+func acquire(p: Vector2i, extent: Vector2i, investment: int, founding := false) -> bool:
+	purchase = {}
+	var selected: Array[int] = []
+	for dx in extent.x:
+		for dy in extent.y:
+			var i := tile(p + Vector2i(dx, dy))
+			if i < 0 or not available(i):
+				return false
+			if world.owners[i] != owner:
+				selected.append(i)
+	if selected.is_empty():
+		return true
+	var allowed := MultiplayerLandRules.purchasable(city, world.owners, world.protection, owner, selected, false)
+	if allowed.size() != selected.size() and founding:
+		var near := center.clamp(p, p + extent - Vector2i.ONE)
+		var link := near
+		while link != center and selected.size() < 140:
+			link += Vector2i(signi(center.x - link.x), 0) if link.x != center.x else Vector2i(0, signi(center.y - link.y))
+			var i := tile(link)
+			if i < 0 or not available(i):
+				return false
+			if world.owners[i] == owner:
+				break
+			if i not in selected:
+				selected.append(i)
+		allowed = MultiplayerLandRules.purchasable(city, world.owners, world.protection, owner, selected, true)
+	if allowed.size() != selected.size() or city.funds() < selected.size() * world.land_price + investment + RESERVE[level]:
+		return false
+	purchase = {"kind": "land_buy", "tiles": allowed, "include_water": founding,
+		"start": [p.x, p.y], "finish": [p.x + extent.x - 1, p.y + extent.y - 1]}
 	return true
 
 
@@ -363,8 +471,18 @@ func develop() -> Dictionary:
 			var start := root - Vector2i(7 * direction, 0)
 			if not clear_site(Vector2i(mini(start.x, root.x), root.y), 8, 1):
 				continue
+			if owner != 0:
+				if not acquire(p - Vector2i(0, 4), Vector2i(8, 8), 550):
+					continue
+				if not purchase.is_empty():
+					return purchase
 			pending = tile(p)
 			return build(G.ROADS, 0, start, root)
+		if owner != 0:
+			if not acquire(p, Vector2i(8, 4), 450):
+				continue
+			if not purchase.is_empty():
+				return purchase
 		plan.streets.append(tile(p))
 		return utilities()
 	plan.full = 1
@@ -427,6 +545,14 @@ func build(group: int, tool: int, start: Vector2i, finish := Vector2i(-1, -1)) -
 	if catalog == null or not ToolAvailability.is_available(city, group, tool):
 		return {}
 	var cost := catalog.cost * (absi(finish.x - start.x) + 1) * (absi(finish.y - start.y) + 1)
+	if owner != 0:
+		var size := maxi(1, catalog.area)
+		var corner := start - Vector2i.ONE if size > 2 else start.min(finish)
+		var extent := Vector2i.ONE * size if size > 1 else start.max(finish) - corner + Vector2i.ONE
+		if not acquire(corner, extent, cost):
+			return {}
+		if not purchase.is_empty():
+			return purchase
 	if cost > city.funds() and group != G.DISPATCH:
 		return {}
 	return {"kind": "build", "group": group, "tool": tool, "start": [start.x, start.y],

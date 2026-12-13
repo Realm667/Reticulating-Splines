@@ -109,7 +109,7 @@ func update(state: Dictionary, actor: String) -> void:
 	var endless: bool = kind == "endless" or goal.get("unscored", false)
 	var visible_players: Array = []
 	for player: Dictionary in state.get("roster", []):
-		visible_players.append([player.id, player.name, player.get("city"), player.get("color"), player.get("ranked", true), value(player, kind)])
+		visible_players.append([player.id, player.name, player.get("ai_level", 0), player.get("city"), player.get("color"), player.get("ranked", true), value(player, kind)])
 		if kind == "timed_score":
 			visible_players.back().append_array([player.get("population", 0), player.get("funds", 0), player.get("debt", 0)])
 	var key := JSON.stringify([goal, visible_players, actor, state.get("mode"), state.get("view_owner"), state.get("visiting", false), TranslationServer.get_locale()])
@@ -196,8 +196,8 @@ func update(state: Dictionary, actor: String) -> void:
 		amount.visible = not endless
 		text.offset_right = -6 if endless else -maxf(6, amount.get_minimum_size().x + 12)
 
-		if endless:
-			text.text = player.name
+		if player.has("ai_level"):
+			text.text += " · " + tr("AI · %s") % [tr("Easy"), tr("Medium"), tr("Hard")][int(player.ai_level) - 1]
 		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var status := tr("Below target") if current < target else tr("Tied lead") if goal.get("tied", false) else tr("Leading") if goal.get("leader", "") == player.id else tr("Overtaken")
 		if goal.get("rule", "continuous") == "continuous":
@@ -207,6 +207,8 @@ func update(state: Dictionary, actor: String) -> void:
 			row.tooltip_text = str(player.name) + ": " + tr("%s points") % MultiplayerGoal.points(current) + "\n" + MultiplayerGoal.score_breakdown(player) + "\n" + tr("Bar relative to the leading positive score.")
 		elif endless:
 			row.tooltip_text = str(player.name) + " · " + str(player.get("city", ""))
+		if player.has("ai_level"):
+			row.tooltip_text = text.text + "\n" + row.tooltip_text
 	if endless:
 		panel.tooltip_text = title.text
 		return

@@ -6,19 +6,25 @@ func run() -> void:
 	var args := OS.get_cmdline_user_args()
 	match args[0] if not args.is_empty() else "session":
 		"crisis":
-			crisis(int(args[1]))
+			crisis(int(args[1]), args[2] if args.size() > 2 else "region")
 		"load":
-			load_case()
+			load_case(args[1] if args.size() > 1 else "region")
 		"expansion":
 			expansion_case()
+		"shared":
+			shared_case()
+		"resume":
+			session_case("shared")
 		_:
-			session_case()
+			session_case("region")
+			if args.is_empty():
+				shared_case()
 	print("Mayor integration failures ", failures)
 	quit(int(failures > 0))
 
 
-func session_case() -> void:
-	var session := start(3, 42, 64, 2)
+func session_case(mode: String) -> void:
+	var session := start(3, 42, 64, 2, mode)
 	var world: SharedWorld = session.world
 	var key := world.actors[1]
 	var second := world.actors[2]
@@ -28,7 +34,7 @@ func session_case() -> void:
 	session._process(0.2)
 	check(session.members[key].sequence == 0 and world.city.age_in_days() == 0, "paused")
 	session.request({"kind": "speed", "speed": 5})
-	for tick in 60:
+	for tick in 220:
 		session._process(0.04)
 		if int(session.members[second].sequence) >= 2:
 			break
@@ -43,7 +49,7 @@ func session_case() -> void:
 		root.add_child(copy)
 		copy.credential = session.credential
 		var read_error := copy.resume_session(path, 0, "", "Host")
-		check(read_error.is_empty() and copy.world is RegionWorld and copy.members[key].sequence == sequence, "session file " + read_error)
+		check(read_error.is_empty() and (copy.world is RegionWorld) == (mode == "region") and copy.members[key].sequence == sequence, "session file " + read_error)
 		copy.stop()
 		copy.free()
 	var checkpoint := session.city_checkpoint()
@@ -61,12 +67,13 @@ func session_case() -> void:
 			session.request({"kind": "lobby_start"})
 			check(not session.waiting_for_start and not session.execute(key, {"id": sequence, "kind": "bond"}).ok, "replay denied")
 			check(session.world.municipalities[key].city.funds() == amount, "same treasury")
-			session.request({"kind": "view_city", "seat": key.sha256_text()})
-			check(session.latest.visiting, "read-only visit")
-			var host_cash := session.world.city.funds()
-			session.request({"kind": "bond"})
-			check(session.world.city.funds() == host_cash and session.world.municipalities[key].city.funds() == amount, "no visitor edits")
-			session.request({"kind": "view_city", "seat": session.token.sha256_text()})
+			if mode == "region":
+				session.request({"kind": "view_city", "seat": key.sha256_text()})
+				check(session.latest.visiting, "read-only visit")
+				var host_cash := session.world.city.funds()
+				session.request({"kind": "bond"})
+				check(session.world.city.funds() == host_cash and session.world.municipalities[key].city.funds() == amount, "no visitor edits")
+				session.request({"kind": "view_city", "seat": session.token.sha256_text()})
 			session.request({"kind": "speed", "speed": 5})
 			for tick in 45:
 				session._process(0.2)
@@ -75,8 +82,8 @@ func session_case() -> void:
 	session.free()
 
 
-func crisis(level: int) -> void:
-	var session := start(level, 42)
+func crisis(level: int, mode: String) -> void:
+	var session := start(level, 42, 64, 1, mode)
 	var world: SharedWorld = session.world
 	var key := world.actors[1]
 	var child: CoopWorld = world.municipalities[key]
@@ -131,9 +138,22 @@ func crisis(level: int) -> void:
 	world.city.document.set_misc_u32(Sc2MiscLayout.NORMAL_POPULATION, 0)
 	child.city.set_no_disasters_enabled(false)
 	var fire := child.engine.start_disaster(1, origin + Vector2i(2, 6))
+	# The native start includes a first update that can extinguish a fire.
+	# Let a finished incident end before triggering a new, actionable one.
+	for attempt in 4:
+		if DisasterFocus.find_point(child.city).x >= 0:
+			break
+		for tick in 60:
+			child.advance(0.2)
+			if child.engine.active_disaster_type == 0:
+				break
+		if child.engine.active_disaster_type != 0:
+			break
+		fire = child.engine.start_disaster(1, origin + Vector2i(2, 6))
+	print("Incident ", child.engine.active_disaster_type, " focus ", DisasterFocus.find_point(child.city), " capacity ", child.engine.dispatch_capacity)
 	var response := CoopSession.Mayors.step(session)
 	print("Fire ", fire.ok, " dispatch ", response)
-	check(fire.ok and response.get("command", {}).get("group") == 2 and response.result.ok, "disaster response")
+	check(fire.ok and fire.started and response.get("command", {}).get("group") == 2 and response.result.ok, "disaster response")
 	for i in 2400:
 		child.advance(0.2)
 		CoopSession.Mayors.step(session)
@@ -159,8 +179,8 @@ func crisis(level: int) -> void:
 	session.free()
 
 
-func load_case() -> void:
-	var session := start(3, 42, 256, 3)
+func load_case(mode: String) -> void:
+	var session := start(3, 42, 256, 3, mode)
 	var times: Array[int] = []
 	var commands := 0
 	for tick in 90:
@@ -213,5 +233,58 @@ func expansion_case() -> void:
 			break
 		world.advance(0.2)
 	check(world.campaign.own_count(key) == 2 and world.campaign.active_cells[key] != initial, "purchase and switch")
+	session.stop()
+	session.free()
+
+
+func shared_case() -> void:
+	var session := start(2, 42, 64, 1, "shared")
+	var world: SharedWorld = session.world
+	var key := world.actors[1]
+	var child: CoopWorld = world.municipalities[key]
+	var funds := child.city.funds()
+	var host_cash := world.city.funds()
+	var initial := world.owners.count(2)
+	for tick in 180:
+		session._process(0.08)
+		if int(child.statistics.get(key, {}).get("builds", 0)) >= 2 and world.owners.count(2) > initial:
+			break
+	var extra := world.owners.count(2) - initial
+	print("Shared tiles ", initial, " + ", extra, " cost ", world.land_statistics[key].bought)
+	check(extra > 0 and world.land_statistics[key].bought == extra * world.land_price, "neutral land cost")
+	check(child.city.funds() < funds and world.city.funds() == host_cash, "separate funds")
+	check(child.statistics.get(key, {}).get("builds", 0) >= 2, "build on own land")
+	var planner := CoopSession.Mayors.Planner.new()
+	planner.city = child.city
+	planner.owner = 2
+	planner.world = world
+	planner.level = 2
+	# A contested border. The host reaches the tile between survey and purchase.
+	var site := Vector2i(16, 16)
+	var index := planner.tile(site)
+	world.owners[index] = 0
+	world.owners[index - 1] = 2
+	world.owners[index + 1] = 1
+	for protection in [1, -1]:
+		world.protection[index] = protection
+		check(not planner.acquire(site, Vector2i.ONE, 0, true), "reservation or corridor")
+	world.protection[index] = 0
+	check(planner.acquire(site, Vector2i.ONE, 0, true), "border purchase")
+	var stale := planner.purchase.duplicate(true)
+	stale.revision = world.revision
+	session.request(planner.purchase.duplicate(true))
+	check(world.owners[index] == 1, "host purchased first")
+	funds = child.city.funds()
+	check(not planner.acquire(site, Vector2i.ONE, 0, true), "recheck at execution")
+	stale.id = int(session.members[key].sequence) + 1
+	session.execute(key, stale)
+	var build := {"kind": "build", "group": CityToolIds.Group.ROADS, "tool": 0, "start": [16, 16],
+		"finish": [16, 16], "revision": world.revision, "id": int(session.members[key].sequence) + 1}
+	check(not session.execute(key, build).ok, "no foreign build")
+	check(world.owners[index] == 1 and child.city.funds() == funds, "no transfer or second charge")
+	world.owners[index] = 0
+	for neighbour in MultiplayerLandRules.neighbours(index, 64):
+		world.owners[neighbour] = 0
+	check(not planner.acquire(site, Vector2i.ONE, 0), "disconnected")
 	session.stop()
 	session.free()
