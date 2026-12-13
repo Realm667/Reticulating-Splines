@@ -8,6 +8,7 @@ uniform bool water_waves_enabled = false;
 uniform float water_season_strength = 0.0;
 
 // CityBiome.Kind excluding Standard, shared by surface and side sprites.
+const int BIOME_BOREAL = 3;
 const vec3 BIOME_SHORE[7] = {
 	vec3(63.0, 127.0, 138.0), vec3(88.0, 169.0, 151.0), vec3(68.0, 127.0, 124.0),
 	vec3(98.0, 152.0, 145.0), vec3(48.0, 158.0, 174.0),
@@ -51,6 +52,14 @@ vec3 water_season_color(vec3 base) {
 	vec3 summer = input_color + blue * vec3(0.0, 0.14, -0.025);
 	vec3 autumn = input_color + blue * vec3(0.13, 0.20, -0.20);
 	vec3 winter = input_color + blue * vec3(0.10, -0.10, 0.24);
+	if (environment_biome == BIOME_BOREAL) {
+		// The green component above neutral is strongest in the shallows.
+		// Shift it toward blue while keeping deep water dark and glints neutral.
+		float teal = max(input_color.g - input_color.r, 0.0);
+		spring = input_color + teal * vec3(-0.25, -0.12, 0.92);
+		autumn = input_color + teal * vec3(-0.18, -0.48, 0.78);
+		winter = input_color + teal * vec3(0.38, -0.06, 1.72);
+	}
 	vec3 seasonal = spring * environment_seasons.x + summer * environment_seasons.y
 		+ autumn * environment_seasons.z + winter * environment_seasons.w;
 	vec3 colored = mix(input_color, clamp(seasonal, vec3(0.0), vec3(1.0)), water_season_strength);

@@ -402,6 +402,29 @@ func _check_waves(viewport: SubViewport, sprite: Sprite2D, material: ShaderMater
 	material.set_shader_parameter("water_waves_enabled", false)
 
 
+func _check_boreal_water(viewport: SubViewport, material: ShaderMaterial) -> void:
+	material.set_shader_parameter("environment_biome", CityBiome.Kind.BOREAL)
+	material.set_shader_parameter("water_season_strength", 0.35)
+	var colors: Array[Color] = []
+	for season in 4:
+		var weights := Vector4.ZERO
+		weights[season] = 1.0
+		material.set_shader_parameter("environment_seasons", weights)
+		await RenderingServer.frame_post_draw
+		colors.append(viewport.get_texture().get_image().get_pixel(8, 8))
+	for season in [0, 2]:
+		assert(colors[season].b > colors[season].g and colors[season].b > colors[1].b,
+			"Boreal spring and autumn should be bluer than summer")
+		assert(colors[3].b > colors[season].b + 0.02, "Boreal winter should be distinctly colder")
+	material.set_shader_parameter("water_season_strength", 0.0)
+	await RenderingServer.frame_post_draw
+	var neutral := viewport.get_texture().get_image().get_pixel(8, 8)
+	material.set_shader_parameter("environment_seasons", Vector4(1, 0, 0, 0))
+	await RenderingServer.frame_post_draw
+	assert(viewport.get_texture().get_image().get_pixel(8, 8) == neutral)
+	material.set_shader_parameter("environment_biome", CityBiome.Kind.STANDARD)
+
+
 func _check_seasonal_water(viewport: SubViewport, material: ShaderMaterial) -> void:
 	for pair in [["water_geometry_preview", true], ["water_reflections_enabled", false], ["water_topography", false],
 		["environment_enabled", true], ["environment_has_emission", false], ["environment_tint", Vector3.ONE],
@@ -433,6 +456,7 @@ func _check_seasonal_water(viewport: SubViewport, material: ShaderMaterial) -> v
 	material.set_shader_parameter("water_season_strength", 0.0)
 	await RenderingServer.frame_post_draw
 	assert(viewport.get_texture().get_image().get_pixel(8, 8) == water, "Zero seasonal water strength changed pixels")
+	await _check_boreal_water(viewport, material)
 	material.set_shader_parameter("water_season_strength", 1.0)
 	material.set_shader_parameter("environment_enabled", false)
 	await RenderingServer.frame_post_draw
