@@ -242,7 +242,7 @@ func toggle_pause() -> bool:
 	if resume <= GameSpeed.Speed.PAUSED and app.document_state.city != null:
 		resume = app.document_state.city.simulation_speed()
 
-	if resume <= GameSpeed.Speed.PAUSED or resume > GameSpeed.Speed.AFRICAN_SWALLOW:
+	if resume <= GameSpeed.Speed.PAUSED or resume > app.frame.max_selectable_speed():
 		resume = GameSpeed.Speed.TURTLE
 
 	app.frame.select_speed(resume)
@@ -256,7 +256,7 @@ func step_speed(direction: int) -> bool:
 	if controller == null:
 		return false
 
-	var target := clampi(controller.speed + direction, GameSpeed.Speed.PAUSED, GameSpeed.Speed.AFRICAN_SWALLOW)
+	var target := clampi(controller.speed + direction, GameSpeed.Speed.PAUSED, app.frame.max_selectable_speed())
 
 	if target == controller.speed:
 		return false

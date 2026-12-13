@@ -44,7 +44,7 @@ const MUSIC_KEYS: Dictionary[String, Key] = {
 	"music_play_pause": KEY_MEDIAPLAY, "music_next": KEY_MEDIANEXT,
 	"music_previous": KEY_MEDIAPREVIOUS, "music_stop": KEY_MEDIASTOP,
 }
-const SPEED_IDS: Array[String] = ["speed_pause", "speed_turtle", "speed_llama", "speed_cheetah", "speed_african_swallow"]
+const SPEED_IDS: Array[String] = ["speed_pause", "speed_turtle", "speed_llama", "speed_cheetah", "speed_african_swallow", "speed_peregrine_falcon"]
 const SURFACE_LAYERS: Array[Array] = [
 	["view_show_buildings", "Show buildings", "buildings"], ["view_show_networks", "Show networks", "networks"],
 	["view_show_water", "Show water", "water"], ["view_show_trees", "Show trees", "trees"],
@@ -118,6 +118,7 @@ static func _build() -> void:
 	_add("speed_llama", "Llama", "Speed", SCOPE_MAP, KIND_PRESS, ["key:2"])
 	_add("speed_cheetah", "Cheetah", "Speed", SCOPE_MAP, KIND_PRESS, ["key:3"])
 	_add("speed_african_swallow", "African Swallow", "Speed", SCOPE_MAP, KIND_PRESS, ["key:4"])
+	_add("speed_peregrine_falcon", "Peregrine Falcon", "Speed", SCOPE_MAP, KIND_PRESS, ["key:5"])
 	_add("speed_faster", "Faster", "Speed", SCOPE_MAP, KIND_PRESS, [])
 	_add("speed_slower", "Slower", "Speed", SCOPE_MAP, KIND_PRESS, [])
 

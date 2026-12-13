@@ -5,13 +5,17 @@
 use crate::engine::Engine;
 use crate::results::{DayResult, TickResult};
 use crate::values;
+use sc2k_sim::sim::ids::city_calendar::DAYS_PER_YEAR;
 use sc2k_sim::sim::value::{ToValue, Value};
+use std::time::{Duration, Instant};
 
 pub const PAUSED: i64 = 1;
 pub const TURTLE: i64 = 2;
 pub const LLAMA: i64 = 3;
 pub const CHEETAH: i64 = 4;
 pub const AFRICAN_SWALLOW: i64 = 5;
+pub const PEREGRINE_FALCON: i64 = 6;
+const PEREGRINE_EXTRA_DAY_BUDGET: Duration = Duration::from_millis(4);
 
 pub const BASE_TICK_MSEC: f64 = 200.0;
 
@@ -54,7 +58,7 @@ impl Default for SpeedState {
 }
 
 pub fn is_speed(value: i64) -> bool {
-    (PAUSED..=AFRICAN_SWALLOW).contains(&value)
+    (PAUSED..=PEREGRINE_FALCON).contains(&value)
 }
 
 /// The speed controller over one engine call.
@@ -67,7 +71,8 @@ impl Speed<'_, '_> {
     /// Change the speed and save it in MISC. A pause from any source cancels
     /// the target day.
     pub fn set_speed(&mut self, value: i64) -> bool {
-        if !is_speed(value) || !self.engine.city.set_simulation_speed(value) {
+        // MISC stores only the classic speeds. Keep Falcon in the live controller.
+        if !is_speed(value) || !self.engine.city.set_simulation_speed(value.min(AFRICAN_SWALLOW)) {
             return false;
         }
 
@@ -86,6 +91,19 @@ impl Speed<'_, '_> {
 
     /// Run the base ticks of `delta_msec` frame time.
     pub fn advance_time(&mut self, delta_msec: f64, current_time_msec: i64, suspended: bool) -> TickResult {
+        let started = (self.state.speed == PEREGRINE_FALCON).then(Instant::now);
+        self.advance_frame(delta_msec, current_time_msec, suspended, || {
+            started.is_some_and(|start| start.elapsed() < PEREGRINE_EXTRA_DAY_BUDGET)
+        })
+    }
+
+    fn advance_frame(
+        &mut self,
+        delta_msec: f64,
+        current_time_msec: i64,
+        suspended: bool,
+        extra_day_allowed: impl FnOnce() -> bool,
+    ) -> TickResult {
         let mut result = TickResult::new();
 
         if delta_msec < 0.0 {
@@ -100,6 +118,9 @@ impl Speed<'_, '_> {
             return result;
         }
 
+        if self.state.speed == PEREGRINE_FALCON && self.engine.state.active_disaster_type != 0 && self.running(suspended) {
+            result.disaster_slowed = self.slow_for_disaster();
+        }
         self.state.accumulator_msec += delta_msec;
         let mut ran_swallow_day = false;
 
@@ -126,7 +147,7 @@ impl Speed<'_, '_> {
                 result.moving_results.push(value);
             }
 
-            if self.running(suspended) && self.state.simulation_ready {
+            if self.running(suspended) && self.state.simulation_ready && self.state.speed != PEREGRINE_FALCON {
                 if let Err(error) = self.run_day(&mut result) {
                     result.error = error;
 
@@ -146,7 +167,12 @@ impl Speed<'_, '_> {
             }
         }
 
-        if self.running(suspended) && self.state.simulation_ready && !ran_swallow_day {
+        if self.state.speed == PEREGRINE_FALCON {
+            if let Err(error) = self.run_peregrine_days(&mut result, suspended, extra_day_allowed) {
+                result.error = error;
+                return result;
+            }
+        } else if self.running(suspended) && self.state.simulation_ready && !ran_swallow_day {
             if let Err(error) = self.run_day(&mut result) {
                 result.error = error;
 
@@ -163,6 +189,38 @@ impl Speed<'_, '_> {
         result.ok = true;
 
         result
+    }
+
+    fn run_peregrine_days(
+        &mut self,
+        result: &mut TickResult,
+        suspended: bool,
+        extra_day_allowed: impl FnOnce() -> bool,
+    ) -> Result<(), String> {
+        if !self.peregrine_day_due(suspended) {
+            return Ok(());
+        }
+        self.run_day(result)?;
+        // Publish the last day of the year so the chronicle can capture its closing figures.
+        if !self.pause_on_target_day(result)
+            && self.peregrine_day_due(suspended)
+            && self.engine.city.age_in_days() % DAYS_PER_YEAR != DAYS_PER_YEAR - 1
+            && extra_day_allowed()
+        {
+            self.run_day(result)?;
+            self.pause_on_target_day(result);
+        }
+        if self.state.speed != PEREGRINE_FALCON {
+            self.state.simulation_ready = false;
+        }
+        Ok(())
+    }
+
+    fn peregrine_day_due(&self, suspended: bool) -> bool {
+        self.state.speed == PEREGRINE_FALCON
+            && self.state.simulation_ready
+            && self.running(suspended)
+            && !self.engine.state.arcology_launch_active
     }
 
     pub fn resolve_annual_budget(&mut self, funding_values: &[i32], auto_budget: bool) -> TickResult {
@@ -285,7 +343,7 @@ impl Speed<'_, '_> {
             PAUSED => counter == 0,
             TURTLE => counter & 3 == 0,
             LLAMA => counter & 1 == 0,
-            CHEETAH | AFRICAN_SWALLOW => true,
+            CHEETAH | AFRICAN_SWALLOW | PEREGRINE_FALCON => true,
             _ => false,
         }
     }
@@ -359,10 +417,9 @@ impl Speed<'_, '_> {
         Ok(())
     }
 
-    /// The original drops African Swallow to Cheetah when a disaster starts
-    /// (0x00406a50). True when the speed changed.
+    /// Both frame-based speeds drop to Cheetah when a disaster starts.
     pub fn slow_for_disaster(&mut self) -> bool {
-        self.state.speed == AFRICAN_SWALLOW && self.set_speed(CHEETAH)
+        matches!(self.state.speed, AFRICAN_SWALLOW | PEREGRINE_FALCON) && self.set_speed(CHEETAH)
     }
 
     fn consume_day_result(&mut self, result: &mut TickResult, day: DayResult) {
@@ -453,9 +510,11 @@ fn append_newspaper_request(result: &mut TickResult, phase: &Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::session::Session;
     use crate::state::EngineState;
     use sc2k_sim::sim::city::City;
     use sc2k_sim::sim::disasters::{FIRE_OVERLAY, TOXIC_OVERLAY};
+    use sc2k_sim::sim::ids::sc2misc_layout as misc;
     use sc2k_sim::sim::new_city::{city_of, template};
     use sc2k_sim::sim::overlay;
     use sc2k_sim::sim::random::Randoms;
@@ -596,5 +655,56 @@ mod tests {
         assert!(result.ok, "{}", result.error);
         assert_eq!(result.day_results.len(), 5);
         assert!(!quiet.speed.skip_next_disaster_tick);
+    }
+
+    #[test]
+    fn peregrine_caps_slow_frames_and_keeps_a_classic_save_value() {
+        let mut city = Session::from_document(template::empty_city(128), Default::default(), 1);
+        assert!(city.set_speed(PEREGRINE_FALCON));
+        assert_eq!(city.speed.speed, PEREGRINE_FALCON);
+        assert_eq!(city.city.simulation_speed(), AFRICAN_SWALLOW);
+
+        let slow_frame = city.with_speed(|speed| speed.advance_frame(1000.0, 1000, false, || true));
+        assert!(slow_frame.ok);
+        assert_eq!(slow_frame.base_ticks, 5);
+        assert_eq!(slow_frame.day_results.len(), 2);
+        let spent_budget = city.with_speed(|speed| speed.advance_frame(10.0, 1010, false, || false));
+        assert!(spent_budget.ok);
+        assert_eq!(spent_budget.day_results.len(), 1);
+
+        city.speed.pause_at_day = city.city.age_in_days() + 1;
+        let target = city.with_speed(|speed| speed.advance_frame(10.0, 1020, false, || true));
+        assert!(target.paused_on_target_day);
+        assert_eq!(target.day_results.len(), 1);
+        assert_eq!(city.speed.speed, PAUSED);
+    }
+
+    #[test]
+    fn peregrine_publishes_year_end_and_waits_for_the_budget() {
+        let mut city = Session::from_document(template::empty_city(128), Default::default(), 1);
+        assert!(city.city.set_age_in_days(DAYS_PER_YEAR - 2));
+        city.engine.city_days = DAYS_PER_YEAR - 2;
+        assert!(city.city.set_misc_u32(misc::YEAR_END, 1));
+        assert!(city.city.set_misc_u32(misc::AUTO_BUDGET, 0));
+        assert!(city.set_speed(PEREGRINE_FALCON));
+        let closing = city.with_speed(|speed| speed.advance_frame(200.0, 200, false, || true));
+        assert!(closing.ok);
+        assert_eq!(closing.day_results.len(), 1);
+        assert_eq!(city.city.age_in_days(), DAYS_PER_YEAR - 1);
+
+        let budget = city.with_speed(|speed| speed.advance_frame(10.0, 210, false, || true));
+        assert!(budget.ok);
+        assert_eq!(budget.interaction_requests.len(), 1);
+        assert!(city.speed.interaction_blocked);
+        let waiting = city.with_speed(|speed| speed.advance_frame(1000.0, 1210, false, || true));
+        assert!(waiting.day_results.is_empty());
+    }
+
+    #[test]
+    fn peregrine_returns_to_cheetah_for_disasters() {
+        let mut fire = Disaster::new(128, 1, FIRE_OVERLAY, PEREGRINE_FALCON);
+        assert_eq!(fire.scans(1000.0, 1), 3);
+        assert_eq!(fire.speed.speed, CHEETAH);
+        assert_eq!(fire.city.simulation_speed(), CHEETAH);
     }
 }

@@ -1706,6 +1706,10 @@ msgstr "Einfügen"
 msgid "Paste on New Layer"
 msgstr "Auf neuer Ebene einfügen"
 
+#. Supplementary Reticulating Splines speed setting.
+msgid "Peregrine Falcon"
+msgstr "Wanderfalke"
+
 msgid "Pause"
 msgstr "Pause"
 

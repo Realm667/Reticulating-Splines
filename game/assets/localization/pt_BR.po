@@ -2496,6 +2496,10 @@ msgstr "Colar em nova camada"
 msgid "Pause"
 msgstr "Pausa"
 
+#. Supplementary Reticulating Splines speed setting.
+msgid "Peregrine Falcon"
+msgstr "Falcão-peregrino"
+
 #. Original Brazilian CD WIN95/SC2K/SIMCITY.EXE STRINGTABLE 424
 msgid "Petrochemical"
 msgstr "Petroquímicas"

@@ -82,6 +82,7 @@ const ACTION_ITEMS: Dictionary[String, Array] = {
 	"file_export_png": ["file", MENU_EXPORT_CITY_PNG], "file_main_menu": ["file", 5],
 	"speed_pause": ["speed", 0], "speed_turtle": ["speed", 1], "speed_llama": ["speed", 2],
 	"speed_cheetah": ["speed", 3], "speed_african_swallow": ["speed", 4],
+	"speed_peregrine_falcon": ["speed", 5],
 	"option_auto_budget": ["options", MENU_AUTO_BUDGET], "option_auto_goto": ["options", MENU_AUTO_GOTO],
 	"option_sound_effects": ["options", MENU_SOUND_EFFECTS], "option_music": ["options", MENU_MUSIC],
 	"settings": ["options", MENU_SETTINGS],
@@ -137,10 +138,10 @@ func _ready() -> void:
 	], _on_file_menu)
 	speed_menu = _add_menu(menu_row, "Speed", [
 		["Pause", 0], ["Turtle", 1], ["Llama", 2], ["Cheetah", 3],
-		["African Swallow", 4],
+		["African Swallow", 4], ["Peregrine Falcon", 5],
 	], _on_speed_menu)
 
-	for speed_id in range(5):
+	for speed_id in range(GameSpeedController.SPEED_NAMES.size()):
 		var speed_index := speed_menu.get_popup().get_item_index(speed_id)
 		speed_menu.get_popup().set_item_as_checkable(speed_index, true)
 

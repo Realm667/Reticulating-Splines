@@ -141,7 +141,7 @@ func consume_simulation_result(result: SimulationTickResult) -> void:
 	if app.knowledge != null:
 		app.knowledge.observe(result)
 	app.disaster_effects.observe_simulation_result(result)
-	if result.base_ticks > 0:
+	if result.base_ticks > 0 or result.paused_on_target_day or result.disaster_slowed:
 		sync_speed_ui()
 
 	if result.disaster_slowed:
@@ -260,9 +260,14 @@ func _update_fps(delta: float) -> void:
 	app.city_menu_bar.set_fps(int(Engine.get_frames_per_second()))
 
 
+func max_selectable_speed() -> int:
+	return GameSpeed.Speed.AFRICAN_SWALLOW if app.coop.active() else GameSpeed.Speed.PEREGRINE_FALCON
+
+
 func select_speed(speed_value: int) -> void:
 	if app.coop.active():
-		app.coop.request_speed(speed_value)
+		if speed_value <= max_selectable_speed():
+			app.coop.request_speed(speed_value)
 		return
 	if app.simulation_state.speed_controller == null:
 		return
@@ -294,8 +299,9 @@ func sync_speed_ui() -> void:
 		app.speed_menu.disabled = app.coop.active() and not app.coop.session.hosting
 		var popup := app.speed_menu.get_popup()
 
-		for speed_id in range(5):
+		for speed_id in range(GameSpeed.SPEED_NAMES.size()):
 			var item_index := popup.get_item_index(speed_id)
+			popup.set_item_disabled(item_index, speed_id + 1 > max_selectable_speed())
 			popup.set_item_checked(
 				item_index, app.simulation_state.speed_controller != null and speed_id + 1 == selected_speed
 			)

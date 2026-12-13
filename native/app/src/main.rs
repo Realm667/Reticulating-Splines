@@ -213,7 +213,7 @@ impl App {
             }
             "speed_faster" | "speed_slower" => {
                 let step = if action == "speed_faster" { 1 } else { -1 };
-                let speed = (game.status.speed + step).clamp(1, 5);
+                let speed = (game.status.speed + step).clamp(1, SPEED_IDS.len() as i64);
                 self.set_speed(speed);
             }
             "tool_next_subtool" | "tool_previous_subtool" => {

@@ -1597,6 +1597,9 @@ msgstr ""
 msgid "Paste on New Layer"
 msgstr ""
 
+msgid "Peregrine Falcon"
+msgstr ""
+
 msgid "Pause"
 msgstr ""
 

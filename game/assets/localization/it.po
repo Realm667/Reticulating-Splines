@@ -2606,6 +2606,10 @@ msgstr "Incolla su nuovo livello"
 msgid "Pause"
 msgstr "Pausa"
 
+#. Supplementary Reticulating Splines speed setting.
+msgid "Peregrine Falcon"
+msgstr "Falco pellegrino"
+
 #. Supplementary OpenSC2K translation; original terminology used where
 #. available.
 msgid "Petrochemical"

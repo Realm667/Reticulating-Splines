@@ -7,6 +7,7 @@ enum Speed {
 	LLAMA = 3,
 	CHEETAH = 4,
 	AFRICAN_SWALLOW = 5,
+	PEREGRINE_FALCON = 6,
 }
 
 const BASE_TICK_MSEC := 200.0
@@ -16,6 +17,7 @@ const SPEED_NAMES: Dictionary[int, String] = {
 	Speed.LLAMA: "Llama",
 	Speed.CHEETAH: "Cheetah",
 	Speed.AFRICAN_SWALLOW: "African Swallow",
+	Speed.PEREGRINE_FALCON: "Peregrine Falcon",
 }
 # a staged arcology launch ignites one arcology and launches one in each step
 const LAUNCH_STEP_MSEC := 50.0
@@ -54,7 +56,8 @@ func set_speed(value: int) -> bool:
 	if engine == null or engine.city == null or not engine.city.is_valid():
 		return false
 
-	if not engine.city.set_simulation_speed(value):
+	# MISC can be read by older versions and stores only the classic speeds.
+	if not engine.city.set_simulation_speed(mini(value, Speed.AFRICAN_SWALLOW)):
 		return false
 
 	speed = value as Speed
@@ -141,16 +144,15 @@ func _is_day_due(counter := subtick_counter) -> bool:
 			return (counter & 3) == 0
 		Speed.LLAMA:
 			return (counter & 1) == 0
-		Speed.CHEETAH, Speed.AFRICAN_SWALLOW:
+		Speed.CHEETAH, Speed.AFRICAN_SWALLOW, Speed.PEREGRINE_FALCON:
 			return true
 
 	return false
 
 
-# the original drops African Swallow to Cheetah when a disaster starts
-# (0x00406a50). true when the speed changed
+# Both frame-based speeds drop to Cheetah when a disaster starts.
 func slow_for_disaster() -> bool:
-	if speed != Speed.AFRICAN_SWALLOW:
+	if speed < Speed.AFRICAN_SWALLOW:
 		return false
 
 	return set_speed(Speed.CHEETAH)

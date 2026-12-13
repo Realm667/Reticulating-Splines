@@ -81,12 +81,13 @@ const TOOL_LABELS: [&str; 18] = [
     "Query",
     "Center",
 ];
-pub const SPEED_IDS: [&str; 5] = [
+pub const SPEED_IDS: [&str; 6] = [
     "speed_pause",
     "speed_turtle",
     "speed_llama",
     "speed_cheetah",
     "speed_african_swallow",
+    "speed_peregrine_falcon",
 ];
 pub const DATA_VIEW_IDS: [&str; 11] = [
     "view_density",
@@ -212,6 +213,7 @@ fn build() -> Vec<Action> {
     c.add("speed_llama", "Llama", "Speed", Map, Press, &["key:2"]);
     c.add("speed_cheetah", "Cheetah", "Speed", Map, Press, &["key:3"]);
     c.add("speed_african_swallow", "African Swallow", "Speed", Map, Press, &["key:4"]);
+    c.add("speed_peregrine_falcon", "Peregrine Falcon", "Speed", Map, Press, &["key:5"]);
     c.add("speed_faster", "Faster", "Speed", Map, Press, &[]);
     c.add("speed_slower", "Slower", "Speed", Map, Press, &[]);
 

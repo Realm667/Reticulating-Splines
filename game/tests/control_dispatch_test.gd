@@ -47,7 +47,7 @@ func _test_speed_keys() -> void:
 	var popup := main.speed_menu.get_popup()
 
 	for pair in [[KEY_1, GameSpeed.Speed.TURTLE], [KEY_2, GameSpeed.Speed.LLAMA], [KEY_3, GameSpeed.Speed.CHEETAH],
-			[KEY_4, GameSpeed.Speed.AFRICAN_SWALLOW]]:
+			[KEY_4, GameSpeed.Speed.AFRICAN_SWALLOW], [KEY_5, GameSpeed.Speed.PEREGRINE_FALCON]]:
 		_press(pair[0])
 		assert(controller.speed == pair[1], "Key %s selects its speed" % OS.get_keycode_string(pair[0]))
 		assert(popup.is_item_checked(popup.get_item_index(pair[1] - GameSpeed.Speed.PAUSED)), "The Speed menu follows the key")
@@ -56,7 +56,11 @@ func _test_speed_keys() -> void:
 	assert(controller.speed == GameSpeed.Speed.PAUSED)
 	assert(popup.is_item_checked(popup.get_item_index(0)))
 	_press(KEY_SPACE)
-	assert(controller.speed == GameSpeed.Speed.AFRICAN_SWALLOW, "Space resumes the remembered speed")
+	assert(controller.speed == GameSpeed.Speed.PEREGRINE_FALCON, "Space resumes the remembered speed")
+	main.city_menu_bar.speed_menu_requested.emit(GameSpeed.Speed.TURTLE - GameSpeed.Speed.PAUSED)
+	assert(controller.speed == GameSpeed.Speed.TURTLE)
+	main.city_menu_bar.speed_menu_requested.emit(GameSpeed.Speed.PEREGRINE_FALCON - GameSpeed.Speed.PAUSED)
+	assert(controller.speed == GameSpeed.Speed.PEREGRINE_FALCON, "The speed menu can select Peregrine Falcon")
 	# a city that opened paused has no remembered speed and resumes at Turtle
 	main.frame.select_speed(GameSpeed.Speed.PAUSED)
 	main.simulation_state.resume_speed = GameSpeed.Speed.PAUSED

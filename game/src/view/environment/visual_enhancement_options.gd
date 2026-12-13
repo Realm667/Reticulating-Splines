@@ -215,7 +215,7 @@ static func normalize(source: Variant) -> Dictionary:
 
 
 static func speed_factor(speed: int) -> float:
-	return [0.0, 0.0, 1.0, 1.5, 2.0, 3.0][clampi(speed, 0, 5)]
+	return [0.0, 0.0, 1.0, 1.5, 2.0, 3.0, 3.5][clampi(speed, 0, GameSpeedController.Speed.PEREGRINE_FALCON)]
 
 
 static func animation_delta(delta: float, options: Dictionary, speed: int) -> float:

@@ -89,7 +89,7 @@ func on_speed_menu(id: int) -> void:
 	if app.simulation_state.speed_controller == null:
 		return
 
-	if id < 0 or id > 4:
+	if id < 0 or id >= GameSpeed.SPEED_NAMES.size():
 		return
 
 	app.frame.select_speed(id + GameSpeed.Speed.PAUSED)

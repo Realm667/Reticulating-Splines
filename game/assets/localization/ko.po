@@ -254,7 +254,7 @@ msgid "Aerospace"
 msgstr "항공우주"
 
 msgid "African Swallow"
-msgstr "아프리카 제비 (최고속)"
+msgstr "아프리카 제비"
 
 msgid "After copy: source graphics"
 msgstr "변경 후: 원본 그래픽"
@@ -1608,6 +1608,10 @@ msgstr "붙여넣기"
 
 msgid "Paste on New Layer"
 msgstr "새 레이어에 붙여넣기"
+
+#. Supplementary Reticulating Splines speed setting.
+msgid "Peregrine Falcon"
+msgstr "송골매"
 
 msgid "Pause"
 msgstr "중지"

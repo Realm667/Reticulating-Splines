@@ -2516,6 +2516,10 @@ msgstr "Coller sur un nouveau calque"
 msgid "Pause"
 msgstr "Pause"
 
+#. Supplementary Reticulating Splines speed setting.
+msgid "Peregrine Falcon"
+msgstr "Faucon pèlerin"
+
 #. Original French SIMCITY.EXE STRINGTABLE 424
 msgid "Petrochemical"
 msgstr "Pétrochimique"
