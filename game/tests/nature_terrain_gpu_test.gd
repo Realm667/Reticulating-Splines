@@ -141,6 +141,11 @@ func _run() -> void:
 func _check_biomes(viewport: SubViewport, material: ShaderMaterial, mask: Image, standard: Image) -> void:
 	mask.fill_rect(Rect2i(0, 0, 64, 64), Color(1, 0, 0, 1))
 	mask.fill_rect(Rect2i(128, 0, 64, 64), Color(0, 0.45, 0, 1))
+	mask.fill_rect(Rect2i(0, 64, 32, 64), Color(0, 1, 0, 0.55))
+	# Force exposed basalt on the flat ground as well as the masked rock face.
+	var exposed := Image.create(1, 1, false, Image.FORMAT_RGB8)
+	exposed.fill(Color.BLACK)
+	var exposed_texture := ImageTexture.create_from_image(exposed)
 	material.set_shader_parameter("environment_season_mask", ImageTexture.create_from_image(mask))
 	var emission := Image.create(256, 128, false, Image.FORMAT_RGBA8)
 	emission.fill_rect(Rect2i(240, 0, 16, 16), Color(1, 0.8, 0.4, 1))
@@ -148,6 +153,8 @@ func _check_biomes(viewport: SubViewport, material: ShaderMaterial, mask: Image,
 	material.set_shader_parameter("environment_has_emission", true)
 	var samples := {}
 	for kind in range(1, CityBiome.Kind.size()):
+		var volcanic := kind == CityBiome.Kind.VOLCANIC
+		material.set_shader_parameter("nature_ground", exposed_texture if volcanic else CityNatureArtwork.ground_texture())
 		material.set_shader_parameter("environment_biome", kind)
 		material.set_shader_parameter("environment_enabled", false)
 		material.set_shader_parameter("environment_night", 0.0)
@@ -168,8 +175,17 @@ func _check_biomes(viewport: SubViewport, material: ShaderMaterial, mask: Image,
 			material.set_shader_parameter("environment_seasons", weights)
 			await RenderingServer.frame_post_draw
 			var result := viewport.get_texture().get_image()
-			phases[result.get_pixel(80, 80).to_rgba32()] = true
+			var seasonal_ground := result.get_pixel(160, 32) if volcanic else result.get_pixel(80, 80)
+			phases[seasonal_ground.to_rgba32()] = true
 			assert(result.get_pixel(210, 32) == day.get_pixel(210, 32))
+			if i == 2 and volcanic:
+				for x in [16, 80]:
+					assert(result.get_pixel(x, 80) == day.get_pixel(x, 80), "Autumn tinted volcanic basalt")
+				assert(result.get_pixel(160, 32).r > day.get_pixel(160, 32).r, "Lawn lost its autumn tint")
+			if i == 0 and kind == CityBiome.Kind.STEPPE:
+				var summer_green := day.get_pixel(80, 80).g
+				assert(seasonal_ground.g > summer_green and seasonal_ground.g < summer_green * 1.07,
+					"Steppe spring should add only a little green")
 			if i == 2 and kind == CityBiome.Kind.BOREAL:
 				var pine := result.get_pixel(96, 32)
 				assert(pine.g > pine.r)

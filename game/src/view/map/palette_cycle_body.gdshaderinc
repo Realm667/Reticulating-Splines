@@ -309,7 +309,8 @@ const vec3 BIOME_MOSS[7] = {
 };
 const float BIOME_EXPOSURE[7] = {0.46, 0.37, 0.25, 0.37, 0.38, 0.52, 0.32};
 
-vec3 biome_land(vec3 base, vec4 material_mask) {
+vec3 biome_land(vec3 base, vec4 material_mask, out float stone_cover) {
+	stone_cover = 0.0;
 	if (material_mask.a <= 0.0 || (material_mask.g < 0.38 && material_mask.r < 0.5)) { return base; }
 	int palette = environment_biome - 1;
 	vec3 source_rgb = environment_lut_linear_canvas ? lut_srgb(base) : base;
@@ -334,9 +335,11 @@ vec3 biome_land(vec3 base, vec4 material_mask) {
 			float exposed = lawn ? 0.0 : 1.0 - smoothstep(limit - 0.04, limit + 0.04, field);
 			vec3 meadow = mix(turf, moss, smoothstep(0.45, 0.68, field));
 			float strength = min(nature_terrain_strength * 1.8, 1.0);
+			stone_cover = exposed * strength;
 			tint = mix(tint, mix(meadow, stone, exposed), strength);
 			value += (grain.g - 0.5) * 0.09 * strength;
 		}
+		stone_cover = mix(stone_cover, 1.0, rock);
 		tint = mix(tint, stone, rock) * value;
 	}
 	tint /= 255.0;
@@ -345,6 +348,7 @@ vec3 biome_land(vec3 base, vec4 material_mask) {
 
 void fragment() {
 	bool sediment_slope = false;
+	float stone_cover = 0.0;
 #ifdef USE_PAGED_ATLAS
 	vec2 pixel_size = vec2(1.0 / region_atlas_edge);
 #else
@@ -400,7 +404,7 @@ void fragment() {
 			COLOR.rgb = artwork_color(COLOR.rgb);
 		}
 		if (environment_biome != 0 && !dark_underground && hazard_draw < 0.5 && fullbright_draw < 0.5 && !indexed_power_warning) {
-			COLOR.rgb = biome_land(COLOR.rgb, natural_mask);
+			COLOR.rgb = biome_land(COLOR.rgb, natural_mask, stone_cover);
 		} else if (enhanced_tree && !dark_underground) {
 			// Restore the selected artwork's dark greens after indexed palette
 			// lookup, which otherwise makes the imported greens unnaturally vivid.
@@ -478,7 +482,7 @@ void fragment() {
 				}
 			}
 			COLOR.rgb = sediment_slope ? environment_ambient(cloud_shadow(COLOR.rgb, cloud_ground_grid))
-				: environment_color_emission(cloud_shadow(COLOR.rgb, cloud_ground_grid), UV, building_emission);
+				: environment_color_emission(cloud_shadow(COLOR.rgb, cloud_ground_grid), UV, building_emission, stone_cover);
 		}
 	} else if (artwork_kind > 2.5 && artwork_kind < 3.5) {
 		// an antialiased line along the edge of a tile
@@ -557,7 +561,7 @@ void fragment() {
 			// Authored waterfall frames use ANIMATION_TAG, not WATERFALL_TAG.
 			// Identify water from the shared mask so every frame gets grading.
 			vec4 natural_mask = environment_has_seasons ? environment_season_sample(center * pixel_size) : vec4(0.0);
-			if (environment_biome != 0) { COLOR.rgb = biome_land(COLOR.rgb, natural_mask); }
+			if (environment_biome != 0) { COLOR.rgb = biome_land(COLOR.rgb, natural_mask, stone_cover); }
 			sediment_slope = map_edge_slope(natural_mask.b, terrain_elevation);
 			if (sediment_slope) { natural_mask.b = 0.4; }
 			COLOR.a *= map_edge_coverage(natural_mask.b, terrain_elevation);
@@ -572,7 +576,7 @@ void fragment() {
 				}
 			}
 			COLOR.rgb = sediment_slope ? environment_ambient(cloud_shadow(COLOR.rgb, cloud_ground_grid))
-				: environment_color_emission(cloud_shadow(COLOR.rgb, cloud_ground_grid), center * pixel_size, building_emission);
+				: environment_color_emission(cloud_shadow(COLOR.rgb, cloud_ground_grid), center * pixel_size, building_emission, stone_cover);
 		}
 
 		if (power_warning > 0.5 && artwork_frames.x < 1.5 && palette_cycle_enabled) {

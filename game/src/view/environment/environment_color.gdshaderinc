@@ -3,6 +3,7 @@ uniform bool environment_enabled = false;
 uniform int environment_biome = 0;
 const int BIOME_GRANITE = 1;
 const int BIOME_HIGHLAND = 2;
+const int BIOME_VOLCANIC = 6;
 const int BIOME_STEPPE = 7;
 uniform vec3 environment_tint = vec3(1.0);
 uniform float environment_saturation = 1.0;
@@ -115,7 +116,7 @@ vec3 nature_foliage_color(vec3 base, float strength) {
 	return mix(base, vec3(0.40, 0.50, 0.26), strength);
 }
 
-vec3 season_color(vec3 base, vec2 uv) {
+vec3 season_color(vec3 base, vec2 uv, float stone_cover) {
 	if (!environment_has_seasons) { return base; }
 	vec4 mask = environment_season_sample(uv);
 	float amount = clamp((mask.r + mask.g) * mask.a, 0.0, 1.0);
@@ -129,7 +130,15 @@ vec3 season_color(vec3 base, vec2 uv) {
 		bool rock = mask.g > 0.5 && mask.a < 0.7;
 		float tone = dot(c, vec3(0.30, 0.59, 0.11));
 		vec3 fresh = c * (dry ? vec3(0.90, 1.13, 0.92) : vec3(1.03, 1.16, 0.99));
+		if (environment_biome == BIOME_STEPPE) {
+			// A short flush of growth, with the sand still visible underneath.
+			fresh = mix(c, fresh, 0.35);
+		}
 		vec3 fall = evergreen ? c * vec3(1.12, 0.98, 0.88) : mix(c, vec3(0.80, 0.53, 0.23) * (tone + 0.43), dry ? 0.50 : 0.65);
+		if (environment_biome == BIOME_VOLCANIC) {
+			// Flat basalt shares the grass mask. Fade out autumn color at its edges.
+			fall = mix(fall, c, smoothstep(0.2, 0.8, stone_cover));
+		}
 		vec3 snow = vec3(0.86, 0.92, 0.97) * (0.53 + tone * 0.72);
 		vec3 cold = mix(c * vec3(0.78, 0.88, 0.98), snow, evergreen ? 0.42 : (dry ? 0.48 : 0.84));
 		vec3 result = fresh * environment_seasons.x + c * environment_seasons.y
@@ -199,7 +208,7 @@ vec3 environment_ambient(vec3 base) {
 	return environment_ambient_weather(base, 1.0);
 }
 
-vec3 environment_color_emission(vec3 base, vec2 uv, float emission_amount) {
+vec3 environment_color_emission(vec3 base, vec2 uv, float emission_amount, float stone_cover) {
 	if (!environment_enabled) { return base; }
 	vec4 emission = environment_has_emission ? environment_emission_sample(uv) : vec4(0.0);
 	float light = clamp(environment_night * emission_amount, 0.0, 1.0);
@@ -207,11 +216,11 @@ vec3 environment_color_emission(vec3 base, vec2 uv, float emission_amount) {
 	// Keep the underlying lit surface free of weather dimming as well; otherwise
 	// partial-strength windows and floodlights darken through the mix below.
 	float weather_amount = emission.a > 0.0 ? 1.0 - light : 1.0;
-	vec3 color = environment_ambient_weather(season_color(base, uv), weather_amount);
+	vec3 color = environment_ambient_weather(season_color(base, uv, stone_cover), weather_amount);
 	color = mix(color, emission.rgb, emission.a * light);
 	return color;
 }
 
 vec3 environment_color(vec3 base, vec2 uv) {
-	return environment_color_emission(base, uv, 1.0);
+	return environment_color_emission(base, uv, 1.0, 0.0);
 }
