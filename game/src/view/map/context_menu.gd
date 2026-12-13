@@ -9,6 +9,7 @@ var point := Vector2i(-1, -1)
 
 
 func _init() -> void:
+	theme = AppUiTheme.current()
 	add_item("Center Map", Item.CENTER)
 	add_item("Query Tile", Item.QUERY)
 	add_item("Bulldoze Tile", Item.BULLDOZE)

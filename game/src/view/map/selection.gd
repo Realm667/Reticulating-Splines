@@ -347,7 +347,9 @@ func _draw_selection_price() -> void:
 	var anchor := map.camera._draw_offset(scale) + (
 		polygon[0] + polygon[1] + polygon[2] + polygon[3]
 	) * 0.25 * scale + Vector2(10, -12)
-	var font := map.get_theme_default_font()
+	var theme := AppUiTheme.current()
+	var font := theme.get_font("font", "Label")
+	var font_size := theme.get_font_size("font_size", "Label")
 	var text := selection_price_text()
 	var color := Color("101010") if map.selection_price_affordable else Color("c00000")
 
@@ -356,12 +358,12 @@ func _draw_selection_price() -> void:
 		Vector2(1, 0), Vector2(-1, 1), Vector2(0, 1), Vector2(1, 1),
 	]:
 		map.layers.price_layer.draw_string(
-			font, anchor + outline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14,
+			font, anchor + outline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size,
 			Color.WHITE,
 		)
 
 	map.layers.price_layer.draw_string(
-		font, anchor, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, color
+		font, anchor, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color
 	)
 
 

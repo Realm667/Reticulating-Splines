@@ -139,6 +139,9 @@ static func build(value: String, dos_details := true, files := false) -> Theme:
 	for type_name in ["HSeparator", "VSeparator", "PopupMenu"]:
 		result.set_stylebox("separator", type_name, separator)
 	result.set_stylebox("panel", "TooltipPanel", flat(Color("ffffe1"), 5))
+	result.set_type_variation("TooltipLabel", "Label")
+	result.set_font("font", "TooltipLabel", regular)
+	result.set_font_size("font_size", "TooltipLabel", result.get_font_size("font_size", "Label"))
 	result.set_color("font_color", "TooltipLabel", Color.BLACK)
 	result.set_stylebox("embedded_border", "Window", _window_frame(FACE if dos else NAVY))
 	result.set_stylebox("embedded_unfocused_border", "Window", _window_frame(FACE if dos else SHADOW))

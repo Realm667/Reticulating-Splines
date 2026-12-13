@@ -45,6 +45,22 @@ static func bind_canvas(control: ColorRect, role := "canvas") -> void:
 	refresh.call()
 
 
+static func bind_map_text(control: Control) -> void:
+	# Map surfaces can live in an unthemed viewport and use nearest-neighbor filtering for sprites.
+	control.theme = current()
+	var refresh := func() -> void:
+		control.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if is_classic() else CanvasItem.TEXTURE_FILTER_LINEAR
+		control.queue_redraw()
+	control.theme_changed.connect(refresh)
+	refresh.call()
+
+
+static func fitting_font_size(font: Font, text: String, preferred: int, width: float) -> int:
+	while preferred > 10 and font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, preferred).x > width:
+		preferred -= 1
+	return preferred
+
+
 static func bind_frosted_panel(control: Control, background_copy: BackBufferCopy = null) -> void:
 	var glass_material := control.material
 	var refresh := func() -> void:

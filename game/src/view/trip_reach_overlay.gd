@@ -128,65 +128,56 @@ func key_rect(canvas: Control) -> Rect2:
 
 
 func draw_key(canvas: Control) -> void:
-	var font := ThemeDB.fallback_font
+	var font := canvas.get_theme_font("font", "Label")
+	var font_size := canvas.get_theme_font_size("font_size", "Label")
+	var heading := canvas.get_theme_font("font", "SectionHeading")
+	var heading_size := canvas.get_theme_font_size("font_size", "SectionHeading")
+	var ink := canvas.get_theme_color("font_color", "MapLegend")
 	var lines: PackedStringArray = analysis.summary
 	var width := canvas.size.x
-	var panel := Rect2(Vector2.ZERO, canvas.size)
-	canvas.draw_string(font, panel.position + Vector2(12, 25), "Trip Query", HORIZONTAL_ALIGNMENT_LEFT, width - 24, 17,
-			canvas.get_theme_color("font_color", "MapLegend"))
+	var content_width := width - 24.0
+	canvas.draw_string(heading, Vector2(12, 24), "Trip Query", HORIZONTAL_ALIGNMENT_LEFT, content_width, heading_size, ink)
 	for i in 48:
-		canvas.draw_rect(Rect2(panel.position + Vector2(12 + i * (width - 24) / 48.0, 36),
-			Vector2((width - 24) / 48.0 + 1, 12)), heat_color(i / 47.0))
-	canvas.draw_string(
-		font,
-		panel.position + Vector2(12, 67),
-		"Low cost",
-		HORIZONTAL_ALIGNMENT_LEFT,
-		-1,
-		14,
-		canvas.get_theme_color("font_color", "MapLegend"),
-	)
-	canvas.draw_string(font, panel.position + Vector2(width - 108, 67), "Near trip limit", HORIZONTAL_ALIGNMENT_LEFT, -1, 14,
-			canvas.get_theme_color("font_color", "MapLegend"))
-	_draw_origin(canvas, panel.position + Vector2(20, 98), 0.7)
-	canvas.draw_string(
-		font,
-		panel.position + Vector2(34, 94),
-		"Origin",
-		HORIZONTAL_ALIGNMENT_LEFT,
-		-1,
-		14,
-		canvas.get_theme_color("font_color", "MapLegend"),
-	)
-	_draw_destination(canvas, panel.position + Vector2(122, 90), 0.8)
-	canvas.draw_string(font, panel.position + Vector2(138, 94), "Destinations", HORIZONTAL_ALIGNMENT_LEFT, width - 150, 14,
-			canvas.get_theme_color("font_color", "MapLegend"))
-	_draw_failure(canvas, panel.position + Vector2(260, 90), 0.8)
-	canvas.draw_string(font, panel.position + Vector2(275, 94), "Trip limit", HORIZONTAL_ALIGNMENT_LEFT, width - 287, 14,
-			canvas.get_theme_color("font_color", "MapLegend"))
-	canvas.draw_string(font, panel.position + Vector2(12, 120), "Trip Budget: %d" % analysis.limit, HORIZONTAL_ALIGNMENT_LEFT, -1, 14,
-			canvas.get_theme_color("font_color", "MapLegend"))
+		canvas.draw_rect(Rect2(Vector2(12 + i * content_width / 48.0, 36),
+			Vector2(content_width / 48.0 + 1, 12)), heat_color(i / 47.0))
+	canvas.draw_string(font, Vector2(12, 67), "Low cost", HORIZONTAL_ALIGNMENT_LEFT,
+		content_width / 2.0, font_size, ink)
+	var limit_label := "Near trip limit"
+	var limit_width := font.get_string_size(limit_label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	canvas.draw_string(font, Vector2(width - 12.0 - limit_width, 67), limit_label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
+
+	var column_width := content_width / 3.0
+	var origin_x := 12.0
+	var destinations_x := origin_x + column_width
+	var limit_x := destinations_x + column_width
+	_draw_origin(canvas, Vector2(origin_x + 8.0, 98), 0.7)
+	_draw_destination(canvas, Vector2(destinations_x + 8.0, 90), 0.8)
+	_draw_failure(canvas, Vector2(limit_x + 8.0, 90), 0.8)
+	for index in 3:
+		var caption: String = ["Origin", "Destinations", "Trip limit"][index]
+		var caption_width := maxf(1.0, column_width - 24.0)
+		canvas.draw_string(font, Vector2(origin_x + index * column_width + 24.0, 94), caption,
+			HORIZONTAL_ALIGNMENT_LEFT, caption_width, AppUiTheme.fitting_font_size(font, caption, font_size, caption_width), ink)
+
+	var budget := "Trip Budget: %d" % analysis.limit
+	var budget_width := minf(content_width / 2.0, font.get_string_size(budget, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+	canvas.draw_string(font, Vector2(12, 120), budget, HORIZONTAL_ALIGNMENT_LEFT, budget_width,
+		AppUiTheme.fitting_font_size(font, budget, font_size, budget_width), ink)
 	var status := "Destination reachable" if analysis.reached_destination else "Destination not reachable"
-	var status_width := font.get_string_size(status, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-	var status_x := width - 12 - status_width
-	var icon := panel.position + Vector2(status_x - 14, 115)
+	var status_max_width := maxf(1.0, content_width - budget_width - 28.0)
+	var status_size := AppUiTheme.fitting_font_size(font, status, font_size, status_max_width)
+	var status_width := minf(status_max_width, font.get_string_size(status, HORIZONTAL_ALIGNMENT_LEFT, -1, status_size).x)
+	var status_x := width - 12.0 - status_width
+	var icon := Vector2(status_x - 14, 115)
 	if analysis.reached_destination:
 		canvas.draw_polyline(PackedVector2Array([icon + Vector2(-5, 0),
 			icon + Vector2(-1, 4), icon + Vector2(6, -5)]), Color("57de91"), 2.5, true)
 	else:
 		_draw_failure(canvas, icon, 1.0)
-	canvas.draw_string(
-		font,
-		panel.position + Vector2(status_x, 120),
-		status,
-		HORIZONTAL_ALIGNMENT_LEFT,
-		-1,
-		14,
-		canvas.get_theme_color("font_color", "MapLegend"),
-	)
+	canvas.draw_string(font, Vector2(status_x, 120), status, HORIZONTAL_ALIGNMENT_LEFT, status_max_width, status_size, ink)
 	for i in lines.size():
-		canvas.draw_string(font, panel.position + Vector2(12, 144 + i * 22), lines[i], HORIZONTAL_ALIGNMENT_LEFT, width - 24, 14,
-				canvas.get_theme_color("font_color", "MapLegend"))
+		canvas.draw_string(font, Vector2(12, 144 + i * 22), lines[i], HORIZONTAL_ALIGNMENT_LEFT, content_width,
+			AppUiTheme.fitting_font_size(font, lines[i], font_size, content_width), ink)
 
 
 static func route_color(link: TransportTripReachResult.Link, limit: int) -> Color:

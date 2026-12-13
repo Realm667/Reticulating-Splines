@@ -22,6 +22,7 @@ func _run() -> void:
 	map.size = background.size
 	viewport.add_child(map)
 	map.city_source = CityMapSource.new(Vector2i(640, 320))
+	map.city = CityState.from_document(EmptyCityTemplate.create(16))
 	# The checker isolates background sampling from city geometry.
 	map.data_view_mesh = ArrayMesh.new()
 	for mode in [CityViewMode.Mode.POWER, CityViewMode.Mode.WATER, CityViewMode.Mode.HEIGHT, CityViewMode.Mode.NONE]:
@@ -77,8 +78,8 @@ func _run() -> void:
 			if pixels.get_pixelv(Vector2i(map._legend.position) + Vector2i(x, y)).get_luminance() > 0.6:
 				bright += 1
 	assert(bright > 30, "The legend title must render light text over the dark panel, even in an unthemed map")
-	map.theme = AppUiTheme.current()
 	await _test_data_tooltips(map, viewport, background)
+	await _test_map_info_theme(map)
 	viewport.free()
 	print("PASS: data and trip legend blur, all data hover tooltips, live backgrounds, both themes and opaque fallback")
 	quit()
@@ -101,8 +102,9 @@ func _test_data_tooltips(map: CityMapControl, viewport: SubViewport, background:
 		var tooltip := map._data_tooltip
 		assert(tooltip.visible, "Each data mode must show a hover tooltip")
 		assert(Rect2(Vector2.ZERO, map.size).encloses(tooltip.get_rect()), "The tooltip must fit inside the map")
-		var area := Rect2i(Vector2i(tooltip.position + Vector2(12, tooltip.size.y - 3)), Vector2i(80, 1))
-		var tint: Color = map.get_theme_stylebox("panel", "TooltipPanel").bg_color
+		var sample_width := clampi(floori(tooltip.size.x) - 24, 1, 80)
+		var area := Rect2i(Vector2i(tooltip.position + Vector2(12, tooltip.size.y - 3)), Vector2i(sample_width, 1))
+		var tint: Color = tooltip.get_theme_stylebox("panel", "TooltipPanel").bg_color
 		var expected := Color(0.5, 0.5, 0.5).lerp(Color(tint, 1.0), tint.a)
 		var blurred := viewport.get_texture().get_image()
 		assert(
@@ -127,6 +129,24 @@ func _test_data_tooltips(map: CityMapControl, viewport: SubViewport, background:
 	map.clear_data_view()
 	await _frames()
 	assert(not map._data_tooltip.visible, "Leaving a data view must hide its tooltip")
+
+
+func _test_map_info_theme(map: CityMapControl) -> void:
+	map.debug_view.attach()
+	for theme_name in ["dark", "light", "classic_dos"]:
+		AppUiTheme.select(theme_name, false)
+		await _frames()
+		var theme := AppUiTheme.current()
+		var font := theme.get_font("font", "Label")
+		assert(map._legend._content.get_theme_font("font", "Label") == font)
+		assert(map._legend._content.get_theme_font("font", "SectionHeading") == theme.get_font("font", "SectionHeading"))
+		assert(map._data_tooltip._label.get_theme_font("font") == font)
+		assert(map.debug_view.legend.get_theme_font("font", "Label") == font)
+		assert(map.debug_view.hud._label.get_theme_font("font") == font)
+		assert(map.debug_view.labels.get_theme_font("font", "Label") == font)
+		assert(map.debug_view.inspector._label.get_theme_font("font") == theme.get_font("mono_font", "RichTextLabel"))
+		assert(map.context_menu.theme == theme)
+	AppUiTheme.select("light", true)
 
 
 func _frames() -> void:

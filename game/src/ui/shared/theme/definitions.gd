@@ -54,6 +54,9 @@ static func build(value: String, files := false, translucent_menus := true) -> T
 	var tooltip := create_box(Color(0.03, 0.04, 0.05, 0.80 if translucent_menus else 1.0), Color.TRANSPARENT, 0, 7, 5)
 	tooltip.set_corner_radius_all(3)
 	result.set_stylebox("panel", "TooltipPanel", tooltip)
+	result.set_type_variation("TooltipLabel", "Label")
+	result.set_font("font", "TooltipLabel", result.get_font("font", "Label"))
+	result.set_font_size("font_size", "TooltipLabel", result.get_font_size("font_size", "Label"))
 	result.set_color("font_color", "TooltipLabel", Color.WHITE)
 
 	# godot's file toolbar and menubutton have their own native theme types

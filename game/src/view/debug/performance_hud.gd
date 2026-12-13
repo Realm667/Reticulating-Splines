@@ -21,6 +21,7 @@ var _text_at := 0
 func _ready() -> void:
 	name = "PerformanceHud"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	AppUiTheme.bind_map_text(self)
 	theme_type_variation = &"TooltipPanel"
 	var rows := VBoxContainer.new()
 	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -28,7 +29,6 @@ func _ready() -> void:
 	_label = Label.new()
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label.theme_type_variation = &"TooltipLabel"
-	_label.add_theme_font_size_override("font_size", 12)
 	rows.add_child(_label)
 	_graph = Control.new()
 	_graph.custom_minimum_size = GRAPH_SIZE

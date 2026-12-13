@@ -206,7 +206,7 @@ func draw_data_key(canvas: Control) -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
 		title_width -= caption_width + 12.0
 	canvas.draw_string(heading, Vector2(12, 24), title, HORIZONTAL_ALIGNMENT_LEFT, title_width,
-		_legend_font_size(heading, title, heading_size, title_width), ink)
+		AppUiTheme.fitting_font_size(heading, title, heading_size, title_width), ink)
 
 	var states := CityDataView.state_labels(map.data_view_mode)
 
@@ -219,7 +219,7 @@ func draw_data_key(canvas: Control) -> void:
 			)
 			var caption := tr(states[index])
 			canvas.draw_string(font, position + Vector2(0, 38), caption, HORIZONTAL_ALIGNMENT_LEFT, 96,
-				_legend_font_size(font, caption, font_size, 96), ink)
+				AppUiTheme.fitting_font_size(font, caption, font_size, 96), ink)
 	else:
 		for index in CityDataView.SCALE_CELLS:
 			canvas.draw_rect(
@@ -246,7 +246,7 @@ func draw_data_key(canvas: Control) -> void:
 			var inland := tr("Water at or above sea level")
 			var inland_width := canvas.size.x - 47.0
 			canvas.draw_string(font, Vector2(35, 160), inland, HORIZONTAL_ALIGNMENT_LEFT, inland_width,
-				_legend_font_size(font, inland, font_size, inland_width), ink)
+				AppUiTheme.fitting_font_size(font, inland, font_size, inland_width), ink)
 
 		var labels := CityDataView.range_labels(map.data_view_mode)
 		_draw_scale_labels(canvas, font, font_size, ink, 80, labels[0], labels[1])
@@ -256,12 +256,6 @@ func draw_data_key(canvas: Control) -> void:
 			var middle_width := font.get_string_size(middle, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 			canvas.draw_string(font, Vector2((canvas.size.x - middle_width) / 2.0, 80), middle,
 				HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
-
-
-func _legend_font_size(font: Font, label: String, preferred: int, width: float) -> int:
-	while preferred > 10 and font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, preferred).x > width:
-		preferred -= 1
-	return preferred
 
 
 func _draw_scale_labels(canvas: Control, font: Font, font_size: int, ink: Color, baseline: float, low: String, high: String) -> void:

@@ -8,11 +8,11 @@ var _label: Label
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	AppUiTheme.bind_map_text(self)
 	theme_type_variation = &"TooltipPanel"
 	_label = Label.new()
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label.theme_type_variation = &"TooltipLabel"
-	_label.add_theme_font_size_override("font_size", 16)
 	add_child(_label)
 	FrostedTooltipPanel.bind(self)
 	hide()

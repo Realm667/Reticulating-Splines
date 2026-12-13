@@ -20,6 +20,10 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
+func _ready() -> void:
+	AppUiTheme.bind_map_text(self)
+
+
 func set_view_transform(scale_value: float, offset: Vector2) -> void:
 	view_scale = scale_value
 	view_offset = offset
@@ -28,7 +32,7 @@ func set_view_transform(scale_value: float, offset: Vector2) -> void:
 
 func _draw() -> void:
 	drawn = 0
-	var font := ThemeDB.fallback_font
+	var font := get_theme_font("font", "Label")
 	var bounds := Rect2(Vector2.ZERO, size).grow(16)
 	var visible_labels := []
 

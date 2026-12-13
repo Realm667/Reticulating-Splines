@@ -10,8 +10,7 @@ var _content: Control
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# The map can live in a SubViewport without the main window's theme.
-	theme = AppUiTheme.current()
+	AppUiTheme.bind_map_text(self)
 	theme_type_variation = &"MapLegend"
 	var glass := ShaderMaterial.new()
 	glass.shader = GlassShader
@@ -24,8 +23,7 @@ func _ready() -> void:
 	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_content.draw.connect(_draw_content)
 	add_child(_content)
-	theme_changed.connect(_refresh_text_style)
-	_refresh_text_style()
+	theme_changed.connect(_content.queue_redraw)
 	hide()
 
 
@@ -49,11 +47,6 @@ func _draw_content() -> void:
 		map.trip_reach.draw_key(_content)
 	elif map.data_view_mesh != null:
 		map.layers.draw_data_key(_content)
-
-
-func _refresh_text_style() -> void:
-	_content.texture_filter = TEXTURE_FILTER_NEAREST if AppUiTheme.is_classic() else TEXTURE_FILTER_LINEAR
-	_content.queue_redraw()
 
 
 func _notification(what: int) -> void:
