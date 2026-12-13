@@ -205,7 +205,7 @@ func grow(rush: bool) -> Dictionary:
 		plan.next = ai.day
 		return {}
 	plan.front = 0
-	if level > 1 and blocks.size() <= 6 and ai.day >= int(plan.get("grade_after", 0)):
+	if (level > 1 or ai.day >= 1500) and blocks.size() <= 6 and ai.day >= int(plan.get("grade_after", 0)):
 		var extension := extend_terrace(candidates)
 		if not extension.is_empty():
 			return extension
@@ -247,16 +247,21 @@ func extend_terrace(candidates: Array[Rect2i]) -> Dictionary:
 # At a coast or hillside, build only on the free side of the road.
 # The buffered rectangle describes lots here, without a new perimeter.
 func outskirts(rush: bool) -> Dictionary:
-	var cursor := clampi(int(plan.get("outskirts", 0)), 0, blocks.size())
+	var count: int = blocks.size() + plan.get("routes", []).size()
+	var cursor := clampi(int(plan.get("outskirts", 0)), 0, count)
 	plan.erase("outskirts")
-	var stop := mini(cursor + 3, blocks.size())
+	var stop := mini(cursor + 3, count)
 	var slope := Rect2i()
 	var link := Vector2i.ZERO
 	for index in range(cursor, stop):
-		if int(blocks[index][FRONTAGE]):
+		var corners: Array[Vector2i]
+		if index >= blocks.size():
+			corners = ai.street_edge(index - blocks.size())
+		elif int(blocks[index][FRONTAGE]):
 			continue
-		var corners := rim(rect(blocks[index]))
-		for edge in 4:
+		else:
+			corners = rim(rect(blocks[index]))
+		for edge in corners.size() - 1:
 			var a := corners[edge]
 			var b := corners[edge + 1]
 			var step := (b - a).sign()
@@ -271,7 +276,7 @@ func outskirts(rush: bool) -> Dictionary:
 						var first := near
 						var last := far
 						if not free_strip(first, last):
-							if slope == Rect2i() and level > 1 and depth == 3:
+							if slope == Rect2i() and (level > 1 or ai.day >= 1500) and depth == 3:
 								var end := b - step + normal * depth
 								var lots := Rect2i(near.min(end), (end - near).abs() + Vector2i.ONE)
 								if lots.get_area() >= 9 and ai.clear_site(lots.position, lots.size.x, lots.size.y, true):
@@ -292,7 +297,7 @@ func outskirts(rush: bool) -> Dictionary:
 								plan.outskirts = index
 								return ai.purchase
 						var group: int = ai.zone_type(rush)
-						if ai.reliable_water < ai.developed + 50 and depth == 3 and area.get_area() >= 9:
+						if ai.reliable_water < ai.developed + 60 and depth >= 2 and area.get_area() >= 6:
 							group = G.WATER
 						blocks.append([ai.tile(area.position - Vector2i.ONE), area.size.x + 2, area.size.y + 2,
 							ai.tile(p), group, int(level > 1 or rush), 0, 1])
@@ -306,7 +311,7 @@ func outskirts(rush: bool) -> Dictionary:
 			if order.kind == "build":
 				plan.grade_after = ai.day + 150
 			return order
-	if stop < blocks.size():
+	if stop < count:
 		plan.outskirts = stop
 		plan.next = ai.day
 	else:

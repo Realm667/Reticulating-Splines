@@ -84,8 +84,8 @@ static func valid(data: Dictionary, world: CoopWorld) -> bool:
 		# street indices must work exactly as they did before saving.
 		member.ai_level = int(member.ai_level)
 		for field: String in member.plan:
-			if field == "blocks":
-				for row: Array in member.plan.blocks:
+			if field in ["blocks", "routes"]:
+				for row: Array in member.plan[field]:
 					for index in row.size():
 						row[index] = int(row[index])
 			elif field == "streets":

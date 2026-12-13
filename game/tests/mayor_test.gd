@@ -1,6 +1,8 @@
 extends SceneTree
 ## Generated terrain only. Optional long runs exercise five annual settlements.
 
+const Corridors = CoopSession.Mayors.Planner.Corridors
+
 var failures := 0
 
 
@@ -89,6 +91,7 @@ func run() -> void:
 	session.free()
 	if args.is_empty():
 		mountain_case()
+		transport_case()
 	quit(int(failures > 0))
 
 
@@ -98,7 +101,7 @@ func mountain_case() -> void:
 	var key := world.actors[1]
 	var own: CoopWorld = world.municipalities[key]
 	var graded := false
-	for tick in 1600:
+	for tick in 4500:
 		var before := own.city.funds()
 		var action := CoopSession.Mayors.step(session)
 		if not action.is_empty():
@@ -107,8 +110,83 @@ func mountain_case() -> void:
 				check(own.city.funds() < before and before - own.city.funds() <= action.command.limit, "paid grading")
 				graded = true
 		own.advance(0.2)
-		if own.city.age_in_days() >= 900:
+		if own.city.age_in_days() >= 1500:
 			break
-	check(graded and own.city.population() > 0 and session.members[key].plan.get("blocks", []).size() >= 2, "mountain growth")
+	var plan: Dictionary = session.members[key].plan
+	check(graded and own.city.population() > 0 and plan.get("blocks", []).size() >= 2, "mountain growth")
+	var planner := CoopSession.Mayors.Planner.new()
+	planner.city = own.city
+	planner.plan = plan
+	var roads := Corridors.new(planner)
+	var climbed := false
+	for row: Array in roads.routes:
+		if row[Corridors.DONE] and row[Corridors.RAMP]:
+			var strip := Corridors.Strip.new(row, own.city.map_size)
+			for p in roads.street_tiles(strip):
+				check(planner.road_at(p), "continuous mountain road")
+			var end := strip.lot(strip.length, 0)
+			var junction := strip.junction
+			climbed = climbed or own.city.land_altitude(end.x, end.y) != own.city.land_altitude(junction.x, junction.y)
+	check(climbed, "street on a second terrace")
 	session.stop()
 	session.free()
+
+
+func transport_case() -> void:
+	var session := start(3, 42)
+	var key: String = session.world.actors[1]
+	var own: CoopWorld = session.world.municipalities[key]
+	var train := false
+	for tick in 4500:
+		var action := CoopSession.Mayors.step(session)
+		if not action.is_empty():
+			check(action.result.ok, "transport order")
+		own.advance(0.2)
+		if not train:
+			for i in own.city.thing_count():
+				if own.city.thing(i).type == Sc2ThingLayout.Type.TRAIN_ENGINE:
+					train = true
+		if own.city.age_in_days() >= 1500:
+			break
+	check(train and own.city.age_in_days() >= 1500, "running train")
+	var plan: Dictionary = session.members[key].plan
+	var decoded: Dictionary = JSON.parse_string(JSON.stringify(session.members))
+	var saved := {"members": decoded, "host": session.token, "seats": {}}
+	check(CoopSession.Mayors.valid(saved, session.world) and decoded[key].plan.get("routes", []) == plan.get("routes", []), "transport checkpoint")
+	if not plan.get("routes", []).is_empty():
+		decoded[key].plan.routes[0][8] = 4
+		check(not CoopSession.Mayors.valid(saved, session.world), "invalid ramp rejected")
+	check_tracks(own.city)
+	session.stop()
+	session.free()
+
+
+func check_tracks(city: CityState) -> void:
+	const B = CoopSession.Mayors.Planner.B
+	var tracks: Array[Vector2i] = []
+	var stations: Array[Vector2i] = []
+	var bends := 0
+	for x in city.map_size:
+		for y in city.map_size:
+			var id := city.building_id(x, y)
+			if id == B.RAIL_STATION:
+				check(city.is_powered(x, y), "powered station")
+				stations.append(Vector2i(x, y))
+			elif id >= B.RAIL_FIRST and id <= B.RAIL_LAST:
+				tracks.append(Vector2i(x, y))
+				if id >= B.RAIL_CURVE_1 and id <= B.RAIL_CURVE_4:
+					bends += 1
+	check(stations.size() >= 8 and bends >= 4, "two stations with diagonal track")
+	if tracks.is_empty():
+		return
+	var reached: Array[Vector2i] = [tracks.pop_back()]
+	var platforms := {}
+	for p in reached:
+		for direction: Vector2i in RegionRules.DIRECTIONS:
+			var q: Vector2i = p + direction
+			if q in tracks:
+				tracks.erase(q)
+				reached.append(q)
+			if q in stations:
+				platforms[q] = true
+	check(tracks.is_empty() and platforms.size() == stations.size() / 2, "one line serving every station")

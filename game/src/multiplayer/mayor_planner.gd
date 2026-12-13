@@ -3,6 +3,7 @@ extends RefCounted
 ## each turn. The checkpoint stores sites and deadlines, never pending edits.
 @warning_ignore_start("integer_division")
 
+const Corridors = preload("res://src/multiplayer/mayor_corridors.gd")
 const Districts = preload("res://src/multiplayer/mayor_districts.gd")
 const G = CityToolIds.Group
 const B = preload("res://src/tools/shared/building_tile_ids.gd")
@@ -20,6 +21,8 @@ var origin: Vector2i
 var goal: String
 var behind := false
 var surplus := 0
+var renewal := 0
+var recent_replacement := false
 var developed := 0
 var powered := 0
 var watered := 0
@@ -37,7 +40,10 @@ static func valid(value: Variant, size: int) -> bool:
 	if not value is Dictionary or value.size() > 40 or size < 10:
 		return false
 	for key: Variant in value:
-		if key == "blocks":
+		if key == "routes":
+			if not Corridors.valid(value[key], size):
+				return false
+		elif key == "blocks":
 			if not Districts.valid(value[key], size):
 				return false
 		elif key == "streets":
@@ -112,7 +118,7 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 	var repair := utilities()
 	if not repair.is_empty() or reason == "wait":
 		return repair
-	if city.funds() < RESERVE[level] or (surplus < 0 and city.funds() + surplus * level < RESERVE[level]):
+	if city.funds() < reserve() or (surplus < 0 and city.funds() + surplus * level < RESERVE[level]):
 		return {}
 	if day < int(plan.get("verify", 0)):
 		return {}
@@ -122,11 +128,39 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 	return develop()
 
 
+func reserve() -> int:
+	return RESERVE[level] + renewal
+
+
+# Use the actual age of each plant, including plants built in later
+# decades. Set aside the part that future annual income may not cover.
+func replacement_fund() -> int:
+	if day < 10 * CityCalendar.DAYS_PER_YEAR:
+		return 0
+	var cost := ToolCatalog.tool(G.POWER, CityToolIds.Power.COAL).cost
+	var records := city.document.find_chunk("XMIC").decoded_payload
+	var saving := 0
+	for offset in range(0, records.size(), Sc2MicrosimLayout.RECORD_SIZE):
+		if records[offset + Sc2MicrosimLayout.TILE_ID] != B.COAL_POWER:
+			continue
+		var age := int(records[offset + Sc2MicrosimLayout.STAT_0])
+		if age < 8 and day >= 50 * CityCalendar.DAYS_PER_YEAR:
+			recent_replacement = true
+		if age >= 10:
+			saving += maxi(0, cost - maxi(0, 50 - age) * clampi(surplus * 3 / 4, 30, 400))
+	return saving
+
+
 func finance(annual: bool) -> Dictionary:
 	var rates := BudgetPhase.funding_values(city)
 	var report := BudgetReport.capture(city, rates, false)
 	surplus = report.estimated_cash
+	renewal = replacement_fund()
 	var crisis: bool = city.funds() < RESERVE[level] or city.funds() + surplus * level < RESERVE[level]
+	# A profitable town may have just paid for a new plant. Pause
+	# expansion until savings recover, but keep maintaining its roads.
+	if recent_replacement and surplus > 0 and city.funds() >= RESERVE[level] / 2:
+		crisis = false
 	var save := goal == "wealth" and behind
 	var tax := 12 if crisis else (9 + level if save else 7)
 	if behind and goal == "population" and not crisis and city.funds() > RESERVE[level] * 2:
@@ -305,7 +339,7 @@ func acquire(p: Vector2i, extent: Vector2i, investment: int, founding := false, 
 			if i not in selected:
 				selected.append(i)
 		allowed = MultiplayerLandRules.purchasable(city, world.owners, world.protection, owner, selected, true)
-	if allowed.size() != selected.size() or city.funds() < selected.size() * world.land_price + investment + RESERVE[level]:
+	if allowed.size() != selected.size() or city.funds() < selected.size() * world.land_price + investment + reserve():
 		return false
 	purchase = {"kind": "land_buy", "tiles": allowed, "include_water": founding,
 		"start": [p.x, p.y], "finish": [p.x + extent.x - 1, p.y + extent.y - 1]}
@@ -436,6 +470,10 @@ func grade_score(p: Vector2i, height: int) -> int:
 	return score
 
 
+func safe_to_grade(i: int) -> bool:
+	return city.buildings[i] < B.POWER_LINE_FIRST and (city.zones[i] & 15) == 0 and city.underground[i] == 0 and (city.tile_flags[i] & Sc2TileFlags.WATER) == 0
+
+
 func grade(p: Vector2i, height: int, link := Vector2i(-1, -1), width := 8) -> Dictionary:
 	var founding := link.x < 0
 	if p.x < 2 or p.y < 2 or p.x + width + 1 >= city.map_size or p.y + height + 1 >= city.map_size:
@@ -447,14 +485,17 @@ func grade(p: Vector2i, height: int, link := Vector2i(-1, -1), width := 8) -> Di
 	var path: Array[Vector2i] = []
 	for x in range(p.x - 1, p.x + width + 1):
 		for y in range(p.y - 1, p.y + height + 1):
-			for n in absi(city.land_altitude(x, y) - target):
+			var h := city.land_altitude(x, y)
+			if h < target and (x < p.x or y < p.y or x >= p.x + width or y >= p.y + height):
+				continue
+			for n in absi(h - target):
 				path.append(Vector2i(x, y))
 	if path.is_empty() or path.size() > 256:
 		return {}
 	var copy := CityState.copy_for_edit(city)
 	var preview := TerrainCommand.apply_path(copy, G.BULLDOZER, CityToolIds.Bulldozer.LEVEL, start, path)
 	var investment := 6500 if founding else 1200
-	if not preview.ok or preview.skipped_conflicts or preview.skipped_insufficient or preview.cost + investment + RESERVE[level] > city.funds():
+	if not preview.ok or preview.skipped_conflicts or preview.skipped_insufficient or preview.cost + investment + reserve() > city.funds():
 		return {}
 	if not founding and preview.cost > 850 * level:
 		return {}
@@ -466,7 +507,7 @@ func grade(p: Vector2i, height: int, link := Vector2i(-1, -1), width := 8) -> Di
 	# network, a protected parcel or an existing body of water in the process.
 	var changed := CoopWorld.changed_tiles(city.document, copy.document)
 	for i in changed:
-		if city.buildings[i] >= B.POWER_LINE_FIRST or city.zones[i] & 15 or city.underground[i] != 0 or city.tile_flags[i] & Sc2TileFlags.WATER:
+		if not safe_to_grade(i):
 			return {}
 	if owner != 0:
 		if not acquire(p - Vector2i.ONE, Vector2i(width + 2, height + 2), investment + preview.cost, founding, changed):
@@ -490,6 +531,8 @@ func survey() -> void:
 		count_lots(Rect2i(p + Vector2i.ONE, Vector2i(7, 3)))
 	if plan.has("blocks"):
 		Districts.new(self).survey()
+	if plan.has("routes"):
+		Corridors.new(self).survey()
 	if plan.has("compact"):
 		count_lots(Rect2i(point(int(plan.origin)) + Vector2i(5, 0), Vector2i(3, 4)))
 
@@ -565,7 +608,12 @@ func utilities() -> Dictionary:
 		var fix := Districts.new(self).repair()
 		if not fix.is_empty():
 			return fix
-	if own.engine.power_usage_percent >= 100 - 6 * level and not plan.has("aux") and city.funds() >= RESERVE[level] + 4000:
+	if plan.has("routes") and day >= int(plan.get("transit_check", 0)):
+		var fix := Corridors.new(self).repair()
+		if not fix.is_empty():
+			return fix
+		plan.transit_check = day + 30
+	if own.engine.power_usage_percent >= 100 - 6 * level and not plan.has("aux") and city.funds() >= reserve() + 4000:
 		for index: Variant in plan.streets:
 			var extra := point(int(index)) + Vector2i(0, 4)
 			if clear_site(extra, 4, 4):
@@ -670,9 +718,15 @@ func wire(id: int) -> bool:
 	return (id >= B.POWER_LINE_FIRST and id <= B.POWER_LINE_LAST) or id in [B.ROAD_POWER_CROSSING_1, B.ROAD_POWER_CROSSING_2]
 
 
+func street_edge(index: int) -> Array[Vector2i]:
+	return Corridors.Strip.new(plan.routes[index], city.map_size).outer_edge()
+
+
 func develop() -> Dictionary:
 	var total := zones.x + zones.y + zones.z
 	var rush := goal == "population" and behind
+	if plan.has("routes") and not plan.routes.is_empty() and not plan.routes.back()[Corridors.DONE]:
+		return Corridors.new(self).construct()
 	if total >= 18 and developed * 100 < total * (55 - level * 11):
 		return {}
 	if goal == "wealth" and behind and total >= 36 and surplus < 50 * level:
@@ -686,6 +740,10 @@ func develop() -> Dictionary:
 		var shops := origin + Vector2i(2, 5)
 		if clear_site(shops, 2, 3):
 			return build(G.COMMERCIAL, 0, shops, shops + Vector2i(1, 2))
+		if plan.has("blocks") and not plan.blocks.is_empty() and plan.blocks.back()[Districts.FINISHED] and (developed >= 45 or plan.has("full")):
+			var extension := Corridors.new(self).search(rush)
+			if not extension.is_empty() or plan.has("route_scan"):
+				return extension
 		if level == 1 and day / 75 % 4 == 3:
 			return {}
 		return Districts.new(self).grow(rush)
@@ -711,7 +769,7 @@ func develop() -> Dictionary:
 
 
 func service_needed() -> int:
-	if surplus < 100 or city.funds() < RESERVE[level] + 1000:
+	if surplus < 100 or city.funds() < reserve() + 1000:
 		return -1
 	var ids := [B.FIRE_STATION, B.POLICE_STATION, B.SCHOOL, B.HOSPITAL]
 	for i in ids.size():
@@ -747,7 +805,7 @@ func regional() -> Dictionary:
 	if not plan.has("full") or goal == "wealth" or day < int(plan.get("review", 0)):
 		return {}
 	var cost := RegionRules.ANNUAL_ADMINISTRATION * campaign.own_count(actor)
-	if city.population() < 500 or city.funds() < RESERVE[level] + 6000 + cost * 3:
+	if city.population() < 500 or city.funds() < reserve() + 6000 + cost * 3:
 		return {}
 	plan.review = day + CityCalendar.DAYS_PER_YEAR
 	for n in campaign.edge * campaign.edge:
@@ -782,6 +840,8 @@ func build(group: int, tool: int, start: Vector2i, finish := Vector2i(-1, -1)) -
 
 func complete(command: Dictionary, result: Dictionary) -> void:
 	if not result.ok:
+		if command.get("group") == G.BULLDOZER and plan.has("routes") and not plan.routes.is_empty() and not plan.routes.back()[Corridors.DONE]:
+			plan.routes.pop_back()
 		if command.get("group") == G.BULLDOZER and plan.has("survey"):
 			plan.erase("terrace")
 		if command.get("group") == G.LANDSCAPE:
@@ -805,8 +865,8 @@ func complete(command: Dictionary, result: Dictionary) -> void:
 		var count := campaign.own_count(actor)
 		var check := RegionRules.purchase_check(campaign.own_funds(actor), campaign.own_debt(actor),
 			campaign.commitments(actor), offer.price, count)
-		var reserve: int = RESERVE[level] + 6000 + 2 * count * RegionRules.ANNUAL_ADMINISTRATION
-		if check.ok and check.available - check.required >= reserve and offer.flat >= 256:
+		var threshold: int = reserve() + 6000 + 2 * count * RegionRules.ANNUAL_ADMINISTRATION
+		if check.ok and check.available - check.required >= threshold and offer.flat >= 256:
 			plan.quote_cell = int(plan.area) - 1
 			plan.quote_revision = offer.quote_revision
 	elif command.kind == "region_buy":
