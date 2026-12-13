@@ -78,6 +78,8 @@ func supply() -> Dictionary:
 
 func locate(group: int, tool: int) -> Dictionary:
 	var width := 6 if group == G.PORTS else ToolCatalog.tool(group, tool).area
+	if group == G.WATER and tool == CityToolIds.Water.PUMP:
+		width = 3
 	var count := city.buildings.size()
 	var key := group * 256 + tool
 	if plan.get("site_kind", -1) != key:
@@ -90,6 +92,15 @@ func locate(group: int, tool: int) -> Dictionary:
 		if ai.clear_site(site, width, width) and live_edge(site, width):
 			return place(group, tool, site, width)
 	var cursor := clampi(int(plan.get("site_scan", 0)), 0, count)
+	var reserved := Rect2i()
+	if plan.has("expo") and ExpandedRules.enabled(city.document):
+		var parcel: Vector2i = ai.point(clampi(int(plan.expo), 0, count - 1))
+		if ai.clear_site(parcel, 6, 6) and live_edge(parcel, 6):
+			if key == G.REWARDS * 256 + ExpandedRules.FIRST_TOOL + 7:
+				return place(group, tool, parcel, 6)
+			reserved = Rect2i(parcel, Vector2i(6, 6))
+		else:
+			plan.erase("expo")
 	var stop := mini(count, cursor + SLICE)
 	var first: int = int(plan.origin) - 5 * city.map_size
 	var best := Vector2i(-1, -1)
@@ -113,12 +124,22 @@ func locate(group: int, tool: int) -> Dictionary:
 				if seen.has(p):
 					continue
 				seen[p] = true
+				if reserved.has_area() and reserved.intersects(Rect2i(p, Vector2i.ONE * width)):
+					continue
+				if width == 4 and group == G.REWARDS and tool < ExpandedRules.FIRST_TOOL and ExpandedRules.enabled(city.document) and not plan.has("expo"):
+					if ai.clear_site(p, 6, 6) and live_edge(p, 6) and city.population() < 4000000:
+						reserved = Rect2i(p, Vector2i(6, 6))
+						plan.expo = ai.tile(p)
+						best = Vector2i(-1, -1)
+						level_site = best
+						quality = -1000000
+						continue
 				if not ai.clear_site(p, width, width):
 					if level_site.x < 0 and ai.clear_site(p, width, width, true):
 						level_site = p
 						link = source
 					continue
-				var score := suitability(p, width, group)
+				var score := suitability(p, width, group, tool)
 				if score > quality:
 					quality = score
 					best = p
@@ -149,7 +170,7 @@ func live_edge(p: Vector2i, width: int) -> bool:
 	return false
 
 
-func suitability(p: Vector2i, width: int, group: int) -> int:
+func suitability(p: Vector2i, width: int, group: int, tool: int) -> int:
 	var residents := 0
 	var roads := 0
 	for x in range(maxi(1, p.x - 3), mini(p.x + width + 3, city.map_size)):
@@ -159,6 +180,16 @@ func suitability(p: Vector2i, width: int, group: int) -> int:
 				residents += 1
 			if ai.road_at(Vector2i(x, y)):
 				roads += 1
+	var layers: RefCounted = ai.Renewal.new(ai)
+	var centre := p + Vector2i.ONE * (width / 2)
+	if group == G.SERVICES and tool == CityToolIds.Services.POLICE_STATION:
+		return 3 * layers.local_value("XCRM", centre) - layers.local_value("XPLC", centre) + residents + roads
+	if group == G.SERVICES and tool == CityToolIds.Services.FIRE_STATION:
+		return residents + roads - layers.local_value("XFIR", centre)
+	if group == G.WATER and tool == CityToolIds.Water.TREATMENT:
+		return layers.local_value("XPLT", centre) - residents * 6
+	if group == G.REWARDS and tool >= CityToolIds.Rewards.PLYMOUTH and tool < ExpandedRules.FIRST_TOOL:
+		return roads * 30 + layers.local_value("XPLC", centre) - layers.local_value("XPLT", centre) - layers.local_value("XCRM", centre)
 	if group == G.PORTS:
 		return roads * 4 - residents * 6
 	if group == G.POWER:
@@ -168,10 +199,23 @@ func suitability(p: Vector2i, width: int, group: int) -> int:
 
 func place(group: int, tool: int, p: Vector2i, width: int) -> Dictionary:
 	var action: Dictionary
+	if group == G.WATER and tool == CityToolIds.Water.PUMP:
+		if ai.owner:
+			if not ai.acquire(p, Vector2i(3, 3), 1000):
+				return {}
+			if not ai.purchase.is_empty():
+				plan.site_buy = ai.tile(p)
+				return ai.purchase
+		plan.bank_site = ai.tile(p)
+		plan.erase("site_scan")
+		return finish_bank()
 	if group == G.PORTS:
 		action = ai.build(group, tool, p, p + Vector2i.ONE * (width - 1))
 	else:
-		action = ai.build(group, tool, p + (Vector2i.ONE if width > 2 else Vector2i.ZERO))
+		var pointer := p + Vector2i.ONE * ((width - 1) / 2)
+		if not BuildingSites.preview_valid(city, group, tool, pointer):
+			return {}
+		action = ai.build(group, tool, pointer)
 	if action.get("kind") == "land_buy":
 		plan.site_buy = ai.tile(p)
 	elif action.get("kind") == "build":
@@ -207,8 +251,31 @@ func investment() -> Vector2i:
 	for i in rewards.size():
 		if tiles(rewards[i]) == 0 and ToolAvailability.is_available(city, G.REWARDS, i):
 			return Vector2i(G.REWARDS, i)
-	if normal >= 10000 and ToolAvailability.is_available(city, G.REWARDS, CityToolIds.Rewards.PLYMOUTH):
-		return Vector2i(G.REWARDS, CityToolIds.Rewards.PLYMOUTH)
+	if ExpandedRules.enabled(city.document):
+		for kind in ExpandedRules.NAMES.size():
+			if ai.day >= int(plan.get("award_due", 0)) and ExpandedRules.available(city, kind) and ai.surplus >= 2 * ExpandedRules.UPKEEP[kind]:
+				if city.funds() >= ai.reserve() + ExpandedRules.COSTS[kind] + 1000:
+					return Vector2i(G.REWARDS, ExpandedRules.FIRST_TOOL + kind)
+	if mature() and normal >= 10000:
+		var coal := tiles(B.COAL_POWER) / 16
+		var fusion := tiles(B.FUSION_POWER) / 16
+		if coal > 3 and fusion == 0 and city.population() >= 300000 and ToolAvailability.is_available(city, G.POWER, P.FUSION):
+			return Vector2i(G.POWER, P.FUSION)
+		if ai.surplus > 4000 and city.population() >= 350000 and ai.day >= int(plan.get("civic_due", 0)):
+			if city.document.misc_u32(Sc2MiscLayout.TREATMENT_SUFFICIENT) == 0 and tiles(B.WATER_TREATMENT) < ai.developed / 350:
+				return Vector2i(G.WATER, CityToolIds.Water.TREATMENT)
+			var issues := MayorApprovalPhase.complaint_weights(city)
+			if tiles(B.PRISON) == 0 and issues.size() == 7 and issues[2] > 12:
+				return Vector2i(G.SERVICES, CityToolIds.Services.PRISON)
+			var patrols := tiles(B.POLICE_STATION) / 9
+			var demand := normal / 3000 + mini(54, city.population() / 75000)
+			if issues.size() == 7 and issues[2] > 10 and patrols < demand:
+				return Vector2i(G.SERVICES, CityToolIds.Services.POLICE_STATION)
+		if tiles(B.FIRE_STATION) / 9 < normal / 6000:
+				return Vector2i(G.SERVICES, CityToolIds.Services.FIRE_STATION)
+		if city.population() >= 4250000 and int(plan.get("approval", 0)) < 85:
+			return Vector2i(-1, -1)
+		return Vector2i(G.REWARDS, arcology())
 	if ai.surplus >= 500:
 		if normal >= 16000 and tiles(B.COLLEGE) / 16 < normal / 16000:
 			return Vector2i(G.EDUCATION, CityToolIds.Education.COLLEGE)
@@ -231,6 +298,10 @@ func invest() -> Dictionary:
 		if choice.x == G.PORTS and ai.surplus > 0 and city.funds() >= ai.reserve():
 			ai.reason = "wait"
 		return {}
+	if choice.x == G.REWARDS and choice.y >= 5 and choice.y <= 8 and tiles(B.FUSION_POWER) > 0:
+		var rebuild: Dictionary = ai.Renewal.new(ai).retire(choice.y)
+		if not rebuild.is_empty():
+			return rebuild
 	var order := locate(choice.x, choice.y)
 	if order.get("kind") == "build" and order.group == choice.x:
 		plan.invest_due = ai.day + 60
@@ -238,6 +309,14 @@ func invest() -> Dictionary:
 			plan.air_due = ai.day + 1500
 	elif order.is_empty() and not plan.has("site_scan"):
 		plan.invest_due = ai.day + 90
+		if choice.x == G.SERVICES or choice.x == G.WATER:
+			plan.civic_due = ai.day + 600
+			if choice.x == G.SERVICES and choice.y <= CityToolIds.Services.FIRE_STATION:
+				return ai.Renewal.new(ai).prepare(choice.x, choice.y)
+		if choice.x == G.REWARDS and choice.y >= ExpandedRules.FIRST_TOOL:
+			plan.award_due = ai.day + 600
+		if choice.x == G.REWARDS and choice.y >= CityToolIds.Rewards.PLYMOUTH:
+			return ai.Renewal.new(ai).prepare(choice.x, choice.y)
 	elif order.is_empty():
 		ai.reason = "wait"
 	return order
@@ -314,4 +393,73 @@ func freight() -> Dictionary:
 	plan.freight_scan = stop % (4 * n)
 	if stop == 4 * n:
 		plan.freight_due = ai.day + 120
+	return {}
+
+
+func mature() -> bool:
+	return city.document.misc_u32(Sc2MiscLayout.PROGRESSION) >= 6 and ToolAvailability.is_available(city, G.REWARDS, CityToolIds.Rewards.PLYMOUTH)
+
+
+func arcology() -> int:
+	var chosen := -1
+	var best := -1
+	var capacity := [55000, 30000, 45000, 65000]
+	for i in capacity.size():
+		var tool := CityToolIds.Rewards.PLYMOUTH + i
+		if not ToolAvailability.is_available(city, G.REWARDS, tool):
+			continue
+		var count := tiles(B.PLYMOUTH_ARCOLOGY + i) / 16
+		var price := ToolCatalog.tool(G.REWARDS, tool).cost
+		# Compare inhabitants per thousand, with a premium for the
+		# first seat of each kind and floor space in a crowded city.
+		var score := int(capacity[i]) * 1000 / price
+		if city.population() >= 500000 and count == 0:
+			score += 600
+		if city.population() >= 650000:
+			score += int(capacity[i]) / 40
+		if score > best:
+			chosen = tool
+			best = score
+	return chosen
+
+
+func water_reserve() -> Dictionary:
+	if plan.has("bank_site"):
+		return finish_bank()
+	if ai.developed < 600 or ai.day < int(plan.get("bank_due", 0)) or city.funds() < ai.reserve() + 1800:
+		return {}
+	if not plan.has("site_buy") and not plan.has("site_scan"):
+		# Newly zoned tiles can be unwatered until the next network pass.
+		# One dry preview per season distinguishes growth from a shortage.
+		var dry := CityState.copy_for_edit(city)
+		dry.document.set_misc_u32(Sc2MiscLayout.WEATHER_RAIN, 0)
+		dry.document.set_misc_u32(Sc2MiscLayout.WATER_LEVEL, 0)
+		var water := WaterPhase.run(dry)
+		if not water.ok or water.supply * 100 >= water.consumers * 109:
+			plan.bank_due = ai.day + 75
+			return {}
+	elif plan.get("site_kind", -1) != G.WATER * 256 + CityToolIds.Water.PUMP:
+		return {}
+	var order := locate(G.WATER, CityToolIds.Water.PUMP)
+	if order.is_empty() and not plan.has("site_scan"):
+		plan.bank_due = ai.day + 60
+	return order
+
+
+func finish_bank() -> Dictionary:
+	var p: Vector2i = ai.point(clampi(int(plan.bank_site), 0, city.buildings.size() - 1))
+	var q := p + Vector2i.ONE
+	if city.index_of(p.x + 2, p.y + 2) >= 0:
+		for dx in 3:
+			for dy in 3:
+				var site := p + Vector2i(dx, dy)
+				if not ai.clear_site(site, 1, 1):
+					continue
+				if site == q or site == q + Vector2i.DOWN:
+					if ai.tile(site) != plan.get("skip_pond", -1):
+						return ai.build(G.LANDSCAPE, CityToolIds.Landscape.WATER, site)
+				else:
+					return ai.build(G.WATER, CityToolIds.Water.PUMP, site)
+	plan.erase("bank_site")
+	plan.bank_due = ai.day + 35
 	return {}

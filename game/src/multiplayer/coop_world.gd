@@ -369,6 +369,7 @@ func policy_command(request: Dictionary) -> Dictionary:
 	if not whole_number(request.get("policy"), policy_revision, policy_revision):
 		return rejected("City settings changed. Reopen Multiplayer and try again.")
 	var result_error := ""
+	var poll := {}
 	var before := city.document.duplicate_document(true)
 	match request.kind:
 		"mayor_poll":
@@ -377,6 +378,8 @@ func policy_command(request: Dictionary) -> Dictionary:
 			var opinion := engine.recalculate_mayor_house()
 			if not opinion.ok:
 				return rejected(opinion.error)
+			poll = {"approval": opinion.approval, "weights": Array(opinion.weights),
+				"complaints": Array(opinion.survey_counts), "day": city.age_in_days()}
 		"city_option":
 			match request.get("option"):
 				"auto_goto": city.set_auto_goto_enabled(request.get("enabled") == true)
@@ -457,7 +460,10 @@ func policy_command(request: Dictionary) -> Dictionary:
 	revision += 1
 	undo_document = null
 	mark_changes(before, city.document)
-	return accepted("City settings updated.")
+	var result := accepted("City settings updated.")
+	if not poll.is_empty():
+		result.poll = poll
+	return result
 
 
 func mark_changes(before: Sc2File, after: Sc2File) -> void:

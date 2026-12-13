@@ -3,6 +3,7 @@ extends RefCounted
 ## each turn. The checkpoint stores sites and deadlines, never pending edits.
 @warning_ignore_start("integer_division")
 
+const Renewal = preload("res://src/multiplayer/mayor_renewal.gd")
 const Sites = preload("res://src/multiplayer/mayor_sites.gd")
 const Corridors = preload("res://src/multiplayer/mayor_corridors.gd")
 const Districts = preload("res://src/multiplayer/mayor_districts.gd")
@@ -55,6 +56,17 @@ static func valid(value: Variant, size: int) -> bool:
 					return false
 		elif not CoopWorld.whole_number(value[key], -2147483648, 2147483647):
 			return false
+	if value.has("rebuild"):
+		if not CoopWorld.whole_number(value.rebuild, 0, size * size - 1) or not value.has("rebuild_due"):
+			return false
+		var choice := int(value.get("new_kind", 0))
+		if choice / 256 == G.SERVICES:
+			if choice % 256 not in [CityToolIds.Services.POLICE_STATION, CityToolIds.Services.FIRE_STATION]:
+				return false
+		elif choice / 256 != G.REWARDS or choice % 256 < CityToolIds.Rewards.PLYMOUTH or choice % 256 > 16:
+			return false
+		if int(value.get("previous", 0)) not in [G.POWER, G.RESIDENTIAL, G.INDUSTRIAL, G.COMMERCIAL]:
+			return false
 	for field in ["best", "aux", "terrace", "fallback"]:
 		if value.has(field) and not CoopWorld.whole_number(value[field], -1 if field in ["best", "fallback"] else 0, size * size - 1):
 			return false
@@ -89,7 +101,7 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 		return {}
 	plan.next = day + PERIOD[level]
 	if not annual and (city.document.sc2x_metadata.extensions.has("multiplayer_military") or own.engine.pending_interaction in ["military_proposal", "military_notice"]):
-		return {"kind": "decision", "accept": false}
+		return {"kind": "decision", "accept": military_offer()}
 	goal = "endless" if session.goal.unscored else session.goal.kind
 	if goal != "endless":
 		var score := session.goal.world_value(world, actor, session.loans)
@@ -118,7 +130,17 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 		elif not locate():
 			return {}
 	origin = point(int(plan.origin))
+	if plan.has("rebuild"):
+		return Renewal.new(self).resume()
 	census()
+	if city.population() >= 120000:
+		var manager := Renewal.new(self)
+		var improvement := manager.upgrade()
+		if not improvement.is_empty():
+			return improvement
+		var policy := manager.policy()
+		if not policy.is_empty():
+			return policy
 	var repair := utilities()
 	if not repair.is_empty() or reason == "wait":
 		return repair
@@ -129,16 +151,52 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 	if developed > 75 and plan.has("blocks") and not plan.blocks.is_empty() and plan.blocks.back()[Districts.FINISHED]:
 		if not plan.has("routes") or plan.routes.is_empty() or plan.routes.back()[Corridors.DONE]:
 			var sites := Sites.new(self)
-			var order := sites.freight()
+			var order := sites.water_reserve()
+			if not order.is_empty():
+				return order
+			order = sites.freight()
 			if not order.is_empty():
 				return order
 			order = sites.invest()
 			if not order.is_empty() or reason == "wait":
 				return order
+			if sites.mature() and city.document.misc_u32(Sc2MiscLayout.NORMAL_POPULATION) > 90000:
+				# Reserve the remaining large sites. Revisit maintenance and
+				# capital spending every month while saving for the next project.
+				plan.next = day + 25
+				return {}
 	var expansion := regional()
 	if not expansion.is_empty():
 		return expansion
 	return develop()
+
+
+# No random site preview. A proposal does not identify a future plot.
+# In Shared the host can refuse a site outside the city. Resolve that
+# refusal on the next step even when the clock is paused for the notice.
+func military_offer() -> bool:
+	if own.engine.pending_interaction == "military_notice" or plan.has("decline"):
+		return false
+	if city.funds() < RESERVE[level] * 2 or plan.has("full"):
+		return false
+	var report := BudgetReport.capture(city, BudgetPhase.funding_values(city), false)
+	if report.estimated_cash < 500 or city.document.misc_u32(Sc2MiscLayout.BONDS) > 0:
+		return false
+	var usable := 0
+	var total := 0
+	# Estimate vacant capacity on a lattice, counting only legally
+	# owned, clear ground above an empty subsurface.
+	for x in range(2, city.map_size - 2, 4):
+		for y in range(2, city.map_size - 2, 4):
+			total += 1
+			var index := city.index_of(x, y)
+			if owner and world.owners[index] != owner:
+				continue
+			if city.underground_id(x, y) == 0 and clear_site(Vector2i(x, y), 1, 1):
+				usable += 1
+	# Land bases require an eight-square plot. Leave capacity for
+	# large rewards, utility replacement and future neighbourhoods.
+	return usable * 16 >= 64 * 24 and usable * 4 > total
 
 
 func reserve() -> int:
@@ -181,12 +239,15 @@ func finance(annual: bool) -> Dictionary:
 		tax = 7 - level
 	if goal == "endless" and not crisis and city.population() > 36000:
 		tax = 5 if city.funds() > reserve() + 14000 else 6
+	var mature := goal == "endless" and not crisis and Sites.new(self).mature()
 	var changed := false
 	for index in rates.size():
 		if index in [3, 4]:
 			continue
 		var value := tax if index < 3 else (85 if crisis else 100)
-		if index == 2 and goal == "endless" and tax == 5 and city.rci_demand().z < 0:
+		if mature and index < 3:
+			value = (5 if index == 0 else 7) if city.population() < 2000000 else (1 if index == 0 else 5)
+		elif index == 2 and goal == "endless" and tax == 5 and city.rci_demand().z < 0:
 			value = 3
 		changed = changed or rates[index] != value
 		rates[index] = value
@@ -596,7 +657,7 @@ func count_lots(area: Rect2i) -> void:
 
 func utilities() -> Dictionary:
 	var plant := origin + Vector2i.ONE
-	if city.buildings[tile(plant)] != B.COAL_POWER:
+	if Sites.plant_tool(city.buildings[tile(plant)]) < 0:
 		if clear_site(origin, 4, 4):
 			return build(G.POWER, CityToolIds.Power.COAL, plant)
 		reason = "wait"
@@ -840,7 +901,7 @@ func build(group: int, tool: int, start: Vector2i, finish := Vector2i(-1, -1)) -
 	var cost := catalog.cost * (absi(finish.x - start.x) + 1) * (absi(finish.y - start.y) + 1)
 	if owner != 0:
 		var size := maxi(1, catalog.area)
-		var corner := start - Vector2i.ONE if size > 2 else start.min(finish)
+		var corner := BuildingSites.footprint(start, size).position if size > 2 else start.min(finish)
 		var extent := Vector2i.ONE * size if size > 1 else start.max(finish) - corner + Vector2i.ONE
 		if not acquire(corner, extent, cost):
 			return {}
@@ -854,7 +915,15 @@ func build(group: int, tool: int, start: Vector2i, finish := Vector2i(-1, -1)) -
 
 func complete(command: Dictionary, result: Dictionary) -> void:
 	if not result.ok:
-		if command.get("group") == G.BULLDOZER and plan.has("routes") and not plan.routes.is_empty() and not plan.routes.back()[Corridors.DONE]:
+		if plan.has("rebuild"):
+			plan.rebuild_due = day
+		if command.get("group") == G.POWER and command.get("tool", 0) >= 2:
+			plan.site_scan = (int(plan.get("site_scan", 0)) + Sites.SLICE) % city.buildings.size()
+		if command.kind == "decision" and command.get("accept") == true:
+			plan.decline = 1
+			plan.next = day
+			return
+		if command.get("group") == G.BULLDOZER and not plan.has("rebuild") and plan.has("routes") and not plan.routes.is_empty() and not plan.routes.back()[Corridors.DONE]:
 			plan.routes.pop_back()
 		if command.get("group") == G.BULLDOZER and plan.has("survey"):
 			plan.erase("terrace")
@@ -867,6 +936,10 @@ func complete(command: Dictionary, result: Dictionary) -> void:
 		plan.failures = mini(failures, 6)
 		plan.next = day + 50 * int(plan.failures)
 		return
+	if plan.has("rebuild") and command.get("group") in [G.REWARDS, G.SERVICES]:
+		plan.erase("rebuild")
+		plan.renew_due = day + 75
+		plan.erase("survey_due")
 	if command.kind == "mayor_poll":
 		plan.poll = day / CityCalendar.DAYS_PER_YEAR
 		plan.approval = own.engine.mayor_approval

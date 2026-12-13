@@ -1,0 +1,247 @@
+extends RefCounted
+## Replace a block only after proving that a replacement fits and that
+## the neighbouring utilities will survive. Store the intent across turns.
+@warning_ignore_start("integer_division")
+
+const G = CityToolIds.Group
+const P = CityToolIds.Power
+const B = preload("res://src/tools/shared/building_tile_ids.gd")
+const D = preload("res://src/multiplayer/mayor_districts.gd")
+
+var ai: RefCounted
+var city: CityState
+var plan: Dictionary
+
+
+func _init(planner: RefCounted) -> void:
+	ai = planner
+	city = ai.city
+	plan = ai.plan
+
+
+func local_value(layer: String, p: Vector2i) -> int:
+	var chunk := city.document.find_chunk(layer)
+	if not chunk:
+		return -1
+	var data := chunk.decoded_payload
+	var index := CityDataGrid.index(data, city.map_size, p.x, p.y)
+	return int(data[index]) if index >= 0 else -1
+
+
+func construction_site(p: Vector2i, width: int) -> bool:
+	if p.x < 1 or p.y < 1 or p.x + width >= city.map_size or p.y + width >= city.map_size:
+		return false
+	for x in range(p.x, p.x + width):
+		for y in range(p.y, p.y + width):
+			var i := city.index_of(x, y)
+			if ai.owner and ai.world.owners[i] != ai.owner:
+				return false
+			if city.terrain[i] or city.tile_flags[i] & Sc2TileFlags.WATER or city.underground[i]:
+				return false
+			var zone := city.zones[i] & 15
+			if zone < 1 or zone > 6:
+				return false
+			var tile := city.buildings[i]
+			if tile > B.DEVELOPED_3X3_LAST or (tile >= B.SMALL_PARK and tile < B.DEVELOPED_FIRST):
+				return false
+	return true
+
+
+func prepare(group: int, tool: int) -> Dictionary:
+	if ai.day < int(plan.get("renew_due", 0)) or ai.developed < 2200:
+		return {}
+	var width := ToolCatalog.tool(group, tool).area
+	var blocks: Array = plan.blocks
+	var cursor := clampi(int(plan.get("renew_walk", 0)), 0, blocks.size())
+	var end := mini(blocks.size(), cursor + 32)
+	var best := -1
+	var corner := Vector2i(-1, -1)
+	var old := 0
+	var districts := D.new(ai)
+	for index in range(cursor, end):
+		var row: Array = blocks[index]
+		if row[D.FRONTAGE] or row[D.USE] == G.WATER or not row[D.FINISHED]:
+			continue
+		var area := districts.rect(row).grow(-1)
+		if mini(area.size.x, area.size.y) < width:
+			continue
+		var category := int(row[D.USE]) - G.RESIDENTIAL
+		if category < 0 or category > 2 or ai.zones[category] < (950 if category == 0 else 500):
+			continue
+		var feed: Vector2i = ai.point(int(row[D.FEED]))
+		if not city.is_powered(feed.x, feed.y) or not city.is_piped(feed.x, feed.y):
+			continue
+		var start := (feed - Vector2i.ONE * (width / 2)).clamp(area.position, area.end - Vector2i.ONE * width)
+		if not construction_site(start, width):
+			continue
+		var centre := start + Vector2i.ONE * (width / 2)
+		var value := local_value("XVAL", centre)
+		var people := local_value("XPOP", centre)
+		var pollution := local_value("XPLT", centre)
+		if mini(value, mini(people, pollution)) < 0:
+			continue
+		# Prefer low-value, underused or polluting sites. Keep dense
+		# employment and housing next to the busiest transit corridors.
+		var score := 1100 - value - 2 * people + pollution - city.traffic_density(centre.x, centre.y)
+		if group == G.SERVICES:
+			var strength := local_value("XPLC" if tool == CityToolIds.Services.POLICE_STATION else "XFIR", centre)
+			score += local_value("XCRM", centre) * 2 - strength * 2
+			if category == 2:
+				score += 150
+			if strength >= 160:
+				continue
+		if score > best:
+			best = score
+			corner = start
+			old = int(row[D.USE])
+	plan.renew_walk = end % maxi(1, blocks.size())
+	if best < 0:
+		return {}
+	return replace(corner, group, tool, old)
+
+
+func replace(p: Vector2i, group: int, tool: int, old: int) -> Dictionary:
+	var entry := ToolCatalog.tool(group, tool)
+	var width := entry.area
+	var path: Array[Vector2i] = []
+	for x in range(p.x, p.x + width):
+		for y in range(p.y, p.y + width):
+			path.append(Vector2i(x, y))
+	var copy := CityState.copy_for_edit(city)
+	# Independent scratch generator for cosmetic rubble. No sampling
+	# of future city draws and no use of those draws for site selection.
+	var edit := DemolishCommand.apply_path(copy, G.BULLDOZER, 0, path, SimRandom.new(1))
+	var pointer := p + Vector2i.ONE * ((width - 1) / 2)
+	if not edit.ok or city.funds() < ai.reserve() + entry.cost + edit.cost + 1500:
+		return {}
+	if not BuildingSites.preview_valid(copy, group, tool, pointer):
+		return {}
+	var bounds := Rect2i(p, Vector2i.ONE * width)
+	for i in CoopWorld.changed_tiles(city.document, copy.document):
+		var q: Vector2i = ai.point(i)
+		if ai.owner and ai.world.owners[i] != ai.owner:
+			return {}
+		if not bounds.has_point(q):
+			# A multi-tile RCI building can straddle the cleared site.
+			# Leave the neighbouring zones intact for redevelopment.
+			var zone := city.zones[i] & 15
+			if old == G.POWER or zone < 1 or zone > 6 or copy.zones[i] & 15 != zone:
+				return {}
+	var power := PowerPhase.run(copy, SimRandom.new(1))
+	var water := WaterPhase.run(copy)
+	if not power.ok or not water.ok or power.supplied_consumers < power.consumers or water.watered_consumers < water.consumers:
+		return {}
+	var order: Dictionary = ai.build(G.BULLDOZER, 0, p, p + Vector2i.ONE * (width - 1))
+	if order.get("kind") != "build":
+		return {}
+	order.path = path.map(func(q: Vector2i) -> Array: return [q.x, q.y])
+	order.limit = edit.cost
+	plan.rebuild = ai.tile(p)
+	plan.new_kind = group * 256 + tool
+	plan.previous = old
+	plan.rebuild_due = ai.day + 60
+	return order
+
+
+func resume() -> Dictionary:
+	var p: Vector2i = ai.point(int(plan.rebuild))
+	var group := int(plan.new_kind) / 256
+	var tool := int(plan.new_kind) % 256
+	var old := int(plan.previous)
+	var width := ToolCatalog.tool(group, tool).area
+	var pointer := p + Vector2i.ONE * ((width - 1) / 2)
+	if ai.day < int(plan.rebuild_due) and BuildingSites.preview_valid(city, group, tool, pointer):
+		return ai.build(group, tool, pointer)
+	plan.erase("rebuild")
+	plan.renew_due = ai.day + CityCalendar.DAYS_PER_YEAR
+	if old in [G.RESIDENTIAL, G.INDUSTRIAL, G.COMMERCIAL] and city.zones[ai.tile(p)] & 15 == 0:
+		if city.building_id(p.x, p.y) < B.SMALL_PARK:
+			return ai.build(old, 1, p, p + Vector2i.ONE * (width - 1))
+	return {}
+
+
+# Replace coal only after a new plant is on line. A candidate which
+# disconnects any other consumer is ineligible even with ample total MW.
+func retire(tool: int) -> Dictionary:
+	if ai.day < int(plan.get("retire_due", 0)) or ai.own.engine.power_usage_percent > 75:
+		return {}
+	plan.retire_due = ai.day + 150
+	var age := 9
+	var site := Vector2i(-1, -1)
+	for id in city.microsim_count():
+		var record := city.microsim(id)
+		if record == null or record.tile_id != B.COAL_POWER or record.stat_0 <= age:
+			continue
+		var plant := city.microsim_site(id)
+		if plant == null or plant.tiles != 16:
+			continue
+		var p := Vector2i(plant.x, plant.y)
+		if p != ai.origin and ai.Sites.new(ai).live_edge(p, 4):
+			age = record.stat_0
+			site = p
+	if site.x < 0:
+		return {}
+	return replace(site, G.REWARDS, tool, G.POWER)
+
+
+# Current prices in ordinance_snapshot are annualized in units of 75.
+# Do not lock in future spending based on an exceptional treasury balance.
+func policy() -> Dictionary:
+	if ai.day < int(plan.get("policy_due", 0)):
+		return {}
+	plan.policy_due = ai.day + 300
+	var report := OrdinanceCommand.snapshot(city)
+	if not report.ok:
+		return {}
+	var issues := MayorApprovalPhase.complaint_weights(city)
+	if issues.size() != 7:
+		return {}
+	var proposals := {
+		OrdinanceIds.Id.NEIGHBORHOOD_WATCH: issues[2] >= 15,
+		OrdinanceIds.Id.POLLUTION_CONTROLS: issues[1] >= 12,
+		OrdinanceIds.Id.VOLUNTEER_FIRE: ai.developed > 1000,
+		OrdinanceIds.Id.PRO_READING: issues[5] > 4,
+		OrdinanceIds.Id.FREE_CLINICS: issues[6] > 4,
+	}
+	for id: int in proposals:
+		var price := maxi(0, -report.raw_costs[id] / OrdinanceCommand.DISPLAY_CURRENT_DIVISOR)
+		var enabled := bool(report.flags & (1 << id))
+		if enabled and ai.surplus < 0 and city.funds() < ai.reserve() * 2:
+			return {"kind": "ordinance", "ordinance": id, "enabled": false}
+		if not enabled and proposals[id] and ai.surplus > price * 3 + 1000:
+			return {"kind": "ordinance", "ordinance": id, "enabled": true}
+	return {}
+
+
+# One site per inspection. Use the actual extension rules, including
+# construction in progress, and retain the old service during the work.
+func upgrade() -> Dictionary:
+	if not ExpandedRules.enabled(city.document) or ai.day < int(plan.get("upgrade_due", 0)):
+		return {}
+	plan.upgrade_due = ai.day + 25
+	if ai.surplus < 4000 or city.funds() < ai.reserve() + 10000:
+		return {}
+	var count := city.microsim_count()
+	for index in count:
+		var id := posmod(int(plan.get("upgrade_site", 0)) + index, count)
+		var record := city.microsim(id)
+		if record == null or record.tile_id not in [B.POLICE_STATION, B.FIRE_STATION]:
+			continue
+		var site := city.microsim_site(id)
+		if site == null or site.tiles != 9:
+			continue
+		var p := Vector2i(site.x, site.y)
+		plan.upgrade_site = (id + 1) % count
+		var info := BuildingUpgrades.info(city, p)
+		if info.get("level", 2) >= 2 or info.get("target", 1) > 0 or not info.has("identity"):
+			return {}
+		if info.cost > city.funds() - ai.reserve() - 5000 or info.next_upkeep > ai.surplus * 100:
+			return {}
+		if record.tile_id == B.POLICE_STATION and MayorApprovalPhase.complaint_weights(city)[2] < 8:
+			return {}
+		var result := BuildingUpgrades.apply(CityState.copy_for_edit(city), p, info.identity, info.level)
+		if not result.ok:
+			return {}
+		return {"kind": "upgrade", "start": [p.x, p.y], "finish": [p.x, p.y],
+			"identity": info.identity, "level": info.level}
+	return {}

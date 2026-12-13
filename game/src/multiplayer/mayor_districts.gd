@@ -78,8 +78,7 @@ func survey() -> void:
 					if not pumps.has(p):
 						pumps[p] = true
 						ai.reliable_water += ai.pump_yield(p)
-		else:
-			ai.count_lots(area.grow(-1))
+		ai.count_lots(area.grow(-1))
 		ai.traffic = maxi(ai.traffic, city.traffic_density(area.position.x, area.position.y))
 
 
@@ -129,6 +128,10 @@ func grow(rush: bool) -> Dictionary:
 	# suit a centre, shorter ones fit the edge of a hill or an inlet.
 	if plan.has("outskirts"):
 		return outskirts(rush)
+	if plan.has("full") and ai.developed > 600 and ai.day >= int(plan.get("hub_due", 0)):
+		var extension := frontage(rush)
+		if not extension.is_empty() or plan.has("hub_scan"):
+			return extension
 	var candidates: Array[Rect2i] = []
 	var road := origin + Vector2i(4, 8)
 	var north := origin + Vector2i(4, -1)
@@ -160,6 +163,22 @@ func grow(rush: bool) -> Dictionary:
 				candidates.append(Rect2i(base.position + offset, size))
 	# Shared towns cannot switch regional cells. On a second pass around
 	# a tight parcel, try a staggered extension sharing part of a street.
+	# New contour roads can become the spine of a larger district.
+	# Reach beyond the founding grid on a second pass.
+	if plan.has("full") and plan.has("routes") and not plan.routes.is_empty():
+		var routes: Array = plan.routes
+		var first_route := int(plan.get("avenue", 0)) % routes.size()
+		for j in mini(3, routes.size()):
+			var edge: Array[Vector2i] = ai.street_edge((first_route + j) % routes.size())
+			var step := (edge[1] - edge[0]).sign()
+			var normal := Vector2i(step.y, -step.x)
+			if step == Vector2i.ZERO:
+				continue
+			for length in [7, 5]:
+				for shift in [0, -2]:
+					var start: Vector2i = edge[0] + step * int(shift)
+					var finish: Vector2i = start + step * int(length) + normal * 7
+					candidates.append(Rect2i(start.min(finish), (start - finish).abs() + Vector2i.ONE))
 	var regular := candidates.size()
 	if ai.owner != 0 and level > 1 and plan.has("full") and ai.city.funds() >= 2 * ai.RESERVE[level]:
 		for row: Array in section:
@@ -222,6 +241,7 @@ func grow(rush: bool) -> Dictionary:
 			return extension
 	if end_block < blocks.size():
 		plan.walk = end_block
+		plan.avenue = (int(plan.get("avenue", 0)) + 3) % maxi(1, plan.get("routes", []).size())
 		plan.next = ai.day
 		return {}
 	plan.walk = 0
@@ -419,5 +439,70 @@ func waterworks(row: Array, area: Rect2i) -> Dictionary:
 			if r == 1 and (step > 0 or depth < 3):
 				return ai.build(G.LANDSCAPE, CityToolIds.Landscape.WATER, p)
 			return ai.build(G.WATER, CityToolIds.Water.PUMP, p)
+	if depth >= 5 and ai.developed >= 1500:
+		var a := start + across * 3
+		var b := a + along * (length - 1) + across * (depth - 4)
+		var size := (b - a).abs() + Vector2i.ONE
+		if ai.clear_site(a.min(b), size.x, size.y):
+			return ai.build(ai.zone_type(false), 1, a.min(b), a.max(b))
 	row[FINISHED] = 1
+	return {}
+
+
+# Search the whole urban fringe for a new centre. This also reaches
+# sites on the sides of old corridors that have no rectangular parent.
+func frontage(rush: bool) -> Dictionary:
+	var count := city.buildings.size()
+	var cursor := clampi(int(plan.get("hub_scan", 0)), 0, count)
+	var stop := mini(cursor + 512, count)
+	var best := Rect2i()
+	var feed := -1
+	var score := 0
+	var tested := 0
+	for i in range(cursor, stop):
+		if not (city.tile_flags[i] & Sc2TileFlags.POWERED):
+			continue
+		var source: Vector2i = ai.point(i)
+		for direction: Vector2i in DIRECTIONS:
+			var start := source + direction
+			var inside := start + direction
+			if not ai.clear_site(inside, 1, 1):
+				continue
+			var along := Vector2i(absi(direction.y), absi(direction.x))
+			if not ai.road_at(start) and not ai.road_at(start + along) and not ai.road_at(start - along):
+				continue
+			for length in [7, 5]:
+				for shift in [1, 3, 4]:
+					var a: Vector2i = start - along * int(shift)
+					var b: Vector2i = a + along * int(length) + direction * int(length)
+					var area := Rect2i(a.min(b), (a - b).abs() + Vector2i.ONE)
+					var lots := area.grow(-1)
+					if not ai.clear_site(lots.position, lots.size.x, lots.size.y):
+						continue
+					var result := evaluate(area)
+					if result.x > score:
+						best = area
+						score = result.x
+						feed = result.y
+			tested += 1
+		if tested >= 5:
+			stop = i + 1
+			break
+	if feed >= 0:
+		if ai.owner and ai.acquire(best.position, best.size, 1200) and not ai.purchase.is_empty():
+			plan.hub_scan = cursor
+			return ai.purchase
+		if not ai.owner or ai.acquire(best.position, best.size, 1200):
+			blocks.append([ai.tile(best.position), best.size.x, best.size.y, feed, ai.zone_type(rush), 1, 0, 0])
+			plan.erase("full")
+			plan.erase("hub_scan")
+			plan.walk = 0
+			plan.front = 0
+			return repair()
+	if stop == count:
+		plan.erase("hub_scan")
+		plan.hub_due = ai.day + 600
+	else:
+		plan.hub_scan = stop
+		plan.next = ai.day
 	return {}
