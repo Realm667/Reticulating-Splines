@@ -281,31 +281,56 @@ vec3 waterfall_flow(vec3 material) {
 
 // Indexed and full-color artwork share the same material mask. World-space
 // variation follows the terrain under camera movement, never the framebuffer.
+// CityBiome.Kind excluding Standard. RGB values before the seasonal and lighting passes.
+const vec3 BIOME_SHADOW[7] = {
+	vec3(41.0, 67.0, 58.0), vec3(106.0, 100.0, 55.0), vec3(21.0, 61.0, 54.0),
+	vec3(48.0, 74.0, 50.0), vec3(30.0, 67.0, 50.0),
+	vec3(11.0, 53.0, 47.0), vec3(108.0, 89.0, 45.0)
+};
+const vec3 BIOME_BRIGHT[7] = {
+	vec3(109.0, 132.0, 84.0), vec3(178.0, 171.0, 80.0), vec3(82.0, 121.0, 87.0),
+	vec3(172.0, 181.0, 87.0), vec3(127.0, 152.0, 63.0),
+	vec3(83.0, 151.0, 76.0), vec3(172.0, 170.0, 88.0)
+};
+const vec3 BIOME_STONE[7] = {
+	vec3(140.0, 137.0, 121.0), vec3(187.0, 135.0, 90.0), vec3(114.0, 121.0, 104.0),
+	vec3(180.0, 165.0, 132.0), vec3(214.0, 185.0, 140.0),
+	vec3(81.0, 75.0, 80.0), vec3(213.0, 156.0, 102.0)
+};
+const vec3 BIOME_TURF[7] = {
+	vec3(99.0, 104.0, 81.0), vec3(190.0, 156.0, 94.0), vec3(87.0, 118.0, 73.0),
+	vec3(140.0, 156.0, 104.0), vec3(183.0, 172.0, 101.0),
+	vec3(118.0, 107.0, 96.0), vec3(231.0, 198.0, 136.0)
+};
+const vec3 BIOME_MOSS[7] = {
+	vec3(86.0, 100.0, 81.0), vec3(148.0, 129.0, 71.0), vec3(66.0, 103.0, 74.0),
+	vec3(94.0, 132.0, 91.0), vec3(145.0, 153.0, 75.0),
+	vec3(88.0, 114.0, 71.0), vec3(206.0, 171.0, 101.0)
+};
+const float BIOME_EXPOSURE[7] = {0.46, 0.37, 0.25, 0.37, 0.38, 0.52, 0.32};
+
 vec3 biome_land(vec3 base, vec4 material_mask) {
 	if (material_mask.a <= 0.0 || (material_mask.g < 0.38 && material_mask.r < 0.5)) { return base; }
-	bool granite = environment_biome == 1;
-	bool dry = environment_biome == 2;
+	int palette = environment_biome - 1;
 	vec3 source_rgb = environment_lut_linear_canvas ? lut_srgb(base) : base;
 	vec3 tint;
 	if (material_mask.r > 0.5) {
-		vec3 shadow = granite ? vec3(41.0, 67.0, 58.0) : (dry ? vec3(106.0, 100.0, 55.0) : vec3(21.0, 61.0, 54.0));
-		vec3 bright = granite ? vec3(109.0, 132.0, 84.0) : (dry ? vec3(178.0, 171.0, 80.0) : vec3(82.0, 121.0, 87.0));
-		tint = mix(shadow, bright, clamp((source_rgb.g - 0.23) * 1.60, 0.0, 1.0));
+		tint = mix(BIOME_SHADOW[palette], BIOME_BRIGHT[palette], clamp((source_rgb.g - 0.23) * 1.60, 0.0, 1.0));
 	} else {
-		vec3 stone = granite ? vec3(140.0, 137.0, 121.0) : (dry ? vec3(187.0, 135.0, 90.0) : vec3(114.0, 121.0, 104.0));
-		vec3 turf = granite ? vec3(99.0, 104.0, 81.0) : (dry ? vec3(190.0, 156.0, 94.0) : vec3(87.0, 118.0, 73.0));
-		vec3 moss = granite ? vec3(86.0, 100.0, 81.0) : (dry ? vec3(148.0, 129.0, 71.0) : vec3(66.0, 103.0, 74.0));
+		vec3 stone = BIOME_STONE[palette];
+		vec3 turf = BIOME_TURF[palette];
+		vec3 moss = BIOME_MOSS[palette];
 		bool lawn = material_mask.g < 0.5;
 		float rock = lawn ? 0.0 : 1.0 - smoothstep(0.60, 0.90, material_mask.a);
 		float slope = !lawn && material_mask.a < 0.97 ? 1.0 : 0.0;
 		float shade = dot(source_rgb, vec3(0.30, 0.59, 0.11));
 		float value = lawn ? 0.66 + source_rgb.g * 0.62 : clamp(0.35 + shade * 1.30, 0.42, 1.38);
-		tint = mix(turf, stone, granite && !lawn ? 0.50 : 0.0);
+		tint = mix(turf, stone, environment_biome == BIOME_GRANITE && !lawn ? 0.50 : 0.0);
 		if (nature_terrain_enabled && nature_terrain_strength > 0.0) {
 			vec3 patch = ground_patch(nature_grid);
 			vec3 grain = texture(nature_ground, (floor(nature_grid * 16.0) + 0.5) / 32.0).rgb;
 			float field = dot(patch, vec3(0.65, 0.35, 0.0)) + (grain.r - 0.5) * 0.09;
-			float limit = (granite ? 0.46 : (dry ? 0.37 : 0.25)) + slope * 0.16;
+			float limit = BIOME_EXPOSURE[palette] + slope * 0.16;
 			float exposed = lawn ? 0.0 : 1.0 - smoothstep(limit - 0.04, limit + 0.04, field);
 			vec3 meadow = mix(turf, moss, smoothstep(0.45, 0.68, field));
 			float strength = min(nature_terrain_strength * 1.8, 1.0);

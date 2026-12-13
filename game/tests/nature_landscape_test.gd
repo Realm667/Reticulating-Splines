@@ -97,7 +97,7 @@ func _check_biomes(archive: Sc2SpriteArchive, palette: Sc2Palette) -> void:
 	var id := CityNatureArtwork.sprite_id(2, 5, 0, 0)
 	var original_pixels := archive.find_sprite(id).decode_indices().pixels
 	var silhouettes := {}
-	for kind in range(1, 4):
+	for kind in range(1, CityBiome.Kind.size()):
 		CitySeasonColors.prepare(archive, palette, kind)
 		CityNatureArtwork.prepare(archive, palette, null, kind)
 		assert(archive.find_sprite(1006) == original)
@@ -105,7 +105,7 @@ func _check_biomes(archive: Sc2SpriteArchive, palette: Sc2Palette) -> void:
 		var pixels := archive.find_sprite(id).decode_indices().pixels
 		assert(pixels != original_pixels)
 		silhouettes[pixels] = true
-	assert(silhouettes.size() == 3)
+	assert(silhouettes.size() == CityBiome.Kind.size() - 1)
 	# Front lawns behind paved paths and the small rear lawns of original houses.
 	for house in range(1116, 1124):
 		var entry := archive.find_sprite(house)

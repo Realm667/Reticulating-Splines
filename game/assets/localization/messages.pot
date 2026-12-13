@@ -13180,3 +13180,19 @@ msgstr ""
 #. Temporary biome preview in the Debug menu.
 msgid "Preview a biome without changing the saved city."
 msgstr ""
+
+#. Landscape appearance in the Expanded tab.
+msgid "Salt marsh"
+msgstr ""
+
+#. Landscape appearance in the Expanded tab.
+msgid "Mediterranean hills"
+msgstr ""
+
+#. Landscape appearance in the Expanded tab.
+msgid "Volcanic island"
+msgstr ""
+
+#. Landscape appearance in the Expanded tab.
+msgid "Desert and dry steppe"
+msgstr ""

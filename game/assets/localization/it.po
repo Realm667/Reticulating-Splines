@@ -42974,3 +42974,19 @@ msgstr "Ripristina il bioma della città"
 #. Temporary biome preview in the Debug menu.
 msgid "Preview a biome without changing the saved city."
 msgstr "Prova un bioma senza modificare la città salvata."
+
+#. Landscape appearance in the Expanded tab.
+msgid "Salt marsh"
+msgstr "Palude salmastra"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Mediterranean hills"
+msgstr "Colline mediterranee"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Volcanic island"
+msgstr "Isola vulcanica"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Desert and dry steppe"
+msgstr "Deserto e steppa arida"

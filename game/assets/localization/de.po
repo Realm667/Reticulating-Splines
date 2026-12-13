@@ -31709,3 +31709,19 @@ msgstr "Stadtbiom wiederherstellen"
 #. Temporary biome preview in the Debug menu.
 msgid "Preview a biome without changing the saved city."
 msgstr "Teste ein Biom, ohne den Spielstand zu verändern."
+
+#. Landscape appearance in the Expanded tab.
+msgid "Salt marsh"
+msgstr "Salzmarsch"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Mediterranean hills"
+msgstr "Mediterranes Hügelland"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Volcanic island"
+msgstr "Vulkaninsel"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Desert and dry steppe"
+msgstr "Wüste und trockene Steppe"

@@ -147,7 +147,7 @@ func _check_biomes(viewport: SubViewport, material: ShaderMaterial, mask: Image,
 	material.set_shader_parameter("environment_emission", ImageTexture.create_from_image(emission))
 	material.set_shader_parameter("environment_has_emission", true)
 	var samples := {}
-	for kind in range(1, 4):
+	for kind in range(1, CityBiome.Kind.size()):
 		material.set_shader_parameter("environment_biome", kind)
 		material.set_shader_parameter("environment_enabled", false)
 		material.set_shader_parameter("environment_night", 0.0)
@@ -181,7 +181,7 @@ func _check_biomes(viewport: SubViewport, material: ShaderMaterial, mask: Image,
 		var night := viewport.get_texture().get_image()
 		assert(night.get_pixel(80, 80).get_luminance() < day.get_pixel(80, 80).get_luminance())
 		assert(night.get_pixel(248, 8).r > 0.85, "Biome changed window emission")
-	assert(samples.size() == 3)
+	assert(samples.size() == CityBiome.Kind.size() - 1)
 
 
 func _color_distance(a: Color, b: Color) -> float:

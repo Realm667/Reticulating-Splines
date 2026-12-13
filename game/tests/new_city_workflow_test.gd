@@ -143,13 +143,13 @@ func _run() -> void:
 	var generated: Sc2File = main.new_city_state.session.preview_document
 	var saved_cursor: int = main.new_city_state.session.preview_process_cursor
 	var saved_game: int = main.new_city_state.session.preview_game_cursor
-	dialog.biome_input.select(CityBiome.Kind.BOREAL)
-	dialog.biome_input.item_selected.emit(CityBiome.Kind.BOREAL)
+	dialog.biome_input.select(CityBiome.Kind.STEPPE)
+	dialog.biome_input.item_selected.emit(CityBiome.Kind.STEPPE)
 	while main.new_city_state.preview_job != null:
 		await process_frame
 	assert(main.new_city_state.session.preview_process_cursor == saved_cursor)
 	assert(main.new_city_state.session.preview_game_cursor == saved_game)
-	assert(dialog.visual_preview.presentation.app.visual_environment.biome == CityBiome.Kind.BOREAL)
+	assert(dialog.visual_preview.presentation.app.visual_environment.biome == CityBiome.Kind.STEPPE)
 	dialog.city_name_input.text = "New Cedar Grove"
 	dialog.city_name_input.text_changed.emit(dialog.city_name_input.text)
 	main.new_city.create_new_city_unchecked()
@@ -158,8 +158,8 @@ func _run() -> void:
 	assert(main.document_state.city.founding_year() == dialog.year_input.get_selected_id())
 	assert(main.document_state.city.difficulty() == dialog.difficulty_input.get_selected_id())
 	assert(main.tool_state.landscape_editor)
-	assert(main.visual_environment.biome == CityBiome.Kind.BOREAL)
-	assert(CityBiome.read(main.document_state.current_document) == CityBiome.Kind.BOREAL)
+	assert(main.visual_environment.biome == CityBiome.Kind.STEPPE)
+	assert(CityBiome.read(main.document_state.current_document) == CityBiome.Kind.STEPPE)
 	var sea_reference := main.city_toolbar.get_node("%SeaLevelReference") as Button
 	assert(sea_reference.is_visible_in_tree() and not sea_reference.text.is_empty())
 	sea_reference.pressed.emit()

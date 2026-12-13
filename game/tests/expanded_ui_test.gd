@@ -16,7 +16,9 @@ func _run() -> void:
 	var example: Sc2File = Sc2xDocument.create_empty(64, "Biome").document
 	assert(ExpandedRules.enable(example).is_empty())
 	assert(CityBiome.read(example) == 0)
-	for kind in range(1, 4):
+	assert(CityBiome.TITLES.size() == CityBiome.Kind.size())
+	assert(CityBiome.KEYS.size() == CityBiome.Kind.size())
+	for kind in range(1, CityBiome.Kind.size()):
 		CityBiome.assign_new_city(example, kind)
 		var loaded := Sc2File.new()
 		assert(loaded.parse(example.serialize().data))

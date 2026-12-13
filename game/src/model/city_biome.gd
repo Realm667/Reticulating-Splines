@@ -2,10 +2,13 @@ class_name CityBiome
 extends RefCounted
 ## Optional presentation metadata. Never part of terrain generation or simulation.
 
-enum Kind { STANDARD, GRANITE, HIGHLAND, BOREAL }
+# Keep existing IDs stable. The land and water shaders index the non-standard palettes in this order.
+enum Kind { STANDARD, GRANITE, HIGHLAND, BOREAL, SALT_MARSH, MEDITERRANEAN, VOLCANIC, STEPPE }
 const ENTRY := "rs-biome-v1.txt"
-const KEYS := ["standard", "granite-coast", "dry-highlands", "boreal-forest"]
-const TITLES := ["Standard", "Granite coast", "Dry highlands", "Boreal forest"]
+const KEYS := ["standard", "granite-coast", "dry-highlands", "boreal-forest",
+	"salt-marsh", "mediterranean-hills", "volcanic-island", "desert-steppe"]
+const TITLES := ["Standard", "Granite coast", "Dry highlands", "Boreal forest",
+	"Salt marsh", "Mediterranean hills", "Volcanic island", "Desert and dry steppe"]
 
 
 static func read(document: Sc2File) -> int:

@@ -49,6 +49,10 @@ static func minimap(city: CityState, biome := 0) -> Image:
 		["3f7f8a", "636851", "a7a38f", "29433a", "526649"],
 		["58a997", "be9c5e", "d68e5c", "6a6437", "888445"],
 		["447f7c", "577649", "919885", "153d36", "32624c"],
+		["629891", "8c9c68", "b4a584", "304a32", "acb557"],
+		["309eae", "b7ac65", "d6b98c", "1e4332", "7f983f"],
+		["357e89", "766b60", "514b50", "0b352f", "53974c"],
+		["42a6a4", "e7c688", "d59c66", "6c592d", "acaa58"],
 	][biome]
 	var water := Color(colors[0])
 	var low := Color(colors[1])

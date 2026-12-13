@@ -7,6 +7,18 @@ uniform bool water_topography = true;
 uniform bool water_waves_enabled = false;
 uniform float water_season_strength = 0.0;
 
+// CityBiome.Kind excluding Standard, shared by surface and side sprites.
+const vec3 BIOME_SHORE[7] = {
+	vec3(63.0, 127.0, 138.0), vec3(88.0, 169.0, 151.0), vec3(68.0, 127.0, 124.0),
+	vec3(98.0, 152.0, 145.0), vec3(48.0, 158.0, 174.0),
+	vec3(53.0, 126.0, 137.0), vec3(66.0, 166.0, 164.0)
+};
+const vec3 BIOME_DEEP[7] = {
+	vec3(35.0, 77.0, 101.0), vec3(35.0, 97.0, 121.0), vec3(35.0, 63.0, 90.0),
+	vec3(52.0, 93.0, 103.0), vec3(30.0, 97.0, 156.0),
+	vec3(25.0, 50.0, 89.0), vec3(32.0, 102.0, 119.0)
+};
+
 // Depth and distance from land are independent: a deep coast remains dark,
 // while a shallow lagoon stays light. Preserve fine palette-cycle detail.
 vec3 water_depth_color(vec3 original, float depth, float coast) {
@@ -24,10 +36,8 @@ vec3 water_depth_color(vec3 original, float depth, float coast) {
 vec3 water_season_color(vec3 base) {
 	if (environment_biome != 0) {
 		vec3 source_rgb = environment_lut_linear_canvas ? lut_srgb(base) : base;
-		vec3 shore = environment_biome == 1 ? vec3(63.0, 127.0, 138.0)
-			: (environment_biome == 2 ? vec3(88.0, 169.0, 151.0) : vec3(68.0, 127.0, 124.0));
-		vec3 deep = environment_biome == 1 ? vec3(35.0, 77.0, 101.0)
-			: (environment_biome == 2 ? vec3(35.0, 97.0, 121.0) : vec3(35.0, 63.0, 90.0));
+		vec3 shore = BIOME_SHORE[environment_biome - 1];
+		vec3 deep = BIOME_DEEP[environment_biome - 1];
 		float value = dot(source_rgb, vec3(0.14, 0.49, 0.37));
 		vec3 water = mix(deep, shore, smoothstep(0.20, 0.49, value)) / 255.0;
 		water *= 0.87 + value * 0.38;

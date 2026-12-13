@@ -61,7 +61,9 @@ static func prepare(archive: Sc2SpriteArchive, palette: Sc2Palette, authored: Vi
 					if source == null:
 						continue
 					var size := Vector2i(32 >> (2 - view), 36 >> (2 - view))
-					var group := _group(size, trees, density, neighbors, variant)
+					# Sparse steppe art keeps the same tile IDs and simulation density.
+					var stems := 1 + density / 4 if biome == CityBiome.Kind.STEPPE else density
+					var group := _group(size, trees, stems, neighbors, variant)
 					var pixels: PackedInt32Array = group.pixels
 					var mask := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
 					# Red marks foliage; green 0.1/0.2/0.3 identifies pine/oak/birch.

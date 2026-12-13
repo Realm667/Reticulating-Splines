@@ -1,6 +1,9 @@
 uniform bool environment_enabled = false;
-// 0 original, 1 granite coast, 2 dry highlands, 3 boreal forest.
+// CityBiome.Kind. Zero keeps the original palette.
 uniform int environment_biome = 0;
+const int BIOME_GRANITE = 1;
+const int BIOME_HIGHLAND = 2;
+const int BIOME_STEPPE = 7;
 uniform vec3 environment_tint = vec3(1.0);
 uniform float environment_saturation = 1.0;
 uniform float environment_night = 0.0;
@@ -121,17 +124,17 @@ vec3 season_color(vec3 base, vec2 uv) {
 		// Grade in the same display space as the palette. Evergreen needles
 		// retain color in autumn. Bare stone receives less frost than grass.
 		vec3 c = environment_lut_linear_canvas ? lut_srgb(base) : base;
-		bool needles = mask.r > 0.5 && environment_biome != 2;
+		bool dry = environment_biome == BIOME_HIGHLAND || environment_biome == BIOME_STEPPE;
+		bool evergreen = mask.r > 0.5 && !dry;
 		bool rock = mask.g > 0.5 && mask.a < 0.7;
-		bool dry = environment_biome == 2;
 		float tone = dot(c, vec3(0.30, 0.59, 0.11));
 		vec3 fresh = c * (dry ? vec3(0.90, 1.13, 0.92) : vec3(1.03, 1.16, 0.99));
-		vec3 fall = needles ? c * vec3(1.12, 0.98, 0.88) : mix(c, vec3(0.80, 0.53, 0.23) * (tone + 0.43), dry ? 0.50 : 0.65);
+		vec3 fall = evergreen ? c * vec3(1.12, 0.98, 0.88) : mix(c, vec3(0.80, 0.53, 0.23) * (tone + 0.43), dry ? 0.50 : 0.65);
 		vec3 snow = vec3(0.86, 0.92, 0.97) * (0.53 + tone * 0.72);
-		vec3 cold = mix(c * vec3(0.78, 0.88, 0.98), snow, needles ? 0.42 : (dry ? 0.48 : 0.84));
+		vec3 cold = mix(c * vec3(0.78, 0.88, 0.98), snow, evergreen ? 0.42 : (dry ? 0.48 : 0.84));
 		vec3 result = fresh * environment_seasons.x + c * environment_seasons.y
 			+ fall * environment_seasons.z + cold * environment_seasons.w;
-		result = mix(result, snow, environment_frost * (needles ? 0.66 : 1.0));
+		result = mix(result, snow, environment_frost * (evergreen ? 0.66 : 1.0));
 		result = mix(c, result, rock ? 0.28 : 1.0);
 		if (environment_lut_linear_canvas) { result = lut_linear(result); }
 		return lut_four(1, result, environment_season_lut_weights, environment_season_lut_strength);

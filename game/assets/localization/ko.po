@@ -12849,3 +12849,19 @@ msgstr "도시 생물 군계 복원"
 #. Temporary biome preview in the Debug menu.
 msgid "Preview a biome without changing the saved city."
 msgstr "저장된 도시를 변경하지 않고 생물 군계를 미리 봅니다."
+
+#. Landscape appearance in the Expanded tab.
+msgid "Salt marsh"
+msgstr "염습지"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Mediterranean hills"
+msgstr "지중해성 구릉지"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Volcanic island"
+msgstr "화산섬"
+
+#. Landscape appearance in the Expanded tab.
+msgid "Desert and dry steppe"
+msgstr "사막과 건조 스텝"

@@ -30,7 +30,10 @@ func _run() -> void:
 	dialog.difficulty_input.select(2)
 	dialog.rules_tabs.current_tab = 1
 	assert(dialog.setup_options().expanded and dialog.size_input.visible and dialog.game_type_input.visible)
-	assert(dialog.biome_input.visible and dialog.biome_input.item_count == 4)
+	assert(dialog.biome_input.visible and dialog.biome_input.item_count == CityBiome.Kind.size())
+	for kind in CityBiome.Kind.size():
+		dialog.biome_input.select(kind)
+		assert(dialog.setup_options().biome == kind)
 	dialog.biome_input.select(CityBiome.Kind.GRANITE)
 	assert(dialog.setup_options().biome == CityBiome.Kind.GRANITE)
 	assert(dialog.mayor_name_input.visible and not dialog.classic_size.visible)
