@@ -31479,3 +31479,33 @@ msgstr "Vergleichsansicht (B)"
 #: game/src/view/city_map_comparison.gd
 msgid "Could not display the comparison view."
 msgstr "Die Vergleichsansicht konnte nicht angezeigt werden."
+
+#. Supplementary Reticulating Splines translation
+#: game/src/multiplayer/multiplayer_start_lobby.gd
+msgid "Easy"
+msgstr "Leicht"
+
+#. Supplementary Reticulating Splines translation
+#: game/src/multiplayer/multiplayer_start_lobby.gd
+msgid "Hard"
+msgstr "Schwer"
+
+#. Supplementary Reticulating Splines translation
+#: game/src/multiplayer/multiplayer_start_lobby.gd
+msgid "Add AI"
+msgstr "KI hinzufügen"
+
+#. Supplementary Reticulating Splines translation
+#: game/src/multiplayer/multiplayer_start_lobby.gd
+msgid "New opponent"
+msgstr "Neuer Gegner"
+
+#. Supplementary Reticulating Splines translation
+#: game/src/multiplayer/multiplayer_start_lobby.gd
+msgid "AI · %s"
+msgstr "KI · %s"
+
+#. Supplementary Reticulating Splines translation
+#: game/src/multiplayer/multiplayer_start_lobby.gd
+msgid "Only you and the AI mayors can play. Select an opponent to change its difficulty or remove it."
+msgstr "Hier spielst nur du gegen die KI. Wähle einen Gegner, um seine Stufe zu ändern oder ihn zu entfernen."

@@ -15,6 +15,11 @@ var own_ready := false
 var allow_absent: CheckBox
 var consent_generation := -1
 var may_start := false
+var mayor_bar: HBoxContainer
+var mayor_choice: OptionButton
+var difficulty: OptionButton
+var remove_mayor: Button
+var add_mayor: Button
 var hint: Label
 var leave_button: Button
 var body: VBoxContainer
@@ -70,6 +75,18 @@ func _init(owner: MultiplayerWindows) -> void:
 	for column in 5:
 		roster.set_column_clip_content(column, true)
 	body.add_child(roster)
+	mayor_bar = HBoxContainer.new()
+	body.add_child(mayor_bar)
+	mayor_choice = OptionButton.new()
+	mayor_choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mayor_bar.add_child(mayor_choice)
+	difficulty = OptionButton.new()
+	mayor_bar.add_child(difficulty)
+	add_mayor = ApplicationMultiplayer.button(mayor_bar, "Add AI", func() -> void:
+		windows.coop.session.request({"kind": "mayor", "level": difficulty.selected + 1}))
+	remove_mayor = ApplicationMultiplayer.button(mayor_bar, "Remove", func() -> void: change_mayor(0))
+	mayor_choice.item_selected.connect(select_mayor)
+	difficulty.item_selected.connect(func(index: int) -> void: change_mayor(index + 1))
 	hint = ApplicationMultiplayer.label(body, "")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	allow_absent = CheckBox.new()
@@ -84,6 +101,42 @@ func _init(owner: MultiplayerWindows) -> void:
 		windows.coop.session.request({"kind": "lobby_start", "allow_absent": allow_absent.button_pressed}))
 	leave_button = ApplicationMultiplayer.button(actions, "Leave game", windows.coop.confirm_leave)
 	allow_absent.toggled.connect(func(_value: bool) -> void: update_start_button())
+
+func change_mayor(level: int) -> void:
+	if mayor_choice.selected > 0:
+		var seat: Dictionary = mayor_choice.get_item_metadata(mayor_choice.selected)
+		windows.coop.session.request({"kind": "mayor", "seat": seat.id, "level": level})
+
+
+func select_mayor(index: int) -> void:
+	remove_mayor.disabled = index == 0
+	add_mayor.disabled = index > 0 or windows.coop.session.members.size() >= windows.coop.session.player_limit()
+	if index > 0:
+		difficulty.select(int(mayor_choice.get_item_metadata(index).level) - 1)
+
+
+func update_mayors(players: Array) -> void:
+	var previous := ""
+	if mayor_choice.selected > 0:
+		previous = mayor_choice.get_item_metadata(mayor_choice.selected).id
+	var selected := 0
+	var level := difficulty.selected
+	mayor_choice.clear()
+	mayor_choice.add_item(tr("New opponent"))
+	difficulty.clear()
+	for label in [tr("Easy"), tr("Medium"), tr("Hard")]:
+		difficulty.add_item(label)
+	difficulty.select(level if level >= 0 else 1)
+	for player: Dictionary in players:
+		if player.has("ai_level"):
+			mayor_choice.add_item(player.name)
+			var index := mayor_choice.item_count - 1
+			mayor_choice.set_item_metadata(index, {"id": player.id, "level": player.ai_level})
+			if player.id == previous:
+				selected = index
+	mayor_choice.select(selected)
+	select_mayor(selected)
+
 
 func update(state: Dictionary) -> void:
 	var lobby: Dictionary = state.get("lobby", {})
@@ -125,9 +178,15 @@ func update(state: Dictionary) -> void:
 		summary.text += "\n" + MultiplayerGoal.score_help()
 	elif state.get("mode", "coop") != "coop" and goal.get("kind", "endless") != "endless":
 		summary.text += "\n" + (tr("Accumulate %d years as sole leader. Earned time is kept. Late cities are unranked.") % (int(goal.get("hold_days", 3000)) / CityCalendar.DAYS_PER_YEAR) if goal.get("rule") == "leadership" else tr("Stay at or above the target for one full game year. Dropping below resets the timer."))
-	var signature := str(resuming) + TranslationServer.get_locale() + JSON.stringify(state.get("start_preview", {})) + JSON.stringify(state.get("roster", []).map(func(player: Dictionary) -> Array: return [player.id, player.name, player.city, player.online, player.get("ready", false), player.color, player.get("handicap", {})]))
+	mayor_bar.visible = CoopSession.Mayors.editable(session)
+	var computer_game := CoopSession.Mayors.present(session.members)
+	if computer_game and not resuming:
+		hint.text = tr("Only you and the AI mayors can play. Select an opponent to change its difficulty or remove it.")
+	var signature := str(resuming) + TranslationServer.get_locale() + JSON.stringify(state.get("start_preview", {})) + JSON.stringify(state.get("roster", []).map(func(player: Dictionary) -> Array: return [player.id, player.get("ai_level", 0), player.name, player.city, player.online, player.get("ready", false), player.color, player.get("handicap", {})]))
 	if signature != roster_signature and not editing_city():
 		roster_signature = signature
+		if mayor_bar.visible:
+			update_mayors(state.roster)
 		roster.clear()
 		var root := roster.create_item()
 		for player: Dictionary in state.get("roster", []):
@@ -147,6 +206,8 @@ func update(state: Dictionary) -> void:
 				row.set_text(3, MultiplayerScoreboard.money(player.funds))
 				row.set_text(4, str(player.get("land", 0)))
 			row.set_text(2, tr("Offline") if not player.online else tr("Ready") if player.get("ready", false) else tr("Not ready"))
+			if player.has("ai_level"):
+				row.set_text(2, tr("AI · %s") % [tr("Easy"), tr("Medium"), tr("Hard")][int(player.ai_level) - 1])
 			row.set_custom_color(2, Color("66cf79") if player.get("ready", false) and player.online else Color("ff9c40"))
 			for column in 5:
 				row.set_tooltip_text(column, row.get_text(column))
@@ -154,7 +215,7 @@ func update(state: Dictionary) -> void:
 				own_ready = player.get("ready", false)
 				row.set_editable(1, true)
 				mark_editable(row, 1, tr("Click your city name to rename it before the game starts."))
-			if session.hosting and not resuming and state.get("mode") != "coop":
+			if session.hosting and not computer_game and not resuming and state.get("mode") != "coop":
 				mark_editable(row, 3, tr("Change starting funds"))
 				if state.get("mode") == "shared":
 					mark_editable(row, 4, tr("Change starting territory"))

@@ -12619,3 +12619,33 @@ msgstr "비교 보기 (B)"
 #: game/src/view/city_map_comparison.gd
 msgid "Could not display the comparison view."
 msgstr "비교 보기를 표시할 수 없습니다."
+
+#. Supplementary Reticulating Splines translation
+#: game/src/multiplayer/multiplayer_start_lobby.gd
+msgid "Easy"
+msgstr "쉬움"
+
+#. Supplementary Reticulating Splines translation
+#: game/src/multiplayer/multiplayer_start_lobby.gd
+msgid "Hard"
+msgstr "어려움"
+
+#. Supplementary Reticulating Splines translation
+#: game/src/multiplayer/multiplayer_start_lobby.gd
+msgid "Add AI"
+msgstr "AI 추가"
+
+#. Supplementary Reticulating Splines translation
+#: game/src/multiplayer/multiplayer_start_lobby.gd
+msgid "New opponent"
+msgstr "새 상대"
+
+#. Supplementary Reticulating Splines translation
+#: game/src/multiplayer/multiplayer_start_lobby.gd
+msgid "AI · %s"
+msgstr "AI · %s"
+
+#. Supplementary Reticulating Splines translation
+#: game/src/multiplayer/multiplayer_start_lobby.gd
+msgid "Only you and the AI mayors can play. Select an opponent to change its difficulty or remove it."
+msgstr "이 게임에서는 AI 시장과만 대결합니다. 상대를 선택해 난이도를 변경하거나 삭제하세요."

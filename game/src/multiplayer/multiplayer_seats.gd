@@ -23,6 +23,9 @@ func clear() -> void:
 
 
 func hello(peer: int, message: Dictionary) -> void:
+	if CoopSession.Mayors.present(session.members):
+		reject(peer, "This player seat is already connected.")
+		return
 	var identity: String = message.token
 	var actor: String = credentials.get(identity.sha256_text(), "")
 	if not actor.is_empty():
@@ -200,7 +203,7 @@ static func validate(data: Variant, members: Dictionary) -> String:
 	var assigned: Array = []
 	for key: Variant in data.credentials:
 		var actor: Variant = data.credentials[key]
-		if not key is String or key.length() != 64 or not key.is_valid_hex_number(false) or not actor is String or not members.has(actor) or assigned.has(actor):
+		if not key is String or key.length() != 64 or not key.is_valid_hex_number(false) or not actor is String or not members.has(actor) or assigned.has(actor) or (members[actor] is Dictionary and members[actor].has("ai_level")):
 			return "Invalid saved player seats."
 		assigned.append(actor)
 	for entry: Variant in data.history:
@@ -220,6 +223,9 @@ func restore(data: Variant, player_name: String) -> void:
 		credentials = data.credentials.duplicate()
 		history = data.history.duplicate(true)
 	for actor: String in session.members:
+		if session.members[actor].has("ai_level"):
+			session.requested_speed[actor] = 2
+			continue
 		if actor != session.token and session.members[actor].get("seat_status") != "unoccupied":
 			session.members[actor]["seat_status"] = "reserved"
 	# Loading the complete save explicitly grants its holder hosting authority.

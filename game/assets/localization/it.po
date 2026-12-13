@@ -42744,3 +42744,33 @@ msgstr "Vista di confronto (B)"
 #: game/src/view/city_map_comparison.gd
 msgid "Could not display the comparison view."
 msgstr "Impossibile visualizzare la vista di confronto."
+
+#. Supplementary Reticulating Splines translation
+#: game/src/multiplayer/multiplayer_start_lobby.gd
+msgid "Easy"
+msgstr "Facile"
+
+#. Supplementary Reticulating Splines translation
+#: game/src/multiplayer/multiplayer_start_lobby.gd
+msgid "Hard"
+msgstr "Difficile"
+
+#. Supplementary Reticulating Splines translation
+#: game/src/multiplayer/multiplayer_start_lobby.gd
+msgid "Add AI"
+msgstr "Aggiungi IA"
+
+#. Supplementary Reticulating Splines translation
+#: game/src/multiplayer/multiplayer_start_lobby.gd
+msgid "New opponent"
+msgstr "Nuovo avversario"
+
+#. Supplementary Reticulating Splines translation
+#: game/src/multiplayer/multiplayer_start_lobby.gd
+msgid "AI · %s"
+msgstr "IA · %s"
+
+#. Supplementary Reticulating Splines translation
+#: game/src/multiplayer/multiplayer_start_lobby.gd
+msgid "Only you and the AI mayors can play. Select an opponent to change its difficulty or remove it."
+msgstr "Giochi solo contro i sindaci IA. Seleziona un avversario per cambiarne la difficoltà o rimuoverlo."

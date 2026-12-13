@@ -51,7 +51,7 @@ func update(state: Dictionary) -> void:
 	var tabs := get_parent() as TabContainer
 	if tabs == null:
 		return
-	var available: bool = state.get("mode") in ["shared", "region"]
+	var available: bool = state.get("mode") in ["shared", "region"] and not CoopSession.Mayors.present(coop.session.members)
 	tabs.set_tab_hidden(get_index(), not available)
 	tabs.set_tab_title(get_index(), tr("Player loans"))
 	if not available:

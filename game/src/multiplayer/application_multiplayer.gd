@@ -334,7 +334,7 @@ func confirm_host_seat(path: String, saved: Dictionary) -> void:
 	continuation_dialog.ok_button_text = tr("Approve takeover")
 	var choices := OptionButton.new()
 	for actor: Variant in saved.members:
-		if actor is String and saved.members[actor] is Dictionary:
+		if actor is String and saved.members[actor] is Dictionary and not saved.members[actor].has("ai_level"):
 			choices.add_item(str(saved.members[actor].get("name", actor)))
 			choices.set_item_metadata(choices.item_count - 1, actor)
 	continuation_dialog.add_child(choices)

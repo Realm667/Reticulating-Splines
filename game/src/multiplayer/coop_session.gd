@@ -27,6 +27,8 @@ const NETWORK_BUILD := "opensc2k-multiplayer-24"
 const MAX_PLAYERS := 8
 var world: CoopWorld
 var lan: MultiplayerLanDiscovery
+const Mayors = preload("res://src/multiplayer/computer_mayors.gd")
+var mayor_turn := 0
 var admission := MultiplayerAdmission.new()
 var online: MultiplayerOnline
 var active := false
@@ -221,13 +223,17 @@ func lan_description() -> Dictionary:
 		"city": MultiplayerLanDiscovery.plain_name(world.city.document.city_name()),
 		"mode": "region" if world is RegionWorld else "shared" if world is SharedWorld else "coop",
 		"phase": "lobby" if waiting_for_start else "running", "locked": not code.is_empty(),
-		"players": requested_speed.size(), "open": channels.size() < player_limit() - 1}
+		"players": requested_speed.size(), "open": network_open()}
 
 func player_limit() -> int:
 	return world.player_limit() if world is RegionWorld else MAX_PLAYERS
 
+func network_open() -> bool:
+	return channels.size() < player_limit() - 1 and not Mayors.present(members)
+
+
 func new_seats_allowed() -> bool:
-	return members.size() < player_limit() and not (world is RegionWorld and world.campaign != null)
+	return not Mayors.present(members) and members.size() < player_limit() and not (world is RegionWorld and world.campaign != null)
 
 
 func join(address: String, port: int, join_code: String, player_name: String, intent := "new") -> String:
@@ -338,6 +344,7 @@ func stop() -> void:
 	server = null
 	world = null
 	members.clear()
+	mayor_turn = 0
 	seats.clear()
 	viewed_cities.clear()
 	goal = MultiplayerGoal.new()
@@ -448,6 +455,8 @@ func _process(delta: float) -> void:
 		if not waiting_for_start and goal.evaluate(world, members, loans):
 			apply_speed()
 			publish()
+		if not waiting_for_start and Mayors.present(members):
+			Mayors.step(self)
 		snapshot_elapsed += delta
 		if (snapshot_elapsed >= 0.25 and (published_revision != world.revision or published_policy != world.policy_revision)) or (build_publication_pending and Time.get_ticks_msec() >= build_publication_due):
 			publish()
@@ -628,11 +637,13 @@ func execute_ordered(actor: String, message: Dictionary) -> Dictionary:
 		return CoopWorld.rejected("Command order changed. Reconnect to synchronize.")
 	member.sequence = sequence
 	var result: Dictionary
+	if message.get("kind") == "mayor":
+		return Mayors.configure(self, actor, message)
 	if message.get("kind") == "handicap":
 		if actor != token or not waiting_for_start or not world is SharedWorld or starts.assigned or continuing:
 			return CoopWorld.rejected("Only the host can assign handicaps before a new game starts.")
 		var seat := seats.find_seat(str(message.get("seat", "")))
-		if seat.is_empty() or not CoopWorld.whole_number(message.get("funds"), 0, 2147483647) or not CoopWorld.whole_number(message.get("tiles"), 0, world.city.map_size * world.city.map_size / 32):
+		if Mayors.present(members) or seat.is_empty() or not CoopWorld.whole_number(message.get("funds"), 0, 2147483647) or not CoopWorld.whole_number(message.get("tiles"), 0, world.city.map_size * world.city.map_size / 32):
 			return CoopWorld.rejected("Invalid starting handicap.")
 		var old: Dictionary = starts.handicaps.get(seat, {"funds": world.municipalities[seat].city.funds(), "tiles": 0})
 		if not CoopWorld.whole_number(message.get("scale", 100), 50, 150) or int(message.get("scale", 100)) not in [50, 75, 100, 125, 150]:
@@ -713,7 +724,7 @@ func execute_ordered(actor: String, message: Dictionary) -> Dictionary:
 	if actor != token and (message.get("kind") in ["disaster", "no_disasters"] or (message.get("kind") == "city_option" and message.get("option") == "no_disasters")):
 		return CoopWorld.rejected("Only the host can control disasters.")
 	if str(message.get("kind", "")).begins_with("loan_"):
-		if not world is SharedWorld:
+		if not world is SharedWorld or Mayors.present(members):
 			return CoopWorld.rejected("Player loans require separate city finances.")
 		return loans.command(world, actor, message)
 	if message.get("kind") == "speed":
@@ -755,7 +766,7 @@ func can_start_lobby() -> bool:
 	if not waiting_for_start or requested_speed.size() < (1 if continuing else 2) or not seats.pending.is_empty() or identities.size() != channels.size():
 		return false
 	for actor: String in requested_speed:
-		if not lobby_ready.get(actor, false):
+		if not members[actor].has("ai_level") and not lobby_ready.get(actor, false):
 			return false
 	return true
 
@@ -1098,6 +1109,15 @@ func save_session(path: String) -> String:
 		"dispatch_points": world.saved_dispatch_points(), "statistics": world.statistics, "dispatch_owners": world.dispatch_owners}
 	if not data.state.has("city"):
 		return str(data.state.get("error", "Cannot encode city."))
+	if Mayors.present(members):
+		var checkpoint := city_checkpoint()
+		if not checkpoint.error.is_empty():
+			return checkpoint.error
+		var encoded := Sc2xDocument.encode(checkpoint.document)
+		if not encoded.ok:
+			return encoded.error
+		data.state.city = Marshalls.raw_to_base64(encoded.data)
+		data["embedded"] = true
 	var temporary := path + ".tmp"
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
@@ -1163,12 +1183,17 @@ func resume_session(path: String, port: int, join_code: String, player_name: Str
 		return dispatch.error
 	ensure_credential()
 	var own_seat := saved_seat(data, credential)
-	if own_seat.is_empty() and not data.members.has(selected_seat):
+	if own_seat.is_empty() and (not data.members.has(selected_seat) or data.members[selected_seat].has("ai_level")):
 		return "Choose a saved player seat before hosting."
 	CityActivityIdentity.ensure(document, ("rs-activity-city-v1:" + str(data.session) + ":coop").sha256_text())
 	var host_error := host(document, port, join_code, player_name)
 	if not host_error.is_empty():
 		return host_error
+	if data.get("embedded") == true or Mayors.present(data.members):
+		var error := restore_embedded(document, selected_seat)
+		if not error.is_empty():
+			stop()
+		return error
 	token = own_seat if not own_seat.is_empty() else selected_seat
 	session_id = data.session
 	members = data.members
@@ -1249,10 +1274,12 @@ func roster() -> Array:
 		row.debt = int(row.debt) + loans.debt(actor)
 		if goal.kind == "timed_score":
 			row["points"] = goal.final_scores.get(actor.sha256_text(), MultiplayerGoal.score_units(int(row.population), int(row.funds) - int(row.debt)))
+		if member.has("ai_level"):
+			row["ai_level"] = int(member.ai_level)
 		row["ranked"] = member.get("ranked", true)
 		row["handicap"] = starts.handicaps.get(actor, {}).duplicate(true)
 		row.merge({"id": actor.sha256_text(), "name": member.name, "host": actor == token,
-			"ready": lobby_ready.get(actor, false),
+			"ready": member.has("ai_level") or lobby_ready.get(actor, false),
 			"color": valid_color(member.get("color")), "online": requested_speed.has(actor),
 			"seat_status": "connected" if requested_speed.has(actor) else member.get("seat_status", "reserved"),
 			"view_owner": str(viewed_cities.get(actor, actor)).sha256_text(),
@@ -1400,13 +1427,15 @@ func restore_embedded(document: Sc2File, selected_seat := "") -> String:
 		for actor: String in restored_world.actors:
 			if not data.members.has(actor):
 				return "Missing municipality member."
+	if not Mayors.valid(data, restored_world):
+		return "Invalid saved player seats."
 	var dispatch := CoopWorld.read_dispatch_points(data.get("dispatch_points", []), document.map_size)
 	if not dispatch.error.is_empty():
 		return dispatch.error
 	restored_world.dispatch_slot_points = dispatch.points
 	ensure_credential()
 	var own_seat := saved_seat(data, credential)
-	if own_seat.is_empty() and not data.members.has(selected_seat):
+	if own_seat.is_empty() and (not data.members.has(selected_seat) or data.members[selected_seat].has("ai_level")):
 		return "Choose a saved player seat before hosting."
 	world = restored_world
 	token = own_seat if not own_seat.is_empty() else selected_seat
@@ -1458,7 +1487,7 @@ static func saved_seat(data: Dictionary, identity: String) -> String:
 		actor = str(seats_data.credentials.get(identity.sha256_text(), ""))
 	elif data.get("members", {}).has(identity):
 		actor = identity
-	return actor if data.get("members", {}).has(actor) else ""
+	return actor if data.get("members", {}).has(actor) and data.members[actor] is Dictionary and not data.members[actor].has("ai_level") else ""
 
 
 func valid_cursor_number(value: Variant) -> bool:
@@ -1578,6 +1607,10 @@ func prepare_rematch(actor: String) -> Dictionary:
 	next_starts.handicaps = starts.handicaps.duplicate(true)
 	next_starts.round_number = starts.round_number + 1
 	var next_members := members.duplicate(true)
+	for member: Dictionary in next_members.values():
+		if member.has("ai_level"):
+			member.plan = {}
+	mayor_turn = 0
 	var error := next_starts.prepare(candidate, next_members, false)
 	if not error.is_empty():
 		return CoopWorld.rejected(error)

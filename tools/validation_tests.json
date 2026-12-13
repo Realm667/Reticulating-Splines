@@ -2553,6 +2553,18 @@
     "lane": "product"
   },
   {
+    "id": "mayor_test",
+    "script": "tests/mayor_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
+    "id": "mayor_session_test",
+    "script": "tests/mayor_session_test.gd",
+    "domain": "simulation",
+    "lane": "product"
+  },
+  {
     "id": "multiplayer_growth_test",
     "script": "tests/multiplayer_growth_test.gd",
     "domain": "simulation",
