@@ -97,7 +97,10 @@ func locate(group: int, tool: int) -> Dictionary:
 		var parcel: Vector2i = ai.point(clampi(int(plan.expo), 0, count - 1))
 		if ai.clear_site(parcel, 6, 6) and live_edge(parcel, 6):
 			if key == G.REWARDS * 256 + ExpandedRules.FIRST_TOOL + 7:
-				return place(group, tool, parcel, 6)
+				var exhibit := place(group, tool, parcel, 6)
+				if not exhibit.is_empty():
+					return exhibit
+				plan.erase("expo")
 			reserved = Rect2i(parcel, Vector2i(6, 6))
 		else:
 			plan.erase("expo")
@@ -225,6 +228,8 @@ func place(group: int, tool: int, p: Vector2i, width: int) -> Dictionary:
 	else:
 		var pointer := p + Vector2i.ONE * ((width - 1) / 2)
 		if not BuildingSites.preview_valid(city, group, tool, pointer):
+			if ExpandedRules.is_reward_tool(group, tool):
+				return clear_reward(p, width, pointer, tool)
 			return {}
 		action = ai.build(group, tool, pointer)
 	if action.get("kind") == "land_buy":
@@ -232,6 +237,35 @@ func place(group: int, tool: int, p: Vector2i, width: int) -> Dictionary:
 	elif action.get("kind") == "build":
 		plan.erase("site_scan")
 	return action
+
+
+# Expanded buildings require bare ground, even on a flat parcel.
+# Clear only vegetation and debris after simulating the actual tool.
+func clear_reward(p: Vector2i, width: int, pointer: Vector2i, tool: int) -> Dictionary:
+	var path: Array[Vector2i] = []
+	for x in range(p.x, p.x + width):
+		for y in range(p.y, p.y + width):
+			var id := city.building_id(x, y)
+			if id == B.RADIOACTIVE_WASTE or id >= B.SMALL_PARK:
+				return {}
+			if id:
+				path.append(Vector2i(x, y))
+	if path.is_empty():
+		return {}
+	var copy := CityState.copy_for_edit(city)
+	var test := DemolishCommand.apply_path(copy, G.BULLDOZER, 0, path, SimRandom.new(1))
+	if not test.ok or not BuildingSites.preview_valid(copy, G.REWARDS, tool, pointer):
+		return {}
+	if ai.owner and not ai.acquire(p, Vector2i.ONE * width, test.cost + ToolCatalog.tool(G.REWARDS, tool).cost):
+		return {}
+	plan.site_buy = ai.tile(p)
+	if ai.owner and not ai.purchase.is_empty():
+		return ai.purchase
+	var command: Dictionary = ai.build(G.BULLDOZER, 0, path.front(), path.back())
+	if command.get("kind") == "build":
+		command.path = path.map(func(q: Vector2i) -> Array: return [q.x, q.y])
+		command.limit = test.cost
+	return command
 
 
 func tiles(id: int) -> int:
@@ -322,9 +356,19 @@ func invest() -> Dictionary:
 	var choice := investment()
 	if plan.has("site_scan") and plan.has("site_kind"):
 		var key := int(plan.site_kind)
+		# A successful redevelopment can make a pending request obsolete.
+		if key / 256 == G.SERVICES and choice != Vector2i(key / 256, key % 256):
+			plan.erase("site_scan")
+			plan.erase("site_buy")
+			key = -1
 		if key / 256 in [G.REWARDS, G.SERVICES, G.EDUCATION, G.RECREATION, G.PORTS] and ToolAvailability.is_available(city, key / 256, key % 256):
 			choice = Vector2i(key / 256, key % 256)
 	if choice.x < 0:
+		return {}
+	if choice.x == G.SERVICES and spare_records() <= 4:
+		plan.civic_due = ai.day + 600
+		return {}
+	if choice.x == G.REWARDS and choice.y in [5, 6, 7, 8] and spare_records() == 0:
 		return {}
 	var entry := ToolCatalog.tool(choice.x, choice.y)
 	var price := entry.cost * (36 if choice.x == G.PORTS else 1)
@@ -567,7 +611,7 @@ func water_link() -> Dictionary:
 			var index: int = ai.tile(start)
 			if index < 0 or flags[index] & Sc2TileFlags.PIPED:
 				continue
-			for length in range(2, 8):
+			for length in range(2, 21 if city.buildings[i] in [B.CRANE, B.CONTROL_TOWER_1, B.CONTROL_TOWER_2] else 8):
 				var q := p + step * length
 				var j: int = ai.tile(q)
 				if j < 0:

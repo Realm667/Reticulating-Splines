@@ -34,7 +34,7 @@ static func valid(rows: Variant, size: int) -> bool:
 				return false
 		var p := Vector2i(int(row[SITE]) / size, int(row[SITE]) % size)
 		var extent := Vector2i(int(row[WIDTH]), int(row[HEIGHT]))
-		if row[FRONTAGE] > 1 or extent.x < 3 or extent.y < 3 or extent.x > 11 or extent.y > 11:
+		if row[FRONTAGE] > 2 or extent.x < 3 or extent.y < 3 or extent.x > 11 or extent.y > 11:
 			return false
 		if p.x < 1 or p.y < 1 or p.x + extent.x >= size or p.y + extent.y >= size:
 			return false
@@ -89,6 +89,8 @@ func repair() -> Dictionary:
 	plan.inspect = (first + 7) % maxi(1, blocks.size() - 1)
 	for index in samples:
 		var row: Array = blocks.back() if index == 0 else blocks[(first + index - 1) % (blocks.size() - 1)]
+		if row[FRONTAGE] == 2:
+			continue
 		var area := rect(row)
 		var corners := rim(area)
 		for edge in (0 if int(row[FRONTAGE]) else 4):
@@ -126,6 +128,10 @@ func grow(rush: bool) -> Dictionary:
 		return {}
 	# Test a bounded part of the frontage at a time. Longer frontages
 	# suit a centre, shorter ones fit the edge of a hill or an inlet.
+	if plan.has("full") and ai.developed >= 250 and not ai.Sites.new(ai).mature():
+		var addition := gap(rush)
+		if not addition.is_empty():
+			return addition
 	if plan.has("full") and ai.developed < 2200:
 		var extra := branch(rush)
 		if not extra.is_empty():
@@ -724,3 +730,93 @@ func complete_passage() -> Dictionary:
 	if not test.ok or test.stopped_early:
 		return {}
 	return ai.build(G.ROADS, 0, a, b)
+
+
+# Small powered gaps at the back of a block can use the next street
+# without another service crossing. Search from a supplied property
+# and check the actual walking distance for every tile in the parcel.
+func gap(rush: bool) -> Dictionary:
+	if ai.day < int(plan.get("gap_due", 0)) or city.funds() < ai.reserve() + 1800:
+		return {}
+	var total := city.buildings.size()
+	var cursor := clampi(int(plan.get("gap_walk", 0)), 0, total - 1)
+	var stop := mini(cursor + 1024, total)
+	var best := Rect2i()
+	var feed := -1
+	var rank := -100000
+	var tested := 0
+	var group: int = ai.zone_type(rush)
+	var layers: RefCounted = ai.Renewal.new(ai)
+	for i in range(cursor, stop):
+		if not city.tile_flags[i] & Sc2TileFlags.POWERED or not city.tile_flags[i] & Sc2TileFlags.WATERED:
+			continue
+		var source: Vector2i = ai.point(i)
+		for dir: Vector2i in DIRECTIONS:
+			var p := source + dir
+			if not ai.clear_site(p, 1, 1) or not street_near(p):
+				continue
+			var axis := Vector2i(absi(dir.y), absi(dir.x))
+			var area := Rect2i(p, Vector2i.ONE)
+			for side: int in [1, -1]:
+				for length in range(1, 5):
+					var q := p + axis * side * length
+					if not ai.clear_site(q, 1, 1) or not street_near(q):
+						break
+					area = area.merge(Rect2i(q, Vector2i.ONE))
+			var extended := area.merge(Rect2i(p + dir, Vector2i.ONE))
+			if ai.clear_site(extended.position, extended.size.x, extended.size.y):
+				var reachable := true
+				for shift in maxi(area.size.x, area.size.y):
+					if not street_near(area.position + axis * shift + dir):
+						reachable = false
+						break
+				if reachable:
+					area = extended
+			if area.position.x < 2 or area.position.y < 2 or area.end.x + 1 >= city.map_size or area.end.y + 1 >= city.map_size:
+				continue
+			if plan.has("expo") and area.intersects(Rect2i(ai.point(int(plan.expo)), Vector2i(6, 6))):
+				continue
+			var smoke: int = layers.local_value("XPLT", p)
+			var value: int = layers.local_value("XVAL", p)
+			var traffic := city.traffic_density(p.x, p.y)
+			var score := 50 * area.get_area()
+			if group == G.RESIDENTIAL:
+				score += value - smoke - traffic
+			elif group == G.COMMERCIAL:
+				score += value + traffic / 2
+			else:
+				score += smoke - value
+			if score > rank:
+				best = area
+				feed = i
+				rank = score
+			tested += 1
+		if tested >= 8:
+			stop = i + 1
+			break
+	plan.gap_walk = stop % total
+	plan.gap_due = ai.day + (150 if stop == total else 4)
+	if feed < 0:
+		return {}
+	if ai.owner:
+		if not ai.acquire(best.position, best.size, 500):
+			return {}
+		if not ai.purchase.is_empty():
+			plan.gap_walk = cursor
+			plan.gap_due = ai.day
+			return ai.purchase
+	var row := [ai.tile(best.position - Vector2i.ONE), best.size.x + 2, best.size.y + 2, feed, group, int(level > 1 or rush), 0, 2]
+	var action := fill(row)
+	if action.get("kind") == "build":
+		blocks.append(row)
+		plan.gap_due = ai.day + 20
+	return action
+
+
+func street_near(p: Vector2i) -> bool:
+	for dx in range(-3, 4):
+		var distance := 3 - absi(dx)
+		for dy in range(-distance, distance + 1):
+			if ai.road_at(p + Vector2i(dx, dy)):
+				return true
+	return false

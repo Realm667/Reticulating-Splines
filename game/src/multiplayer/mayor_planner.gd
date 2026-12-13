@@ -3,6 +3,7 @@ extends RefCounted
 ## each turn. The checkpoint stores sites and deadlines, never pending edits.
 @warning_ignore_start("integer_division")
 
+const Access = preload("res://src/multiplayer/mayor_access.gd")
 const Transit = preload("res://src/multiplayer/mayor_transit.gd")
 const Renewal = preload("res://src/multiplayer/mayor_renewal.gd")
 const Sites = preload("res://src/multiplayer/mayor_sites.gd")
@@ -173,6 +174,10 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 			var order := sites.water_reserve()
 			if not order.is_empty() or (plan.has("site_scan") and plan.get("site_kind", -1) == G.WATER * 256 + CityToolIds.Water.PUMP):
 				return order
+			if developed >= 250:
+				order = Access.new(self).check(sites)
+				if not order.is_empty():
+					return order
 			order = sites.freight()
 			if not order.is_empty():
 				return order
@@ -1019,6 +1024,8 @@ func complete(command: Dictionary, result: Dictionary) -> void:
 		return
 	if plan.has("rebuild") and command.get("group") in [G.REWARDS, G.SERVICES, G.RECREATION]:
 		plan.erase("rebuild")
+		plan.erase("site_scan")
+		plan.erase("site_buy")
 		plan.renew_due = day + 75
 		plan.erase("survey_due")
 	if command.kind == "mayor_poll":
