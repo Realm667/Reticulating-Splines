@@ -1294,6 +1294,16 @@
     ]
   },
   {
+    "id": "report_help_test",
+    "script": "tests/report_help_test.gd",
+    "domain": "ui",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json",
+      "ext/data/pack.json"
+    ]
+  },
+  {
     "id": "sc2kfix_tile_set_restore_test",
     "script": "tests/sc2kfix_tile_set_restore_test.gd",
     "domain": "scurk",

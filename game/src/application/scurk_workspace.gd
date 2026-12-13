@@ -7,6 +7,10 @@ const SpriteArchive = preload("res://src/assets/sc2_sprite_archive.gd")
 const ScurkPlace = preload("res://src/tools/scurk/scurk_place_command.gd")
 
 var app: CityApplication
+var _city_paths := PackedStringArray()
+var _city_layers: Array[ScurkMif] = []
+var _resolved_paths := PackedStringArray()
+var _load_status := ""
 
 
 func _init(application: CityApplication) -> void:
@@ -449,25 +453,25 @@ func _apply_scurk_tile_set(
 # replaces the graphics and names of an earlier one.
 func _apply_scurk_tile_sets(
 	tile_sets: Array[ScurkMif], display_name: String, path: String
-) -> void:
+) -> bool:
 	if app.asset_state.base_large_sprites == null or app.asset_state.base_small_medium_sprites == null:
 		app.interface.show_error("Original sprite data is not loaded.")
 
-		return
+		return false
 
 	for tile_set in tile_sets:
 		if tile_set == null or not tile_set.is_valid():
 			app.interface.show_error("Cannot apply an invalid SCURK tile set.")
 
-			return
+			return false
 
 	if tile_sets.is_empty():
-		return
+		return false
 
 	if not combine_tile_sets(tile_sets):
 		app.interface.show_error("Cannot combine the tile set with the original sprite data.")
 
-		return
+		return false
 
 	var names := _tile_set_names(tile_sets)
 	app.asset_state.active_scurk_tile_set = tile_sets[-1]
@@ -498,6 +502,7 @@ func _apply_scurk_tile_sets(
 	app.status_label.text = tr("Loaded tile set %s: %d graphic replacements and %d names.") % [
 		app.asset_state.active_scurk_name, replacements, names.size(),
 	]
+	return true
 
 
 # Show the sprites of the graphics source with `tile_sets` in order. A tile set
@@ -546,47 +551,123 @@ static func _tile_set_names(tile_sets: Array[ScurkMif]) -> Dictionary[int, Strin
 	return names
 
 
-# As sc2kfix does, load the tile sets that the XFIX chunk of a loaded city
-# lists. A path from another computer is found by file name beside the city
-# or in the original SCURKART folder. Returns the number of tile sets loaded.
+# Drop only the city-provided layers before another city takes over. A manually
+# selected graphics set without a city association remains a user preference.
+func leave_city() -> void:
+	var recovery := app.city_dialogs.tile_recovery
+	recovery.begin_city(null, PackedStringArray())
+	if not _city_paths.is_empty() and not app.asset_state.active_scurk_tile_sets.is_empty():
+		restore_original_tile_set(false)
+	_city_paths.clear()
+	_city_layers.clear()
+	_resolved_paths.clear()
+
+
 func restore_city_tile_sets(document: Sc2File) -> int:
-	var saved_paths := Sc2kfixXfix.tile_set_paths(document)
-
-	if saved_paths.is_empty():
+	_city_paths = Sc2kfixXfix.tile_set_paths(document)
+	var recovery := app.city_dialogs.tile_recovery
+	recovery.begin_city(document, _city_paths)
+	if _city_paths.is_empty():
 		return 0
+	if not recovery.replace_requested.is_connected(_replace_city_layer):
+		recovery.replace_requested.connect(_replace_city_layer)
+		recovery.defaults_requested.connect(_use_defaults)
+		recovery.list_requested.connect(_use_saved_list)
+	if not app.asset_state.active_scurk_tile_sets.is_empty():
+		restore_original_tile_set(false)
+	if recovery.defaults():
+		return 0
+	return _load_city_layers(document)
 
+
+func _load_city_layers(document: Sc2File) -> int:
+	_load_status = app.status_label.text
 	var directories := PackedStringArray([
 		document.source_path.get_base_dir(),
 		app.asset_state.reference_root.path_join("SCURKART"),
 	])
-	var tile_sets: Array[ScurkMif] = []
+	_city_layers.clear()
+	_resolved_paths.clear()
+	var recovery := app.city_dialogs.tile_recovery
+	for index in _city_paths.size():
+		var resolved := recovery.replacement(index)
+		var layer: ScurkMif
+		if not resolved.is_empty() and FileAccess.file_exists(resolved):
+			layer = ScurkForeignTileSet.load_path(resolved)
+		if layer == null or not layer.is_valid():
+			resolved = Sc2kfixXfix.resolve_tile_set(_city_paths[index], directories)
+			if not resolved.is_empty():
+				layer = ScurkForeignTileSet.load_path(resolved)
+		_city_layers.append(layer)
+		_resolved_paths.append(resolved)
+	return _apply_city_layers()
+
+
+func _apply_city_layers() -> int:
+	var recovery := app.city_dialogs.tile_recovery
+	recovery.missing.clear()
+	var loaded: Array[ScurkMif] = []
 	var last_path := ""
-
-	for saved_path in saved_paths:
-		var resolved := Sc2kfixXfix.resolve_tile_set(saved_path, directories)
-
-		if resolved.is_empty():
+	for index in _city_layers.size():
+		var layer := _city_layers[index]
+		if layer == null or not layer.is_valid():
+			var file_name := _city_paths[index].replace("\\", "/").get_file()
+			var label := tr("Missing · %s") if layer == null else tr("Invalid · %s")
+			var item := recovery.missing.add_item(label % file_name)
+			recovery.missing.set_item_metadata(item, index)
+			recovery.missing.set_item_tooltip(item, _city_paths[index])
 			continue
-
-		var tile_set := ScurkForeignTileSet.load_path(resolved)
-
-		if tile_set.is_valid():
-			tile_sets.append(tile_set)
-			last_path = resolved
-
-	if tile_sets.is_empty():
-		app.status_label.text += " The city lists sc2kfix tile sets that were not found."
-
-		return 0
-
-	var status := app.status_label.text
-	_apply_scurk_tile_sets(tile_sets, last_path.get_file(), last_path)
-	app.status_label.text = tr("%s Loaded %d of %d sc2kfix tile sets.") % [status, tile_sets.size(), saved_paths.size()]
-
-	return tile_sets.size()
+		loaded.append(layer)
+		last_path = _resolved_paths[index]
+	if not loaded.is_empty():
+		if not _apply_scurk_tile_sets(loaded, last_path.get_file(), last_path):
+			return 0
+		app.status_label.text = tr("%s Loaded %d of %d sc2kfix tile sets.") % [_load_status, loaded.size(), _city_paths.size()]
+	if recovery.missing.item_count > 0:
+		recovery.show_options(false)
+	else:
+		recovery.hide()
+	return loaded.size()
 
 
-func restore_original_tile_set() -> void:
+func _replace_city_layer(index: int, path: String, remember: bool) -> void:
+	if index < 0 or index >= _city_layers.size():
+		return
+	var layer := ScurkForeignTileSet.load_path(path)
+	var recovery := app.city_dialogs.tile_recovery
+	if not layer.is_valid():
+		recovery.note.text = tr("Invalid · %s") % path.get_file()
+		return
+	_city_layers[index] = layer
+	_resolved_paths[index] = path
+	if remember:
+		recovery.save_choice(str(index), path)
+	_apply_city_layers()
+
+
+func request_original_tile_set() -> void:
+	if _city_paths.is_empty():
+		restore_original_tile_set()
+	else:
+		app.city_dialogs.tile_recovery.show_options(true)
+
+
+func _use_defaults(remember: bool) -> void:
+	restore_original_tile_set()
+	if remember:
+		app.city_dialogs.tile_recovery.save_choice("defaults", true)
+
+
+func _use_saved_list() -> void:
+	var recovery := app.city_dialogs.tile_recovery
+	if not recovery.scope.is_empty() and recovery.choices.has_section(recovery.scope):
+		recovery.choices.erase_section(recovery.scope)
+		recovery.save_choice("defaults", false)
+	restore_original_tile_set()
+	_load_city_layers(app.document_state.current_document)
+
+
+func restore_original_tile_set(refresh := true) -> void:
 	if app.asset_state.base_large_sprites == null or app.asset_state.base_small_medium_sprites == null:
 		return
 
@@ -596,6 +677,8 @@ func restore_original_tile_set() -> void:
 	app.asset_state.active_scurk_path = ""
 	app.assets.use_default_sprites()
 	app.visual_environment.reload_brightmaps(false)
+	if not refresh:
+		return
 
 	if app.scurk_place_print != null and app.scurk_place_print.visible:
 		app.scurk_place_print.configure(app.asset_state.palette, app.asset_state.large_sprites, {}, app.asset_state.scurk_graphics)

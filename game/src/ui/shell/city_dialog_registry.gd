@@ -45,6 +45,7 @@ var city_open_dialog: FileDialog
 var city_save_dialog: FileDialog
 var city_rename_dialog: CityRenameDialog
 var tile_set_dialog: FileDialog
+var tile_recovery := preload("res://src/ui/shared/tile_set_recovery.gd").new()
 var png_export_dialog: CityPngExportDialog
 var png_export_progress: ProgressOverlay
 var visual_preparation_progress: ProgressOverlay
@@ -100,6 +101,7 @@ func _create_file_dialogs() -> void:
 	_register(city_rename_dialog, "Files", Modality.BLOCKING)
 	tile_set_dialog = FileDialogs.tile_set_open()
 	_register(tile_set_dialog, "Files", Modality.MODELESS)
+	_register(tile_recovery, "Files", Modality.BLOCKING)
 	png_export_dialog = PngExportDialogView.instantiate()
 	_register(png_export_dialog, "Files", Modality.BLOCKING)
 	png_export_progress = ProgressOverlayView.instantiate()

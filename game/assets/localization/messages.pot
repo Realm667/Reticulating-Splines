@@ -13048,3 +13048,91 @@ msgstr ""
 #: game/src/multiplayer/multiplayer_start_lobby.gd
 msgid "Only you and the AI mayors can play. Select an opponent to change its difficulty or remove it."
 msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Report help"
+msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Each bar shows the share of residents in a five-year age group. The markers indicate ages 20 and 55."
+msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Each bar represents the average life expectancy of residents in that age group."
+msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Each bar represents the average education quotient of an age group. Compare groups to see how education varies with age."
+msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Click the map to center the city view. Switch layers to compare the same area."
+msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Compare your population with the neighboring cities. The national figure covers all of SimNation."
+msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Ratios show how much each sector contributes to the industrial mix."
+msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Drag a bar to change one sector’s surcharge. Hold Alt while dragging to change all sectors."
+msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Demand shows the pressure for each sector to grow. Compare it with the current mix and tax rates."
+msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Ratio %d · Surcharge %d%% · Demand %d"
+msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Read from left to right. The 1, 10 and 100 year views show monthly, half-yearly and five-year samples. Lines can use different scales."
+msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Selected period · Low %d · High %d · Latest %d"
+msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Year to date shows recorded amounts. The year-end estimate includes your proposed rates for the remaining months."
+msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Remember for this city on this device"
+msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Use saved list"
+msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Could not save the local graphics preference."
+msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Restore defaults"
+msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Locate file…"
+msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Use the original graphics instead of this city’s tile sets?"
+msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Select a missing or invalid tile set to replace it. Continue to keep only the available graphics."
+msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Missing · %s"
+msgstr ""
+
+#. City reports and local SCURK recovery.
+msgid "Invalid · %s"
+msgstr ""

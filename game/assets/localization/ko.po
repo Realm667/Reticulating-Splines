@@ -12717,3 +12717,91 @@ msgstr "AI · %s"
 #: game/src/multiplayer/multiplayer_start_lobby.gd
 msgid "Only you and the AI mayors can play. Select an opponent to change its difficulty or remove it."
 msgstr "이 게임에서는 AI 시장과만 대결합니다. 상대를 선택해 난이도를 변경하거나 삭제하세요."
+
+#. City reports and local SCURK recovery.
+msgid "Report help"
+msgstr "보고서 도움말"
+
+#. City reports and local SCURK recovery.
+msgid "Each bar shows the share of residents in a five-year age group. The markers indicate ages 20 and 55."
+msgstr "각 막대는 5세 단위 연령층의 인구 비율입니다. 표시는 20세와 55세를 가리킵니다."
+
+#. City reports and local SCURK recovery.
+msgid "Each bar represents the average life expectancy of residents in that age group."
+msgstr "각 막대는 해당 연령층의 평균 기대 수명을 나타냅니다."
+
+#. City reports and local SCURK recovery.
+msgid "Each bar represents the average education quotient of an age group. Compare groups to see how education varies with age."
+msgstr "각 막대는 연령층별 평균 교육 지수입니다. 연령층에 따른 교육 수준을 비교해 보세요."
+
+#. City reports and local SCURK recovery.
+msgid "Click the map to center the city view. Switch layers to compare the same area."
+msgstr "지도를 누르면 해당 위치가 화면 중앙에 옵니다. 같은 지역을 다른 레이어로 비교해 보세요."
+
+#. City reports and local SCURK recovery.
+msgid "Compare your population with the neighboring cities. The national figure covers all of SimNation."
+msgstr "이웃 도시와 인구를 비교하세요. 국가 인구는 심네이션 전체를 나타냅니다."
+
+#. City reports and local SCURK recovery.
+msgid "Ratios show how much each sector contributes to the industrial mix."
+msgstr "비율은 각 업종이 산업 구성에서 차지하는 비중입니다."
+
+#. City reports and local SCURK recovery.
+msgid "Drag a bar to change one sector’s surcharge. Hold Alt while dragging to change all sectors."
+msgstr "막대를 드래그하여 업종별 추가 세율을 바꾸세요. Alt를 누른 채 드래그하면 모든 업종에 적용됩니다."
+
+#. City reports and local SCURK recovery.
+msgid "Demand shows the pressure for each sector to grow. Compare it with the current mix and tax rates."
+msgstr "수요는 업종별 성장 압력을 나타냅니다. 현재 업종 비율과 세율을 비교해 보세요."
+
+#. City reports and local SCURK recovery.
+msgid "Ratio %d · Surcharge %d%% · Demand %d"
+msgstr "비율 %d · 추가 세율 %d%% · 수요 %d"
+
+#. City reports and local SCURK recovery.
+msgid "Read from left to right. The 1, 10 and 100 year views show monthly, half-yearly and five-year samples. Lines can use different scales."
+msgstr "왼쪽에서 오른쪽으로 읽으세요. 1년, 10년, 100년 보기는 각각 매월, 반년, 5년 간격의 값입니다. 선마다 눈금이 다를 수 있습니다."
+
+#. City reports and local SCURK recovery.
+msgid "Selected period · Low %d · High %d · Latest %d"
+msgstr "선택 기간 · 최저 %d · 최고 %d · 최근 %d"
+
+#. City reports and local SCURK recovery.
+msgid "Year to date shows recorded amounts. The year-end estimate includes your proposed rates for the remaining months."
+msgstr "연간 누계는 기록된 금액입니다. 연말 예상액에는 남은 기간에 제안한 비율이 반영됩니다."
+
+#. City reports and local SCURK recovery.
+msgid "Remember for this city on this device"
+msgstr "이 기기에서 이 도시의 선택 기억"
+
+#. City reports and local SCURK recovery.
+msgid "Use saved list"
+msgstr "저장된 목록 사용"
+
+#. City reports and local SCURK recovery.
+msgid "Could not save the local graphics preference."
+msgstr "로컬 그래픽 설정을 저장하지 못했습니다."
+
+#. City reports and local SCURK recovery.
+msgid "Restore defaults"
+msgstr "기본값 복원"
+
+#. City reports and local SCURK recovery.
+msgid "Locate file…"
+msgstr "파일 찾기…"
+
+#. City reports and local SCURK recovery.
+msgid "Use the original graphics instead of this city’s tile sets?"
+msgstr "이 도시의 타일 세트 대신 원본 그래픽을 사용할까요?"
+
+#. City reports and local SCURK recovery.
+msgid "Select a missing or invalid tile set to replace it. Continue to keep only the available graphics."
+msgstr "누락되거나 잘못된 타일 세트를 선택해 교체하세요. 계속하면 사용 가능한 그래픽만 적용됩니다."
+
+#. City reports and local SCURK recovery.
+msgid "Missing · %s"
+msgstr "누락 · %s"
+
+#. City reports and local SCURK recovery.
+msgid "Invalid · %s"
+msgstr "잘못됨 · %s"

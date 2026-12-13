@@ -43397,3 +43397,91 @@ msgstr "IA · %s"
 #: game/src/multiplayer/multiplayer_start_lobby.gd
 msgid "Only you and the AI mayors can play. Select an opponent to change its difficulty or remove it."
 msgstr "Vous jouez seul face aux maires IA. Sélectionnez un adversaire pour changer sa difficulté ou le retirer."
+
+#. City reports and local SCURK recovery.
+msgid "Report help"
+msgstr "Aide du rapport"
+
+#. City reports and local SCURK recovery.
+msgid "Each bar shows the share of residents in a five-year age group. The markers indicate ages 20 and 55."
+msgstr "Chaque barre indique la part des habitants d’une tranche de cinq ans. Les repères marquent les âges de 20 et 55 ans."
+
+#. City reports and local SCURK recovery.
+msgid "Each bar represents the average life expectancy of residents in that age group."
+msgstr "Chaque barre indique l’espérance de vie moyenne de cette tranche d’âge."
+
+#. City reports and local SCURK recovery.
+msgid "Each bar represents the average education quotient of an age group. Compare groups to see how education varies with age."
+msgstr "Chaque barre indique le quotient éducatif moyen d’une tranche d’âge. Comparez les groupes pour voir comment il varie avec l’âge."
+
+#. City reports and local SCURK recovery.
+msgid "Click the map to center the city view. Switch layers to compare the same area."
+msgstr "Cliquez sur la carte pour centrer la vue. Changez de couche pour comparer la même zone."
+
+#. City reports and local SCURK recovery.
+msgid "Compare your population with the neighboring cities. The national figure covers all of SimNation."
+msgstr "Comparez votre population à celle des villes voisines. Le chiffre national couvre tout SimNation."
+
+#. City reports and local SCURK recovery.
+msgid "Ratios show how much each sector contributes to the industrial mix."
+msgstr "Les proportions indiquent le poids de chaque secteur dans l’industrie."
+
+#. City reports and local SCURK recovery.
+msgid "Drag a bar to change one sector’s surcharge. Hold Alt while dragging to change all sectors."
+msgstr "Faites glisser une barre pour modifier la surtaxe d’un secteur. Maintenez Alt pour modifier tous les secteurs."
+
+#. City reports and local SCURK recovery.
+msgid "Demand shows the pressure for each sector to grow. Compare it with the current mix and tax rates."
+msgstr "La demande traduit la pression de croissance de chaque secteur. Comparez-la à la répartition actuelle et aux taux d’imposition."
+
+#. City reports and local SCURK recovery.
+msgid "Ratio %d · Surcharge %d%% · Demand %d"
+msgstr "Part %d · Surtaxe %d %% · Demande %d"
+
+#. City reports and local SCURK recovery.
+msgid "Read from left to right. The 1, 10 and 100 year views show monthly, half-yearly and five-year samples. Lines can use different scales."
+msgstr "Lisez de gauche à droite. Les vues sur 1, 10 et 100 ans donnent des valeurs par mois, par semestre et tous les cinq ans. Les échelles peuvent varier selon les courbes."
+
+#. City reports and local SCURK recovery.
+msgid "Selected period · Low %d · High %d · Latest %d"
+msgstr "Période choisie · Minimum %d · Maximum %d · Dernier %d"
+
+#. City reports and local SCURK recovery.
+msgid "Year to date shows recorded amounts. The year-end estimate includes your proposed rates for the remaining months."
+msgstr "Le cumul annuel indique les montants enregistrés. La prévision de fin d’année tient compte des taux proposés pour les mois restants."
+
+#. City reports and local SCURK recovery.
+msgid "Remember for this city on this device"
+msgstr "Mémoriser pour cette ville sur cet appareil"
+
+#. City reports and local SCURK recovery.
+msgid "Use saved list"
+msgstr "Utiliser la liste enregistrée"
+
+#. City reports and local SCURK recovery.
+msgid "Could not save the local graphics preference."
+msgstr "Impossible d’enregistrer la préférence graphique locale."
+
+#. City reports and local SCURK recovery.
+msgid "Restore defaults"
+msgstr "Rétablir les valeurs par défaut"
+
+#. City reports and local SCURK recovery.
+msgid "Locate file…"
+msgstr "Localiser le fichier…"
+
+#. City reports and local SCURK recovery.
+msgid "Use the original graphics instead of this city’s tile sets?"
+msgstr "Utiliser les graphismes d’origine à la place des jeux de tuiles de cette ville ?"
+
+#. City reports and local SCURK recovery.
+msgid "Select a missing or invalid tile set to replace it. Continue to keep only the available graphics."
+msgstr "Sélectionnez un jeu de tuiles absent ou invalide à remplacer. Continuez pour utiliser les seuls graphismes disponibles."
+
+#. City reports and local SCURK recovery.
+msgid "Missing · %s"
+msgstr "Introuvable · %s"
+
+#. City reports and local SCURK recovery.
+msgid "Invalid · %s"
+msgstr "Invalide · %s"

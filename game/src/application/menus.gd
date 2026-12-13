@@ -76,7 +76,7 @@ func on_file_menu(id: int) -> void:
 		3:
 			app.scurk_workspace.open_tile_set_dialog()
 		4:
-			app.scurk_workspace.restore_original_tile_set()
+			app.scurk_workspace.request_original_tile_set()
 		MENU_SCURK_PLACE_PRINT:
 			app.scurk_workspace.open_scurk_place_print()
 		5:

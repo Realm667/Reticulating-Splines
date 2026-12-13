@@ -210,6 +210,7 @@ func _build_window() -> void:
 		window.hide())
 	create_button = window.button(actions, "Create a region", open_conversion)
 	window.button(actions, "Close", window.hide)
+	preload("res://src/ui/city_windows/report_help.gd").new().attach(window, app.city_toolbar, actions)
 	window.column = frame
 	confirmation = ConfirmationDialog.new()
 	confirmation.title = "Buy city area"

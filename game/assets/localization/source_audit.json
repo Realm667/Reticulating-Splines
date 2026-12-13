@@ -1,5 +1,7 @@
 {
   "paths": [
+    "game/src/ui/city_windows/report_help.gd",
+    "game/src/ui/shared/tile_set_recovery.gd",
     "game/src/view/map/planning_hints.gd",
     "game/src/ui/cloud/*.gd",
     "game/src/regions/*.gd",
@@ -37,6 +39,11 @@
     "game/src/view/city_map_comparison.gd"
   ],
   "non_display_literals": {
+    "ReportHelp": "Report input node name.",
+    "ReportHelpButton": "Report button node name.",
+    "ReportExplanation": "Help window node name.",
+    "Background/Margin/Column/Controls": "Graph controls node path.",
+    "OrdinanceOK": "Ordinance control node name.",
     "ItemList": "Godot node class used to locate the native file browser control.",
     "AcceptDialog": "Godot theme class used to measure the file dialog's content margins.",
     "FloatingPanel": "Internal Godot theme variation.",

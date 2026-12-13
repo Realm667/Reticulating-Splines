@@ -99,6 +99,12 @@ func build_interface(original_assets: OriginalGameAssets) -> void:
 	app.city_dialogs = CityDialogsView.new(original_assets)
 	app.city_dialogs.name = "CityDialogs"
 	app.add_child(app.city_dialogs)
+	var dialogs := app.city_dialogs
+	for window: Window in [
+		dialogs.industry_window, dialogs.graph_window, dialogs.population_window, dialogs.city_map_window,
+		dialogs.simnation_window, dialogs.budget_dialog, dialogs.ordinance_window,
+	]:
+		preload("res://src/ui/city_windows/report_help.gd").new().attach(window, app.city_toolbar)
 	app.city_dialogs.visual_preparation_progress.avoid_footer(app.city_status_bar)
 
 	(app.city_dialogs.city_open_dialog as CityOpenDialog).assets = app.asset_state

@@ -29,6 +29,7 @@ func activate_document(
 	if not region_error.is_empty():
 		app.interface.show_error(tr(region_error))
 		return false
+	app.scurk_workspace.leave_city()
 	app.map_view.navigation.reset()
 	app.map_view.clear_trip_reach()
 
@@ -215,6 +216,7 @@ func finish_game() -> void:
 	app.simulation_state.speed_controller = null
 	app.simulation_state.simulation_engine = null
 	app.document_state.city = null
+	app.scurk_workspace.leave_city()
 	app.reports.attach_annual_review(null)
 	app.scripting.emit("city.closed")
 	document_state.current_document = null
