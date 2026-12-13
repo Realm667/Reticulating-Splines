@@ -70,13 +70,21 @@ msgstr "Terrenos sem acesso ao transporte: %d / %d"
 msgid "Cursor tile only"
 msgstr "Só o terreno sob o cursor"
 
-#. City planning and ambient bird settings.
-msgid "Salt water tiles: %d · Output with power: %d"
-msgstr "Terrenos de água salgada: %d · Produção com energia: %d"
+#. Water supply preview for a new, powered facility.
+msgid "Salt water tiles: %d"
+msgstr "Terrenos de água salgada: %d"
 
-#. City planning and ambient bird settings.
-msgid "Fresh water tiles: %d · Bonus with power: +%d"
-msgstr "Terrenos de água doce: %d · Bônus com energia: +%d"
+#. Water supply preview for a new, powered facility.
+msgid "Fresh water tiles: %d · +%d%% over base output"
+msgstr "Terrenos de água doce: %d · +%d%% sobre a produção básica"
+
+#. Water supply preview for a new, powered facility.
+msgid "Fresh water tiles: %d · No base output"
+msgstr "Terrenos de água doce: %d · Sem produção básica"
+
+#. Water supply preview for a new, powered facility.
+msgid "With power: %s gallons per month"
+msgstr "Com energia: %s galões por mês"
 
 #. City planning and ambient bird settings.
 msgid "No coverage at this site"

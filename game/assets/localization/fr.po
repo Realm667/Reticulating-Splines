@@ -71,13 +71,21 @@ msgstr "Cases sans accès aux transports : %d / %d"
 msgid "Cursor tile only"
 msgstr "Case sous le curseur uniquement"
 
-#. City planning and ambient bird settings.
-msgid "Salt water tiles: %d · Output with power: %d"
-msgstr "Cases d’eau salée : %d · Production avec électricité : %d"
+#. Water supply preview for a new, powered facility.
+msgid "Salt water tiles: %d"
+msgstr "Cases d’eau salée : %d"
 
-#. City planning and ambient bird settings.
-msgid "Fresh water tiles: %d · Bonus with power: +%d"
-msgstr "Cases d’eau douce : %d · Bonus avec électricité : +%d"
+#. Water supply preview for a new, powered facility.
+msgid "Fresh water tiles: %d · +%d%% over base output"
+msgstr "Cases d’eau douce : %d · +%d %% par rapport au débit de base"
+
+#. Water supply preview for a new, powered facility.
+msgid "Fresh water tiles: %d · No base output"
+msgstr "Cases d’eau douce : %d · Aucun débit de base"
+
+#. Water supply preview for a new, powered facility.
+msgid "With power: %s gallons per month"
+msgstr "Avec électricité : %s gallons par mois"
 
 #. City planning and ambient bird settings.
 msgid "No coverage at this site"

@@ -59,12 +59,20 @@ msgstr ""
 msgid "Cursor tile only"
 msgstr ""
 
-#. City planning and ambient bird settings.
-msgid "Salt water tiles: %d · Output with power: %d"
+#. Water supply preview for a new, powered facility.
+msgid "Salt water tiles: %d"
 msgstr ""
 
-#. City planning and ambient bird settings.
-msgid "Fresh water tiles: %d · Bonus with power: +%d"
+#. Water supply preview for a new, powered facility.
+msgid "Fresh water tiles: %d · +%d%% over base output"
+msgstr ""
+
+#. Water supply preview for a new, powered facility.
+msgid "Fresh water tiles: %d · No base output"
+msgstr ""
+
+#. Water supply preview for a new, powered facility.
+msgid "With power: %s gallons per month"
 msgstr ""
 
 #. City planning and ambient bird settings.

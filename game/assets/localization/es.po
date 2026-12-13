@@ -70,13 +70,21 @@ msgstr "Casillas sin transporte: %d / %d"
 msgid "Cursor tile only"
 msgstr "Solo la casilla del cursor"
 
-#. City planning and ambient bird settings.
-msgid "Salt water tiles: %d · Output with power: %d"
-msgstr "Casillas de agua salada: %d · Producción con electricidad: %d"
+#. Water supply preview for a new, powered facility.
+msgid "Salt water tiles: %d"
+msgstr "Casillas de agua salada: %d"
 
-#. City planning and ambient bird settings.
-msgid "Fresh water tiles: %d · Bonus with power: +%d"
-msgstr "Casillas de agua dulce: %d · Bonificación con electricidad: +%d"
+#. Water supply preview for a new, powered facility.
+msgid "Fresh water tiles: %d · +%d%% over base output"
+msgstr "Casillas de agua dulce: %d · +%d %% sobre la producción base"
+
+#. Water supply preview for a new, powered facility.
+msgid "Fresh water tiles: %d · No base output"
+msgstr "Casillas de agua dulce: %d · Sin producción base"
+
+#. Water supply preview for a new, powered facility.
+msgid "With power: %s gallons per month"
+msgstr "Con electricidad: %s galones al mes"
 
 #. City planning and ambient bird settings.
 msgid "No coverage at this site"

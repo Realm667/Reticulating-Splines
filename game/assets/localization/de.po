@@ -65,13 +65,21 @@ msgstr "Felder ohne Verkehrsanbindung: %d / %d"
 msgid "Cursor tile only"
 msgstr "Nur das Feld unter dem Zeiger"
 
-#. City planning and ambient bird settings.
-msgid "Salt water tiles: %d · Output with power: %d"
-msgstr "Salzwasserfelder: %d · Förderung mit Strom: %d"
+#. Water supply preview for a new, powered facility.
+msgid "Salt water tiles: %d"
+msgstr "Salzwasserfelder: %d"
 
-#. City planning and ambient bird settings.
-msgid "Fresh water tiles: %d · Bonus with power: +%d"
-msgstr "Süßwasserfelder: %d · Bonus mit Strom: +%d"
+#. Water supply preview for a new, powered facility.
+msgid "Fresh water tiles: %d · +%d%% over base output"
+msgstr "Süßwasserfelder: %d · +%d %% zur Grundmenge"
+
+#. Water supply preview for a new, powered facility.
+msgid "Fresh water tiles: %d · No base output"
+msgstr "Süßwasserfelder: %d · Keine Grundförderung"
+
+#. Water supply preview for a new, powered facility.
+msgid "With power: %s gallons per month"
+msgstr "Mit Strom: %s Gallonen pro Monat"
 
 #. City planning and ambient bird settings.
 msgid "No coverage at this site"

@@ -59,13 +59,21 @@ msgstr "교통편이 없는 칸: %d / %d"
 msgid "Cursor tile only"
 msgstr "커서가 가리키는 칸만 표시"
 
-#. City planning and ambient bird settings.
-msgid "Salt water tiles: %d · Output with power: %d"
-msgstr "염수 칸: %d · 전력 공급 시 생산량: %d"
+#. Water supply preview for a new, powered facility.
+msgid "Salt water tiles: %d"
+msgstr "염수 칸: %d"
 
-#. City planning and ambient bird settings.
-msgid "Fresh water tiles: %d · Bonus with power: +%d"
-msgstr "담수 칸: %d · 전력 공급 시 추가 생산량: +%d"
+#. Water supply preview for a new, powered facility.
+msgid "Fresh water tiles: %d · +%d%% over base output"
+msgstr "담수 칸: %d · 기본 생산량 대비 +%d%%"
+
+#. Water supply preview for a new, powered facility.
+msgid "Fresh water tiles: %d · No base output"
+msgstr "담수 칸: %d · 기본 생산량 없음"
+
+#. Water supply preview for a new, powered facility.
+msgid "With power: %s gallons per month"
+msgstr "전력 공급 시 월 %s갤런"
 
 #. City planning and ambient bird settings.
 msgid "No coverage at this site"

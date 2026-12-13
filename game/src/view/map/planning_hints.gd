@@ -12,6 +12,7 @@ const STEPS := [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 const COOL := Color("58dbfa")
 const CAUTION := Color("ffb64d")
 const MAX_ZONE_SAMPLE := 4096
+const MONTHLY_GALLONS_PER_UNIT := 720
 
 var enabled := false
 var tool := 0
@@ -122,6 +123,8 @@ func draw_preview(map: CityMapControl, canvas: CanvasItem, scale: float, offset:
 		TranslationServer.get_locale(), city.compass_rotation(), city.mirror_signature(["XBLD", "XUND", "XBIT", "ALTM", "XTER"])]
 	if tool in [T.POLICE_STATION, T.FIRE_STATION]:
 		key.append(service_strength(city, tool))
+	elif tool == T.WATER_PUMP:
+		key.append(_pump_base_supply(city))
 	if _key != key:
 		_key = key
 		inspect_site(city, point, map.point_footprint_area, map.selection_path)
@@ -235,6 +238,12 @@ static func has_transport(city: CityState, point: Vector2i) -> bool:
 	return false
 
 
+# Match infrastructure/water.rs, including integer division of the low rain byte.
+static func _pump_base_supply(city: CityState) -> int:
+	var rain := city.document.misc_u32(Sc2MiscLayout.WEATHER_RAIN) & 0xff
+	return city.document.misc_u32(Sc2MiscLayout.WATER_LEVEL) * 5 + rain / 2
+
+
 func _water(city: CityState, site: Rect2i) -> void:
 	var salt := tool == T.DESALINIZATION
 	var output := 0
@@ -249,9 +258,17 @@ func _water(city: CityState, site: Rect2i) -> void:
 						output += 20 if salt else 10
 	warning = output == 0
 	if salt:
-		message = TranslationServer.translate("Salt water tiles: %d · Output with power: %d") % [cells.size(), output]
+		message = TranslationServer.translate("Salt water tiles: %d") % cells.size()
 	else:
-		message = TranslationServer.translate("Fresh water tiles: %d · Bonus with power: +%d") % [cells.size(), output]
+		var base := _pump_base_supply(city)
+		if base > 0:
+			var percent := roundi(100.0 * output / base)
+			message = TranslationServer.translate("Fresh water tiles: %d · +%d%% over base output") % [cells.size(), percent]
+		else:
+			message = TranslationServer.translate("Fresh water tiles: %d · No base output") % cells.size()
+		output += base
+	# Use the same monthly unit as the pump's building query.
+	message += "\n" + TranslationServer.translate("With power: %s gallons per month") % DisplayNumberFormat.format(output * MONTHLY_GALLONS_PER_UNIT)
 
 
 # data_maps::coarse::add_service and the SC2X per-tile interpolation. Show
