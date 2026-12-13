@@ -1,0 +1,386 @@
+extends RefCounted
+## Grow along existing streets. Each rectangle includes the public-facing
+## streets on its rim. Adjacent districts share that street and its crossing.
+@warning_ignore_start("integer_division")
+
+const G = CityToolIds.Group
+const LIMIT := 64
+const SITE := 0
+const WIDTH := 1
+const HEIGHT := 2
+const FEED := 3
+const USE := 4
+const DENSITY := 5
+const FINISHED := 6
+const FRONTAGE := 7
+const DIRECTIONS := [Vector2i.DOWN, Vector2i.RIGHT, Vector2i.UP, Vector2i.LEFT]
+
+var ai: RefCounted
+var city: CityState
+var plan: Dictionary
+var blocks: Array
+var level: int
+var origin: Vector2i
+
+
+static func valid(rows: Variant, size: int) -> bool:
+	if not rows is Array or rows.size() > LIMIT:
+		return false
+	for row: Variant in rows:
+		if not row is Array or row.size() != 8:
+			return false
+		for i in row.size():
+			if not CoopWorld.whole_number(row[i], 0, size * size - 1):
+				return false
+		var p := Vector2i(int(row[SITE]) / size, int(row[SITE]) % size)
+		var extent := Vector2i(int(row[WIDTH]), int(row[HEIGHT]))
+		if row[FRONTAGE] > 1 or extent.x < 3 or extent.y < 3 or extent.x > 11 or extent.y > 11:
+			return false
+		if p.x < 1 or p.y < 1 or p.x + extent.x >= size or p.y + extent.y >= size:
+			return false
+		var feed := Vector2i(int(row[FEED]) / size, int(row[FEED]) % size)
+		var rim := Rect2i(p, extent)
+		if not rim.has_point(feed) or rim.grow(-1).has_point(feed):
+			return false
+		if int(row[USE]) not in [G.RESIDENTIAL, G.COMMERCIAL, G.INDUSTRIAL, G.WATER] or row[DENSITY] > 1 or row[FINISHED] > 1:
+			return false
+	return true
+
+
+func _init(planner: RefCounted) -> void:
+	ai = planner
+	city = ai.city
+	plan = ai.plan
+	blocks = plan.get("blocks", [])
+	level = ai.level
+	origin = ai.origin
+
+
+func rect(row: Array) -> Rect2i:
+	return Rect2i(ai.point(int(row[SITE])), Vector2i(int(row[WIDTH]), int(row[HEIGHT])))
+
+
+func rim(area: Rect2i) -> Array[Vector2i]:
+	var a := area.position
+	var b := area.end - Vector2i.ONE
+	return [a, Vector2i(b.x, a.y), b, Vector2i(a.x, b.y), a]
+
+
+func survey() -> void:
+	# A bank along the road can occupy unused space in an older waterworks.
+	var pumps := {}
+	for row: Array in blocks:
+		var area := rect(row)
+		if int(row[USE]) == G.WATER:
+			for x in range(area.position.x + 1, area.end.x - 1):
+				for y in range(area.position.y + 1, area.end.y - 1):
+					var p := Vector2i(x, y)
+					if not pumps.has(p):
+						pumps[p] = true
+						ai.reliable_water += ai.pump_yield(p)
+		else:
+			ai.count_lots(area.grow(-1))
+		ai.traffic = maxi(ai.traffic, city.traffic_density(area.position.x, area.position.y))
+
+
+func repair() -> Dictionary:
+	for row: Array in blocks:
+		var area := rect(row)
+		var corners := rim(area)
+		for edge in (0 if int(row[FRONTAGE]) else 4):
+			var a := corners[edge]
+			var b := corners[edge + 1]
+			var step := (b - a).sign()
+			var p := a
+			while p != b:
+				if not ai.road_at(p):
+					# Drag inland from a shore. Dragging toward the water
+					# can also request a bridge beyond the last road tile.
+					var beyond := b + step
+					if city.is_water(beyond.x, beyond.y):
+						var before := a - step
+						if city.is_water(before.x, before.y):
+							return ai.build(G.ROADS, 0, p)
+						return ai.build(G.ROADS, 0, b, a)
+					return ai.build(G.ROADS, 0, a, b)
+				p += step
+		var feed: Vector2i = ai.point(int(row[FEED]))
+		if not ai.wire(city.building_id(feed.x, feed.y)):
+			return ai.build(G.POWER, 0, feed)
+		if not city.is_piped(feed.x, feed.y):
+			return ai.build(G.WATER, 0, feed)
+	return {}
+
+
+func grow(rush: bool) -> Dictionary:
+	if not blocks.is_empty() and not int(blocks.back()[FINISHED]):
+		return fill(blocks.back())
+	if blocks.size() >= LIMIT:
+		plan.full = 1
+		return {}
+	if ai.day < int(plan.get("review_blocks", 0)):
+		return {}
+	# Test a bounded part of the frontage at a time. Longer frontages
+	# suit a centre, shorter ones fit the edge of a hill or an inlet.
+	if plan.has("outskirts"):
+		return outskirts(rush)
+	var candidates: Array[Rect2i] = []
+	var road := origin + Vector2i(4, 8)
+	var north := origin + Vector2i(4, -1)
+	for size in [Vector2i(7, 8), Vector2i(6, 7), Vector2i(5, 6), Vector2i(5, 4)]:
+		candidates.append(Rect2i(road, size))
+		candidates.append(Rect2i(road - Vector2i(size.x - 1, 0), size))
+		candidates.append(Rect2i(north - size + Vector2i.ONE, size))
+		candidates.append(Rect2i(north - Vector2i(0, size.y - 1), size))
+	if blocks.is_empty():
+		# A turn closer to the centre fits narrow headlands.
+		for height in [6, 4]:
+			for shift in [1, 2, 3]:
+				var size := Vector2i(5, height)
+				candidates.append(Rect2i(road - Vector2i(shift, 0), size))
+				candidates.append(Rect2i(north - Vector2i(shift, height - 1), size))
+	for row: Array in blocks:
+		if int(row[FRONTAGE]):
+			continue
+		var base := rect(row)
+		for direction: Vector2i in DIRECTIONS:
+			for depth in [5 + (base.position.x + base.position.y) % 4, 5]:
+				var size := Vector2i(base.size.x, depth) if direction.x == 0 else Vector2i(depth, base.size.y)
+				var offset := direction * ((base.size if direction.x + direction.y > 0 else size) - Vector2i.ONE)
+				candidates.append(Rect2i(base.position + offset, size))
+	var cursor := clampi(int(plan.get("front", 0)), 0, candidates.size())
+	var score := 0
+	var best := Rect2i()
+	var feed := -1
+	var stop := mini(cursor + 16, candidates.size())
+	for i in range(cursor, stop):
+		var area := candidates[i]
+		var inside := area.grow(-1)
+		if not ai.clear_site(inside.position, inside.size.x, inside.size.y):
+			continue
+		var assessment := evaluate(area)
+		if assessment.x > score:
+			score = assessment.x
+			feed = assessment.y
+			best = area
+	if feed >= 0:
+		if ai.owner != 0:
+			if not ai.acquire(best.position, best.size, 650):
+				plan.front = stop
+				return {}
+			if not ai.purchase.is_empty():
+				return ai.purchase
+		var group: int = ai.zone_type(rush)
+		# In Shared, allow for growth while buying the next parcel. Once
+		# funds are tied up in land it may take a year to afford the pumps.
+		var demand: int = ai.developed + 40 + 16 * level
+		if ai.owner != 0:
+			demand += clampi(ai.zones.x + ai.zones.y + ai.zones.z - ai.developed, 0, 15 * level)
+		if ai.reliable_water < demand and ai.developed >= 45:
+			group = G.WATER
+		var dense := int(level == 3 or rush or ai.developed > 60 or (level == 2 and (group == G.COMMERCIAL or plan.has("terrace"))))
+		blocks.append([ai.tile(best.position), best.size.x, best.size.y, feed, group, dense, 0, 0])
+		plan.blocks = blocks
+		plan.front = 0
+		plan.erase("full")
+		return repair()
+	if stop < candidates.size():
+		plan.front = stop
+		plan.next = ai.day
+		return {}
+	plan.front = 0
+	if level > 1 and blocks.size() <= 6 and ai.day >= int(plan.get("grade_after", 0)):
+		var extension := extend_terrace(candidates)
+		if not extension.is_empty():
+			return extension
+	return outskirts(rush)
+
+
+# If a small town has exhausted the flat land, compare the cost of the
+# next street with the usable lots. Only preview one brush per decision.
+func extend_terrace(candidates: Array[Rect2i]) -> Dictionary:
+	var best := Rect2i()
+	var link := Vector2i.ZERO
+	var price := 80 * level
+	for area in candidates:
+		var lots := area.grow(-1)
+		if not ai.clear_site(lots.position, lots.size.x, lots.size.y, true):
+			continue
+		var feed := evaluate(area, true).y
+		if feed < 0:
+			continue
+		var p: Vector2i = ai.point(feed)
+		var altitude := city.land_altitude(p.x, p.y)
+		var amount := 0
+		for x in range(area.position.x - 1, area.end.x + 1):
+			for y in range(area.position.y - 1, area.end.y + 1):
+				amount += absi(city.land_altitude(x, y) - altitude)
+		var per_lot := amount * 25 / lots.get_area()
+		if amount > 0 and per_lot < price:
+			price = per_lot
+			best = area
+			link = p
+	if best != Rect2i():
+		var order: Dictionary = ai.grade(best.position, best.size.y, link, best.size.x)
+		if order.get("kind") == "build":
+			plan.grade_after = ai.day + 150
+		return order
+	return {}
+
+
+# At a coast or hillside, build only on the free side of the road.
+# The buffered rectangle describes lots here, without a new perimeter.
+func outskirts(rush: bool) -> Dictionary:
+	var cursor := clampi(int(plan.get("outskirts", 0)), 0, blocks.size())
+	plan.erase("outskirts")
+	var stop := mini(cursor + 3, blocks.size())
+	var slope := Rect2i()
+	var link := Vector2i.ZERO
+	for index in range(cursor, stop):
+		if int(blocks[index][FRONTAGE]):
+			continue
+		var corners := rim(rect(blocks[index]))
+		for edge in 4:
+			var a := corners[edge]
+			var b := corners[edge + 1]
+			var step := (b - a).sign()
+			var normal := Vector2i(step.y, -step.x)
+			var p := a + step
+			while p != b:
+				var source := p - normal
+				if city.is_powered(source.x, source.y) and not ai.road_at(source):
+					var near := p + normal
+					for depth: int in [3, 2, 1]:
+						var far := p + normal * depth
+						var first := near
+						var last := far
+						if not free_strip(first, last):
+							if slope == Rect2i() and level > 1 and depth == 3:
+								var end := b - step + normal * depth
+								var lots := Rect2i(near.min(end), (end - near).abs() + Vector2i.ONE)
+								if lots.get_area() >= 9 and ai.clear_site(lots.position, lots.size.x, lots.size.y, true):
+									slope = lots
+									link = p
+							continue
+						while first - step - normal != a and free_strip(first - step, last):
+							first -= step
+						while last + step - normal * depth != b and free_strip(first, last + step):
+							last += step
+						var area := Rect2i(first.min(last), (last - first).abs() + Vector2i.ONE)
+						if area.get_area() < 4 or area.position.x < 2 or area.position.y < 2 or area.end.x + 1 >= city.map_size or area.end.y + 1 >= city.map_size:
+							continue
+						if ai.owner != 0:
+							if not ai.acquire(area.position, area.size, 300):
+								continue
+							if not ai.purchase.is_empty():
+								plan.outskirts = index
+								return ai.purchase
+						var group: int = ai.zone_type(rush)
+						if ai.reliable_water < ai.developed + 50 and depth == 3 and area.get_area() >= 9:
+							group = G.WATER
+						blocks.append([ai.tile(area.position - Vector2i.ONE), area.size.x + 2, area.size.y + 2,
+							ai.tile(p), group, int(level > 1 or rush), 0, 1])
+						plan.erase("full")
+						return repair()
+				p += step
+	if slope != Rect2i() and ai.day >= int(plan.get("grade_after", 0)):
+		var order: Dictionary = ai.grade(slope.position, slope.size.y, link, slope.size.x)
+		if not order.is_empty():
+			plan.outskirts = cursor
+			if order.kind == "build":
+				plan.grade_after = ai.day + 150
+			return order
+	if stop < blocks.size():
+		plan.outskirts = stop
+		plan.next = ai.day
+	else:
+		plan.full = 1
+		plan.review_blocks = ai.day + 60
+	return {}
+
+
+func free_strip(a: Vector2i, b: Vector2i) -> bool:
+	return ai.clear_site(a.min(b), absi(a.x - b.x) + 1, absi(a.y - b.y) + 1)
+
+
+func evaluate(area: Rect2i, allow_slope := false) -> Vector2i:
+	var corners := rim(area)
+	var feed := -1
+	var shared := 0
+	var quality := 0
+	for edge in 4:
+		var a := corners[edge]
+		var b := corners[edge + 1]
+		var step := (b - a).sign()
+		var outward := Vector2i(step.y, -step.x)
+		var p := a
+		while p != b:
+			var id: int = ai.tile(p)
+			if id < 0 or p.x < 1 or p.y < 1 or p.x >= city.map_size - 1 or p.y >= city.map_size - 1:
+				return Vector2i(-1, -1)
+			if ai.owner != 0 and not ai.available(id):
+				return Vector2i(-1, -1)
+			if ai.road_at(p):
+				shared += 1
+				if ai.wire(city.buildings[id]) and p == a:
+					return Vector2i(-1, -1)
+			elif not ai.clear_site(p, 1, 1, allow_slope):
+				return Vector2i(-1, -1)
+			var source := p + outward
+			if p != a and city.is_powered(source.x, source.y) and not ai.road_at(source):
+				var priority := 12 * int(city.is_piped(source.x, source.y)) + 10 - (p - (a + b) / 2).abs().length_squared() / 2
+				if priority > quality:
+					quality = priority
+					feed = id
+			p += step
+	if feed < 0:
+		return Vector2i(-1, -1)
+	var lots := area.grow(-1).get_area()
+	var score := lots + shared * 3 - (area.size.x + area.size.y)
+	return Vector2i(maxi(1, score), feed)
+
+
+func fill(row: Array) -> Dictionary:
+	var area := rect(row).grow(-1)
+	if int(row[USE]) == G.WATER:
+		return waterworks(row, area)
+	var service: int = ai.service_needed()
+	if service >= 0 and area.size.x >= 3 and area.size.y >= 3 and ai.clear_site(area.position, 3, 3):
+		return ai.build(G.SERVICES if service < 3 else G.EDUCATION, service % 3, area.position + Vector2i.ONE)
+	for x in range(area.position.x, area.end.x):
+		for y in range(area.position.y, area.end.y):
+			var p := Vector2i(x, y)
+			if not ai.clear_site(p, 1, 1):
+				continue
+			var width := 1
+			while x + width < area.end.x and ai.clear_site(p, width + 1, 1):
+				width += 1
+			var height := 1
+			while y + height < area.end.y and ai.clear_site(p, width, height + 1):
+				height += 1
+			return ai.build(int(row[USE]), int(row[DENSITY]), p, p + Vector2i(width - 1, height - 1))
+	row[FINISHED] = 1
+	return {}
+
+
+# Place the intake along the side facing the existing supply. A second
+# bank shares the same reservoir and joins the first one at the end.
+func waterworks(row: Array, area: Rect2i) -> Dictionary:
+	var feed: Vector2i = ai.point(int(row[FEED]))
+	var inside := feed.clamp(area.position, area.end - Vector2i.ONE)
+	var along := Vector2i(1, 0) if inside.y != feed.y else Vector2i(0, 1)
+	var across := inside - feed
+	var start := area.position + (area.size - Vector2i.ONE) * (-across).max(Vector2i.ZERO)
+	var length := mini(5, area.size.x if along.x else area.size.y)
+	start += along * maxi(0, (inside.x - start.x if along.x else inside.y - start.y) - length + 1)
+	var depth := area.size.y if along.x else area.size.x
+	for r in mini(3, depth):
+		for step in length:
+			var p := start + along * step + across * r
+			if not ai.clear_site(p, 1, 1):
+				continue
+			if r == 1 and (step > 0 or depth < 3):
+				return ai.build(G.LANDSCAPE, CityToolIds.Landscape.WATER, p)
+			return ai.build(G.WATER, CityToolIds.Water.PUMP, p)
+	row[FINISHED] = 1
+	return {}

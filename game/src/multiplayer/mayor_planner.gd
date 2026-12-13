@@ -1,8 +1,9 @@
 extends RefCounted
-## A short street carries two three-deep blocks. Poll the real tile planes on
+## Poll the simulation and existing infrastructure before expanding on
 ## each turn. The checkpoint stores sites and deadlines, never pending edits.
 @warning_ignore_start("integer_division")
 
+const Districts = preload("res://src/multiplayer/mayor_districts.gd")
 const G = CityToolIds.Group
 const B = preload("res://src/tools/shared/building_tile_ids.gd")
 const PERIOD := [0, 15, 7, 3]
@@ -22,10 +23,10 @@ var surplus := 0
 var developed := 0
 var powered := 0
 var watered := 0
+var reliable_water := 0
 var zones := Vector3i.ZERO
 var traffic := 0
 var reason := ""
-var pending := -1
 var world: SharedWorld
 var owner := 0
 var center: Vector2i
@@ -36,7 +37,10 @@ static func valid(value: Variant, size: int) -> bool:
 	if not value is Dictionary or value.size() > 40 or size < 10:
 		return false
 	for key: Variant in value:
-		if key == "streets":
+		if key == "blocks":
+			if not Districts.valid(value[key], size):
+				return false
+		elif key == "streets":
 			if not value[key] is Array or value[key].size() > MAX_STREETS:
 				return false
 			for index: Variant in value[key]:
@@ -44,8 +48,8 @@ static func valid(value: Variant, size: int) -> bool:
 					return false
 		elif not CoopWorld.whole_number(value[key], -2147483648, 2147483647):
 			return false
-	for field in ["best", "aux"]:
-		if value.has(field) and not CoopWorld.whole_number(value[field], -1 if field == "best" else 0, size * size - 1):
+	for field in ["best", "aux", "terrace", "fallback"]:
+		if value.has(field) and not CoopWorld.whole_number(value[field], -1 if field in ["best", "fallback"] else 0, size * size - 1):
 			return false
 	if value.has("origin"):
 		return value.has("streets") and not value.streets.is_empty() and CoopWorld.whole_number(value.origin, 0, size * size - 1) and int(value.origin) + 4 == int(value.streets[0])
@@ -79,7 +83,7 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 	plan.next = day + PERIOD[level]
 	if not annual and (city.document.sc2x_metadata.extensions.has("multiplayer_military") or own.engine.pending_interaction in ["military_proposal", "military_notice"]):
 		return {"kind": "decision", "accept": false}
-	goal = session.goal.kind
+	goal = "endless" if session.goal.unscored else session.goal.kind
 	if goal != "endless":
 		var score := session.goal.world_value(world, actor, session.loans)
 		for other: String in world.actors:
@@ -95,6 +99,9 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 	if plan.has("quote_cell"):
 		return regional()
 	if not plan.has("origin"):
+		plan.compact = 1
+		if plan.has("survey"):
+			return terrace()
 		if owner != 0:
 			if not locate_shared():
 				return purchase
@@ -178,7 +185,7 @@ func tile(p: Vector2i) -> int:
 	return city.index_of(p.x, p.y)
 
 
-func clear_site(p: Vector2i, width: int, height: int) -> bool:
+func clear_site(p: Vector2i, width: int, height: int, allow_slope := false) -> bool:
 	if p.x < 1 or p.y < 1 or p.x + width >= city.map_size or p.y + height >= city.map_size:
 		return false
 	for x in range(p.x, p.x + width):
@@ -186,7 +193,7 @@ func clear_site(p: Vector2i, width: int, height: int) -> bool:
 			var i := x * city.map_size + y
 			if owner != 0 and not available(i):
 				return false
-			if city.terrain[i] != 0 or city.tile_flags[i] & Sc2TileFlags.WATER or city.buildings[i] >= B.POWER_LINE_FIRST or city.buildings[i] == B.RADIOACTIVE_WASTE or city.zones[i] & 15:
+			if (not allow_slope and city.terrain[i] != 0) or city.tile_flags[i] & Sc2TileFlags.WATER or city.buildings[i] >= B.POWER_LINE_FIRST or city.buildings[i] == B.RADIOACTIVE_WASTE or city.zones[i] & 15:
 				return false
 	return true
 
@@ -224,6 +231,12 @@ func locate_shared() -> bool:
 				score += 14 * level
 			if level > 1 and clear_site(p + Vector2i(8, 0), 8, 8):
 				score += 18 * level
+			# A cheap start at the edge can block the main road later.
+			# Value contiguous building land beyond both ends of the road.
+			for row in range(1, [0, 0, 5, 6][level] + 1):
+				if not clear_site(p - Vector2i(0, 4 * row), 8, 4):
+					break
+				score += 13 * level
 			score -= radius
 			if score > quality and acquire(p, Vector2i(8, 8), 5000, true):
 				best = tile(p)
@@ -232,10 +245,19 @@ func locate_shared() -> bool:
 			break
 	plan.scan = cursor % 4096
 	plan.next = day if cursor < 4096 else day + 100
+	if not plan.has("surveyed") and cursor >= 288 and best < 0:
+		plan.survey = 0
+		purchase.clear()
+		return false
 	if best >= 0 and cursor >= (level * 6 - 1) ** 2:
 		var site := point(best)
 		plan.erase("best")
 		plan.erase("quality")
+		if not plan.has("surveyed") and (cramped(site) or not street_access(site)):
+			plan.survey = 0
+			plan.fallback = best
+			purchase.clear()
+			return false
 		if clear_site(site, 8, 8) and acquire(site, Vector2i(8, 8), 5000, true):
 			plan.next = day + PERIOD[level]
 			if not purchase.is_empty():
@@ -252,7 +274,7 @@ func locate_shared() -> bool:
 	return false
 
 
-func acquire(p: Vector2i, extent: Vector2i, investment: int, founding := false) -> bool:
+func acquire(p: Vector2i, extent: Vector2i, investment: int, founding := false, extra := PackedInt32Array()) -> bool:
 	purchase = {}
 	var selected: Array[int] = []
 	for dx in extent.x:
@@ -262,13 +284,18 @@ func acquire(p: Vector2i, extent: Vector2i, investment: int, founding := false) 
 				return false
 			if world.owners[i] != owner:
 				selected.append(i)
+	for i in extra:
+		if not available(i):
+			return false
+		if world.owners[i] != owner and i not in selected:
+			selected.append(i)
 	if selected.is_empty():
 		return true
 	var allowed := MultiplayerLandRules.purchasable(city, world.owners, world.protection, owner, selected, false)
 	if allowed.size() != selected.size() and founding:
 		var near := center.clamp(p, p + extent - Vector2i.ONE)
 		var link := near
-		while link != center and selected.size() < 140:
+		while link != center and selected.size() < 512:
 			link += Vector2i(signi(center.x - link.x), 0) if link.x != center.x else Vector2i(0, signi(center.y - link.y))
 			var i := tile(link)
 			if i < 0 or not available(i):
@@ -313,6 +340,11 @@ func locate() -> bool:
 				break
 		if cursor >= count:
 			break
+	if not plan.has("surveyed") and cursor >= mini(count, level * 256) and (best < 0 or cramped(point(best))):
+		plan.survey = 0
+		plan.fallback = best
+		plan.next = day
+		return false
 	if best >= 0 and (quality >= level * 2 or cursor >= mini(count, level * 256)):
 		plan.origin = best
 		plan.streets = [best + 4]
@@ -327,23 +359,153 @@ func locate() -> bool:
 	return false
 
 
+func street_access(p: Vector2i) -> bool:
+	for dx in range(5):
+		if clear_site(p + Vector2i(dx, 8), 5, 4) or clear_site(p + Vector2i(dx, -4), 5, 4):
+			return true
+	return false
+
+
+func cramped(p: Vector2i) -> bool:
+	return not clear_site(p + Vector2i(0, 8), 8, 4) and not clear_site(p + Vector2i(8, 0), 8, 8)
+
+
+# If the flat search would strand the town on a single block, price a
+# small terrace. Sample a few positions per turn, then preview only the best.
+func terrace() -> Dictionary:
+	var cursor := clampi(int(plan.survey), 0, 512)
+	var attempt := clampi(int(plan.get("attempt", 0)), 0, 8)
+	var height := 8 + 4 * level - (4 if level == 3 else 2) * (attempt / 3)
+	var span := city.map_size - height - 3
+	var limit := 96 + 32 * level
+	plan.next = day
+	if span > 0 and cursor < limit:
+		for n in 8:
+			var sample := cursor + attempt * limit
+			cursor += 1
+			var p := Vector2i(2 + (sample * 37 + sample / 7) % (city.map_size - 11),
+				2 + (sample * 71 + sample / 13) % span)
+			if owner != 0:
+				p = center + Vector2i((sample * 17 + sample / 5) % 31 - 19, (sample * 11 + sample / 7) % 31 - 15 - height / 2)
+			var score := grade_score(p, height)
+			if score < int(plan.get("slope", 100000)):
+				plan.slope = score
+				plan.terrace = tile(p)
+		plan.survey = cursor
+		return {}
+	if plan.has("terrace"):
+		var p := point(int(plan.terrace))
+		var order := grade(p, height)
+		if not order.is_empty():
+			plan.next = day + PERIOD[level]
+			return order
+		if clear_site(p, 8, height) and (owner == 0 or acquire(p, Vector2i(8, height), 5500, true)):
+			if not purchase.is_empty():
+				plan.next = day + PERIOD[level]
+				return purchase
+			plan.erase("survey")
+			plan.origin = tile(p)
+			plan.streets = [tile(p) + 4]
+			return {}
+	plan.erase("slope")
+	plan.erase("terrace")
+	if attempt < 8:
+		plan.attempt = attempt + 1
+		plan.survey = 0
+	else:
+		plan.erase("survey")
+		plan.surveyed = 1
+		plan.best = plan.get("fallback", -1)
+		plan.quality = -1
+	return {}
+
+
+func grade_score(p: Vector2i, height: int) -> int:
+	if p.x < 2 or p.y < 2 or p.x + 9 >= city.map_size or p.y + height + 1 >= city.map_size:
+		return 100000
+	var target := city.land_altitude(p.x + 4, p.y + height / 2)
+	var score := 0
+	for x in range(p.x - 1, p.x + 9):
+		for y in range(p.y - 1, p.y + height + 1):
+			var i := x * city.map_size + y
+			if city.is_water(x, y) or city.buildings[i] >= B.POWER_LINE_FIRST or city.zones[i] & 15 or (owner != 0 and not available(i)):
+				return 100000
+			score += absi(city.land_altitude(x, y) - target) * 5 + int(city.terrain[i] != 0)
+			if owner != 0 and world.owners[i] != owner:
+				score += 1
+	return score
+
+
+func grade(p: Vector2i, height: int, link := Vector2i(-1, -1), width := 8) -> Dictionary:
+	var founding := link.x < 0
+	if p.x < 2 or p.y < 2 or p.x + width + 1 >= city.map_size or p.y + height + 1 >= city.map_size:
+		return {}
+	if founding and grade_score(p, height) >= 100000:
+		return {}
+	var start := p + Vector2i(4, height / 2) if founding else link
+	var target := city.land_altitude(start.x, start.y)
+	var path: Array[Vector2i] = []
+	for x in range(p.x - 1, p.x + width + 1):
+		for y in range(p.y - 1, p.y + height + 1):
+			for n in absi(city.land_altitude(x, y) - target):
+				path.append(Vector2i(x, y))
+	if path.is_empty() or path.size() > 256:
+		return {}
+	var copy := CityState.copy_for_edit(city)
+	var preview := TerrainCommand.apply_path(copy, G.BULLDOZER, CityToolIds.Bulldozer.LEVEL, start, path)
+	var investment := 6500 if founding else 1200
+	if not preview.ok or preview.skipped_conflicts or preview.skipped_insufficient or preview.cost + investment + RESERVE[level] > city.funds():
+		return {}
+	if not founding and preview.cost > 850 * level:
+		return {}
+	for x in range(p.x, p.x + width):
+		for y in range(p.y, p.y + height):
+			if copy.terrain_id(x, y) != 0 or copy.is_water(x, y):
+				return {}
+	# Slopes can propagate outside the brush. Never clear a zone, another
+	# network, a protected parcel or an existing body of water in the process.
+	var changed := CoopWorld.changed_tiles(city.document, copy.document)
+	for i in changed:
+		if city.buildings[i] >= B.POWER_LINE_FIRST or city.zones[i] & 15 or city.underground[i] != 0 or city.tile_flags[i] & Sc2TileFlags.WATER:
+			return {}
+	if owner != 0:
+		if not acquire(p - Vector2i.ONE, Vector2i(width + 2, height + 2), investment + preview.cost, founding, changed):
+			return {}
+		if not purchase.is_empty():
+			return purchase
+	var order := build(G.BULLDOZER, CityToolIds.Bulldozer.LEVEL, start)
+	if order.get("kind") != "build":
+		return order
+	order.path = path.map(func(q: Vector2i) -> Array: return [q.x, q.y])
+	order.limit = preview.cost
+	return order
+
+
 func survey() -> void:
 	for index: Variant in plan.streets:
 		var p := point(int(index))
 		if tile(p + Vector2i(7, 3)) < 0:
 			continue
 		traffic = maxi(traffic, city.traffic_density(p.x + 4, p.y + 2))
-		for x in range(p.x + 1, p.x + 8):
-			for y in range(p.y + 1, p.y + 4):
-				var i := city.index_of(x, y)
-				var zone := city.zones[i] & 15
-				if zone < 1 or zone > 6:
-					continue
-				zones[(zone - 1) / 2] += 1
-				if city.buildings[i] >= B.DEVELOPED_FIRST:
-					developed += 1
-					powered += int(city.is_powered(x, y))
-					watered += int(city.is_watered(x, y))
+		count_lots(Rect2i(p + Vector2i.ONE, Vector2i(7, 3)))
+	if plan.has("blocks"):
+		Districts.new(self).survey()
+	if plan.has("compact"):
+		count_lots(Rect2i(point(int(plan.origin)) + Vector2i(5, 0), Vector2i(3, 4)))
+
+
+func count_lots(area: Rect2i) -> void:
+	for x in range(area.position.x, area.end.x):
+		for y in range(area.position.y, area.end.y):
+			var i := city.index_of(x, y)
+			var zone := city.zones[i] & 15
+			if zone < 1 or zone > 6:
+				continue
+			zones[(zone - 1) / 2] += 1
+			if city.buildings[i] >= B.DEVELOPED_FIRST:
+				developed += 1
+				powered += int(city.is_powered(x, y))
+				watered += int(city.is_watered(x, y))
 
 
 func utilities() -> Dictionary:
@@ -372,16 +534,17 @@ func utilities() -> Dictionary:
 		for y in 4:
 			if not road_at(street + Vector2i(0, y)):
 				return build(G.ROADS, 0, street + Vector2i(0, y), street + Vector2i(0, 3))
-		for x in 8:
+		var length := 6 if plan.has("compact") else 8
+		for x in length:
 			var cable := p + Vector2i(x, 0)
 			var id := city.buildings[tile(cable)]
 			if not wire(id):
-				return build(G.POWER, 0, p, p + Vector2i(7, 0))
+				return build(G.POWER, 0, p, p + Vector2i(length - 1, 0))
 		var pump := p + Vector2i(0, 1)
 		if city.buildings[tile(pump)] != B.WATER_PUMP:
 			return build(G.WATER, CityToolIds.Water.PUMP, pump)
-		if not city.is_piped(p.x + 7, p.y):
-			return build(G.WATER, 0, p, p + Vector2i(7, 0))
+		if not city.is_piped(p.x + length - 1, p.y):
+			return build(G.WATER, 0, p, p + Vector2i(length - 1, 0))
 		# Additional powered pumps form a continuous trunk. Dry cities with
 		# low groundwater need more sources, particularly as density rises.
 		var demand := developed + 16 + level * 3
@@ -393,23 +556,75 @@ func utilities() -> Dictionary:
 				continue
 			if developed >= 9 and (capacity * pumps < demand or watered * 10 < developed * (5 + level)) and city.funds() >= RESERVE[level] + 100 and clear_site(trunk, 1, 1):
 				return build(G.WATER, CityToolIds.Water.PUMP, trunk)
-			if tile(p + Vector2i(0, 4)) in plan.streets:
+			if p + Vector2i(0, 4) == origin or tile(p + Vector2i(0, 4)) in plan.streets:
 				if not wire(city.buildings[tile(trunk)]):
 					return build(G.POWER, 0, trunk)
 				if not city.is_piped(trunk.x, trunk.y):
 					return build(G.WATER, 0, trunk)
+	if plan.has("blocks"):
+		var fix := Districts.new(self).repair()
+		if not fix.is_empty():
+			return fix
 	if own.engine.power_usage_percent >= 100 - 6 * level and not plan.has("aux") and city.funds() >= RESERVE[level] + 4000:
 		for index: Variant in plan.streets:
 			var extra := point(int(index)) + Vector2i(0, 4)
 			if clear_site(extra, 4, 4):
 				plan.aux = tile(extra + Vector2i.ONE)
 				return build(G.POWER, CityToolIds.Power.COAL, extra + Vector2i.ONE)
-	if developed > 15 and watered < developed and city.funds() >= RESERVE[level] + 250:
+	if (developed >= 6 or plan.has("compact")) and city.funds() >= RESERVE[level] + 350:
+		var water := reservoirs()
+		if not water.is_empty():
+			return water
+	if not plan.has("compact") and developed > 15 and watered < developed and city.funds() >= RESERVE[level] + 250:
 		var tower := origin + Vector2i(5, 2)
 		if clear_site(tower, 2, 2):
 			return build(G.WATER, CityToolIds.Water.TOWER, tower)
 	if developed > 4 and powered * 4 < developed * 3:
 		reason = "wait"
+	return {}
+
+
+# Only fresh water in the eight neighbouring squares gives a pump a
+# rain-independent yield. Keep ponds off the roads and out of building lots.
+func pump_yield(pump: Vector2i) -> int:
+	if city.building_id(pump.x, pump.y) != B.WATER_PUMP or not city.is_powered(pump.x, pump.y):
+		return 0
+	var amount := 0
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			var near := pump + Vector2i(dx, dy)
+			if city.is_water(near.x, near.y) and not city.is_salt_water(near.x, near.y):
+				amount += 10
+	return amount
+
+
+func reservoirs() -> Dictionary:
+	var sites: Array[Vector2i] = []
+	for index: Variant in plan.streets:
+		var p := point(int(index))
+		for y in range(1, 4):
+			var pump := p + Vector2i(0, y)
+			reliable_water += pump_yield(pump)
+		for side in ([1, -1] if plan.has("compact") else [-1]):
+			for y in [2, 1, 3]:
+				var site := p + Vector2i(side, y)
+				if clear_site(site, 1, 1) and tile(site) != plan.get("skip_pond", -1):
+					sites.append(site)
+	if reliable_water >= developed + 16 + 6 * level:
+		return {}
+	for site in sites:
+		if owner != 0:
+			var safe := true
+			for dx in range(-1, 2):
+				for dy in range(-1, 2):
+					var q := site + Vector2i(dx, dy)
+					if city.is_water(q.x, q.y) and world.owners[tile(q)] != owner:
+						safe = false
+			if not safe:
+				continue
+		var order := build(G.LANDSCAPE, CityToolIds.Landscape.WATER, site)
+		if not order.is_empty():
+			return order
 	return {}
 
 
@@ -429,6 +644,18 @@ func develop() -> Dictionary:
 		return {}
 	if goal == "wealth" and behind and total >= 36 and surplus < 50 * level:
 		return {}
+	if plan.has("compact"):
+		var east := origin + Vector2i(5, 0)
+		if clear_site(east, 3, 4):
+			return build(G.RESIDENTIAL, int(level > 1), east, east + Vector2i(2, 3))
+		if clear_site(east + Vector2i(0, 5), 3, 3):
+			return build(G.INDUSTRIAL, 0, east + Vector2i(0, 5), east + Vector2i(2, 7))
+		var shops := origin + Vector2i(2, 5)
+		if clear_site(shops, 2, 3):
+			return build(G.COMMERCIAL, 0, shops, shops + Vector2i(1, 2))
+		if level == 1 and day / 75 % 4 == 3:
+			return {}
+		return Districts.new(self).grow(rush)
 	var service := service_needed()
 	if service >= 0:
 		var spare := origin + Vector2i(5, 1)
@@ -445,48 +672,9 @@ func develop() -> Dictionary:
 			var group := zone_type(rush)
 			var dense := total >= (4 - level) * 9 and (watered * 3 >= developed or rush or level == 3)
 			return build(group, int(dense), lot, lot + Vector2i(2, 2))
-	if plan.streets.size() >= MAX_STREETS:
-		plan.full = 1
+	if level == 1 and day / 75 % 4 == 3:
 		return {}
-	if level == 1 and day / 75 % 3 == 2:
-		return {}
-	var options: Array[Vector2i] = []
-	for index: Variant in plan.streets:
-		var p := point(int(index))
-		if traffic < 120 or p.y > origin.y + 4:
-			options.append(p + Vector2i(0, 4))
-		if p.y == origin.y + 4:
-			options.append(p + Vector2i(8, 0))
-			options.append(p - Vector2i(8, 0))
-			if traffic >= 120:
-				options.append(p + Vector2i(0, 4))
-	for p in options:
-		if not clear_site(p, 8, 4):
-			continue
-		if p.y == origin.y + 4:
-			var root := Vector2i(p.x + 4, origin.y)
-			var direction := signi(p.x - origin.x)
-			if not clear_site(root, 1, 4):
-				continue
-			var start := root - Vector2i(7 * direction, 0)
-			if not clear_site(Vector2i(mini(start.x, root.x), root.y), 8, 1):
-				continue
-			if owner != 0:
-				if not acquire(p - Vector2i(0, 4), Vector2i(8, 8), 550):
-					continue
-				if not purchase.is_empty():
-					return purchase
-			pending = tile(p)
-			return build(G.ROADS, 0, start, root)
-		if owner != 0:
-			if not acquire(p, Vector2i(8, 4), 450):
-				continue
-			if not purchase.is_empty():
-				return purchase
-		plan.streets.append(tile(p))
-		return utilities()
-	plan.full = 1
-	return {}
+	return Districts.new(self).grow(rush)
 
 
 func service_needed() -> int:
@@ -561,6 +749,10 @@ func build(group: int, tool: int, start: Vector2i, finish := Vector2i(-1, -1)) -
 
 func complete(command: Dictionary, result: Dictionary) -> void:
 	if not result.ok:
+		if command.get("group") == G.BULLDOZER and plan.has("survey"):
+			plan.erase("terrace")
+		if command.get("group") == G.LANDSCAPE:
+			plan.skip_pond = tile(Vector2i(command.start[0], command.start[1]))
 		plan.erase("quote_cell")
 		var signature := hash([command.kind, command.get("start"), command.get("group"), command.get("tool")]) & 0x7fffffff
 		var failures := int(plan.get("failures", 0)) + 1 if plan.get("failure") == signature else 1
@@ -568,8 +760,10 @@ func complete(command: Dictionary, result: Dictionary) -> void:
 		plan.failures = mini(failures, 6)
 		plan.next = day + 50 * int(plan.failures)
 		return
-	if pending >= 0:
-		plan.streets.append(pending)
+	if command.kind == "build" and command.group == G.BULLDOZER and not plan.has("origin") and plan.has("terrace"):
+		plan.erase("survey")
+		plan.origin = plan.terrace
+		plan.streets = [int(plan.origin) + 4]
 	if command.kind == "build" and command.group == G.POWER and developed > 0:
 		plan.verify = day + 15
 	if command.kind == "region_offer":

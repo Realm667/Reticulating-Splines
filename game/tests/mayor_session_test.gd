@@ -11,6 +11,9 @@ func run() -> void:
 			load_case(args[1] if args.size() > 1 else "region")
 		"expansion":
 			expansion_case()
+		"endgame":
+			endgame_case("region")
+			endgame_case("shared")
 		"shared":
 			shared_case()
 		"resume":
@@ -19,6 +22,7 @@ func run() -> void:
 			session_case("region")
 			if args.is_empty():
 				shared_case()
+				endgame_case("shared")
 	print("Mayor integration failures ", failures)
 	quit(int(failures > 0))
 
@@ -34,9 +38,9 @@ func session_case(mode: String) -> void:
 	session._process(0.2)
 	check(session.members[key].sequence == 0 and world.city.age_in_days() == 0, "paused")
 	session.request({"kind": "speed", "speed": 5})
-	for tick in 220:
-		session._process(0.04)
-		if int(session.members[second].sequence) >= 2:
+	for tick in 1000:
+		session._process(0.2)
+		if int(session.members[second].sequence) >= 2 and int(session.members[key].sequence) >= 2:
 			break
 	check(session.members[key].sequence > 0 and session.members[second].sequence > 0, "both play")
 	var amount: int = world.municipalities[key].city.funds()
@@ -288,3 +292,66 @@ func shared_case() -> void:
 	check(not planner.acquire(site, Vector2i.ONE, 0), "disconnected")
 	session.stop()
 	session.free()
+
+
+func endgame_case(mode: String) -> void:
+	var session := start(3, 42, 64, 1, mode, 100, 1)
+	var world: SharedWorld = session.world
+	var key := world.actors[1]
+	var own: CoopWorld = world.municipalities[key]
+	var qualifying := -1
+	for tick in 2200:
+		session._process(0.2)
+		if qualifying < 0 and own.city.population() >= 100:
+			qualifying = own.city.age_in_days()
+		if session.goal.blocked():
+			break
+	check(session.goal.blocked() and session.goal.winners[0].seat == key.sha256_text(), "computer won")
+	var winners := session.goal.winners.duplicate(true)
+	var day := own.city.age_in_days()
+	var sequence: int = session.members[key].sequence
+	var funds := own.city.funds()
+	check(qualifying >= 0 and day - qualifying >= CityCalendar.DAYS_PER_YEAR - 2, "lead time")
+	session.request({"kind": "speed", "speed": 5})
+	for tick in 60:
+		session._process(0.2)
+	check(day == own.city.age_in_days() and sequence == session.members[key].sequence and funds == own.city.funds(), "frozen results")
+	session.request({"kind": "continue_unscored"})
+	for tick in 650:
+		session._process(0.2)
+		if own.city.age_in_days() >= day + 450:
+			break
+	check(session.goal.unscored and session.goal.winners == winners and own.city.age_in_days() >= day + 450, "unscored play")
+	check(int(session.members[key].plan.next) > day and session.members[key].plan.behind == 0, "continues managing without a race")
+	check(int(session.members[key].sequence) > sequence, "issues commands after continuing")
+	check_districts(session, key, own)
+	print(mode, " qualified ", qualifying, " won ", day, " continued ", own.city.age_in_days(),
+		" commands ", int(session.members[key].sequence) - sequence, " pop ", own.city.population())
+	session.stop()
+	session.free()
+
+
+func check_districts(session: CoopSession, key: String, own: CoopWorld) -> void:
+	var plan: Dictionary = session.members[key].plan
+	var decoded: Dictionary = JSON.parse_string(JSON.stringify(session.members))
+	var saved := {"members": decoded, "host": session.token, "seats": {}}
+	check(CoopSession.Mayors.valid(saved, session.world) and decoded[key].plan.blocks == plan.blocks, "district checkpoint")
+	var sizes := {}
+	for row: Array in plan.blocks:
+		if row[6]:
+			sizes[Vector2i(row[1], row[2])] = true
+			var feed := int(row[3])
+			check(own.city.is_piped(feed / 64, feed % 64), "connected block")
+	check(sizes.size() >= 2, "varied districts")
+	decoded[key].plan.blocks[0][3] = 0
+	check(not CoopSession.Mayors.valid(saved, session.world), "invalid connection rejected")
+	var dry := CityState.copy_for_edit(own.city)
+	dry.document.set_misc_u32(Sc2MiscLayout.WEATHER_RAIN, 0)
+	dry.document.set_misc_u32(Sc2MiscLayout.WATER_LEVEL, 0)
+	for cycle in 13:
+		WaterPhase.run(dry)
+	var planner := CoopSession.Mayors.Planner.new()
+	planner.city = dry
+	planner.plan = plan
+	planner.survey()
+	check(planner.developed > 30 and planner.watered * 10 >= planner.developed * 9, "dry-year water supply")

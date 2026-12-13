@@ -759,6 +759,8 @@ func execute_ordered(actor: String, message: Dictionary) -> Dictionary:
 
 func apply_speed() -> void:
 	var speed := int(requested_speed.get(token, GameSpeedController.Speed.PAUSED))
+	if goal.blocked() and Mayors.present(members):
+		speed = GameSpeedController.Speed.PAUSED
 	world.controller.set_speed(1 if waiting_for_start else speed)
 	if world is SharedWorld:
 		world.set_shared_speed(1 if waiting_for_start else speed)
