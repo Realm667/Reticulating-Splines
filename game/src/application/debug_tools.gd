@@ -50,6 +50,7 @@ func set_debug_mode(enabled: bool, save := true) -> void:
 		app.city_menu_bar.debug_menu.visible = enabled
 
 	if not enabled:
+		_restore_city_biome()
 		state.reset()
 		_clear_views()
 
@@ -183,13 +184,18 @@ func on_debug_menu(id: int) -> void:
 			_status("The script runtime stopped. The next script starts a new one.")
 		CityDebugMenu.MENU_SCRIPT_INSPECTOR:
 			_toggle_script_inspector()
+		CityDebugMenu.MENU_RESTORE_BIOME:
+			_restore_city_biome()
 		CityDebugMenu.MENU_TILE_GRID:
 			if app.map_view != null:
 				app.map_view.debug_view.attach()
 				tile_views.set_grid(not state.tile_grid)
 				_apply_view_change()
 		_:
-			if id >= CityDebugMenu.PREVIEW_BASE:
+			if id >= CityDebugMenu.BIOME_BASE and id < CityDebugMenu.BIOME_BASE + CityBiome.TITLES.size():
+				if DebugMode.enabled:
+					_preview_biome(id - CityDebugMenu.BIOME_BASE)
+			elif id >= CityDebugMenu.PREVIEW_BASE:
 				_status(checks.preview_disaster(id - CityDebugMenu.PREVIEW_BASE, CityDebugMenu.PREVIEW_TICKS))
 			elif CityDebugMenu.CHECKS.has(id) and id not in CityDebugMenu.HANDLED_CHECKS:
 				var field: String = CityDebugMenu.CHECKS[id]
@@ -201,6 +207,20 @@ func on_debug_menu(id: int) -> void:
 				set_tile_layer(id - CityDebugMenu.LAYER_BASE)
 
 	sync_menu()
+
+
+func _restore_city_biome() -> void:
+	if app.document_state.city != null:
+		_preview_biome(CityBiome.read(app.document_state.current_document))
+
+
+func _preview_biome(kind: int) -> void:
+	if app.document_state.city == null or app.map_view == null or app.visual_environment.biome == kind:
+		return
+	# City activation restores the document's own biome, even on a reload.
+	app.visual_environment.set_city_biome(kind)
+	app.static_render.invalidate_rendered_city()
+	app.map_render.refresh_map()
 
 
 func _toggle_script_inspector() -> void:
@@ -260,6 +280,8 @@ func sync_menu() -> void:
 
 	var query := app.tool_state.selected_group == CityToolIds.Group.QUERY
 	var popup := app.city_menu_bar.debug_menu.get_popup()
+	var saved := CityBiome.read(app.document_state.current_document) if app.document_state.city != null else -1
+	CityDebugMenu.sync_biome(popup, app.visual_environment.biome, saved)
 	CityDebugMenu.sync(popup, state,
 		query and app.tool_state.selected_subtool == CityToolIds.Query.TILE_INSPECTOR,
 		query and app.tool_state.selected_subtool == CityToolIds.Query.TRIP_REACH)

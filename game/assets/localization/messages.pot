@@ -13168,3 +13168,15 @@ msgstr ""
 #. Landscape appearance in the Expanded tab.
 msgid "Changes the landscape’s appearance only. Seasons and lighting still apply."
 msgstr ""
+
+#. Temporary biome preview in the Debug menu.
+msgid "Preview Biome"
+msgstr ""
+
+#. Temporary biome preview in the Debug menu.
+msgid "Restore City Biome"
+msgstr ""
+
+#. Temporary biome preview in the Debug menu.
+msgid "Preview a biome without changing the saved city."
+msgstr ""

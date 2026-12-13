@@ -35,10 +35,45 @@ func _run() -> void:
 	_check_capture(main)
 	_check_disable(main)
 	assert(city.document.serialize().data == original, "Debug views do not change the city")
+	await _check_biomes(main)
 	main.queue_free()
 	await process_frame
 	print("PASS: debug mode toggle, Debug menu, debug query tools, tile layers, change baseline, overlays, HUD and capture")
 	quit()
+
+
+func _check_biomes(main: CityApplication) -> void:
+	var document := Sc2xDocument.create_empty(64, "Biome preview").document
+	assert(ExpandedRules.enable(document).is_empty())
+	CityBiome.assign_new_city(document, CityBiome.Kind.BOREAL)
+	assert(main.city_session.activate_document(document))
+	main.frame.select_speed(GameSpeed.Speed.PAUSED)
+	main.debug_tools.set_debug_mode(true, false)
+	main.debug_tools.sync_menu()
+	var popup := main.city_menu_bar.debug_menu.get_popup()
+	var menu := popup.get_item_submenu_node(popup.get_item_index(CityDebugMenu.MENU_BIOME))
+	var restore := menu.get_item_index(CityDebugMenu.MENU_RESTORE_BIOME)
+	assert(menu.is_item_disabled(restore))
+	for kind in CityBiome.TITLES.size():
+		menu.id_pressed.emit(CityDebugMenu.BIOME_BASE + kind)
+		await process_frame
+		assert(main.visual_environment.biome == kind)
+		assert(main.map_view.layers.environment_parameters.get("environment_biome") == kind)
+		assert(CityBiome.read(document) == CityBiome.Kind.BOREAL)
+		assert(menu.is_item_disabled(restore) == (kind == CityBiome.Kind.BOREAL))
+		for item in CityBiome.TITLES.size():
+			assert(menu.is_item_checked(menu.get_item_index(CityDebugMenu.BIOME_BASE + item)) == (kind == item))
+	menu.id_pressed.emit(CityDebugMenu.BIOME_BASE)
+	menu.id_pressed.emit(CityDebugMenu.MENU_RESTORE_BIOME)
+	assert(main.visual_environment.biome == CityBiome.Kind.BOREAL)
+	menu.id_pressed.emit(CityDebugMenu.BIOME_BASE + CityBiome.Kind.GRANITE)
+	main.debug_tools.set_debug_mode(false, false)
+	assert(main.visual_environment.biome == CityBiome.Kind.BOREAL)
+	main.debug_tools.set_debug_mode(true, false)
+	menu.id_pressed.emit(CityDebugMenu.BIOME_BASE + CityBiome.Kind.HIGHLAND)
+	assert(main.city_session.activate_document(EmptyCityTemplate.create(128)))
+	assert(main.visual_environment.biome == CityBiome.Kind.STANDARD)
+	main.debug_tools.set_debug_mode(false, false)
 
 
 func _check_hidden_tools(main: CityApplication) -> void:

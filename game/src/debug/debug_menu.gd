@@ -1,7 +1,6 @@
 class_name CityDebugMenu
 extends RefCounted
-## Items of the Debug menu. The menu appears in debug mode. Its tile layer and
-## change baseline submenus send their own IDs to the same handler.
+## Items of the Debug menu. Submenus send their own IDs to the same handler.
 
 const MENU_TILE_INSPECTOR := 0x8400
 const MENU_TRIP_QUERY := 0x8401
@@ -32,6 +31,9 @@ const MENU_REMOVE_ORPHAN_LABELS := 0x8419
 const MENU_RUN_SCRIPT := 0x841a
 const MENU_RESET_SCRIPTS := 0x841b
 const MENU_SCRIPT_INSPECTOR := 0x841c
+const MENU_BIOME := 0x841d
+const MENU_RESTORE_BIOME := 0x841e
+const BIOME_BASE := 0x8430
 # a disaster preview item has this ID plus the disaster ID
 const PREVIEW_BASE := 0x8700
 # disaster ticks of a menu preview. The Scenario tab of the Debug window sets other counts
@@ -66,6 +68,7 @@ const TOOLTIPS := {
 	MENU_DRAW_ORDER: "Write the painter order number on each sprite in view.",
 	MENU_THING_PATHS: "Show the position and path of each moving thing.",
 	MENU_FREEZE_PALETTE: "Stop the palette animation of water, lights and fire.",
+	MENU_BIOME: "Preview a biome without changing the saved city.",
 	MENU_MISSING_ARTWORK: "Look for tiles around the view that have no sprite in the tile set.",
 	MENU_REPAIR_BAD_TERRAIN: ("Repair dry tiles under a water level above the city's, as sc2kfix does. " +
 		"The Unusual Values layer shows them. Undo Edit restores them."),
@@ -108,6 +111,7 @@ static func populate(popup: PopupMenu, handler: Callable) -> void:
 	popup.add_check_item("Draw Order", MENU_DRAW_ORDER)
 	popup.add_check_item("Moving Thing Paths", MENU_THING_PATHS)
 	popup.add_check_item("Freeze Palette Cycling", MENU_FREEZE_PALETTE)
+	popup.add_submenu_node_item("Preview Biome", _biome_menu(handler), MENU_BIOME)
 	popup.add_item("Check Missing Artwork", MENU_MISSING_ARTWORK)
 	popup.add_item("Repair Bad Terrain", MENU_REPAIR_BAD_TERRAIN)
 	popup.add_item("Find Orphaned Labels", MENU_FIND_ORPHAN_LABELS)
@@ -130,6 +134,27 @@ static func populate(popup: PopupMenu, handler: Callable) -> void:
 
 	for id: int in TOOLTIPS:
 		popup.set_item_tooltip(popup.get_item_index(id), TOOLTIPS[id])
+
+
+static func _biome_menu(handler: Callable) -> PopupMenu:
+	var menu := PopupMenu.new()
+	menu.name = "BiomePreviews"
+	for kind in CityBiome.TITLES.size():
+		menu.add_radio_check_item(CityBiome.TITLES[kind], BIOME_BASE + kind)
+	menu.add_separator()
+	menu.add_item("Restore City Biome", MENU_RESTORE_BIOME)
+	menu.id_pressed.connect(handler)
+	return menu
+
+
+static func sync_biome(popup: PopupMenu, active: int, saved: int) -> void:
+	var menu := _submenu(popup, MENU_BIOME)
+	if menu == null:
+		return
+	popup.set_item_disabled(popup.get_item_index(MENU_BIOME), saved < 0)
+	for kind in CityBiome.TITLES.size():
+		menu.set_item_checked(menu.get_item_index(BIOME_BASE + kind), kind == active)
+	menu.set_item_disabled(menu.get_item_index(MENU_RESTORE_BIOME), active == saved)
 
 
 static func _preview_menu(handler: Callable) -> PopupMenu:

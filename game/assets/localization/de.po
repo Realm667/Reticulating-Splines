@@ -31697,3 +31697,15 @@ msgstr "Borealer Wald"
 #. Landscape appearance in the Expanded tab.
 msgid "Changes the landscape’s appearance only. Seasons and lighting still apply."
 msgstr "Ändert nur das Aussehen der Landschaft. Jahreszeiten und Beleuchtung bleiben wirksam."
+
+#. Temporary biome preview in the Debug menu.
+msgid "Preview Biome"
+msgstr "Biom testen"
+
+#. Temporary biome preview in the Debug menu.
+msgid "Restore City Biome"
+msgstr "Stadtbiom wiederherstellen"
+
+#. Temporary biome preview in the Debug menu.
+msgid "Preview a biome without changing the saved city."
+msgstr "Teste ein Biom, ohne den Spielstand zu verändern."

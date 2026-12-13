@@ -12837,3 +12837,15 @@ msgstr "북방림"
 #. Landscape appearance in the Expanded tab.
 msgid "Changes the landscape’s appearance only. Seasons and lighting still apply."
 msgstr "풍경의 모습만 바뀝니다. 계절과 조명 효과는 그대로 적용됩니다."
+
+#. Temporary biome preview in the Debug menu.
+msgid "Preview Biome"
+msgstr "생물 군계 미리 보기"
+
+#. Temporary biome preview in the Debug menu.
+msgid "Restore City Biome"
+msgstr "도시 생물 군계 복원"
+
+#. Temporary biome preview in the Debug menu.
+msgid "Preview a biome without changing the saved city."
+msgstr "저장된 도시를 변경하지 않고 생물 군계를 미리 봅니다."

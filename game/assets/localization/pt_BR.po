@@ -34650,3 +34650,15 @@ msgstr "Floresta boreal"
 #. Landscape appearance in the Expanded tab.
 msgid "Changes the landscape’s appearance only. Seasons and lighting still apply."
 msgstr "Altera apenas a aparência da paisagem. As estações e a iluminação continuam em vigor."
+
+#. Temporary biome preview in the Debug menu.
+msgid "Preview Biome"
+msgstr "Prévia do bioma"
+
+#. Temporary biome preview in the Debug menu.
+msgid "Restore City Biome"
+msgstr "Restaurar bioma da cidade"
+
+#. Temporary biome preview in the Debug menu.
+msgid "Preview a biome without changing the saved city."
+msgstr "Teste um bioma sem alterar a cidade salva."
