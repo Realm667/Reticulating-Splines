@@ -86,8 +86,21 @@ func _ready() -> void:
 	size_changed.connect(func() -> void: _fit_content.call_deferred())
 	visibility_changed.connect(func() -> void: _fit_content.call_deferred())
 	get_vbox().minimum_size_changed.connect(func() -> void: _fit_content.call_deferred())
+	window_input.connect(_gamepad_input)
 	_fit_bounds()
 	_refresh_cloud()
+
+
+func _gamepad_input(event: InputEvent) -> void:
+	var button := event as InputEventJoypadButton
+	if button == null or not button.pressed:
+		return
+	if button.button_index == JOY_BUTTON_B:
+		set_input_as_handled()
+		get_cancel_button().pressed.emit()
+	elif button.button_index in [JOY_BUTTON_A, JOY_BUTTON_DPAD_DOWN] and gui_get_focus_owner() is LineEdit:
+		set_input_as_handled()
+		get_ok_button().grab_focus()
 
 
 func _fit_bounds() -> void:

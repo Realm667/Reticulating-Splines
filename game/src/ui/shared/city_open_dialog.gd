@@ -55,6 +55,7 @@ func _ready() -> void:
 	save_list.can_modify = _can_modify_entry
 	save_list.trash_requested.connect(_confirm_trash)
 	save_list.rename_requested.connect(_begin_rename)
+	window_input.connect(_gamepad_input)
 	_add_folder_button()
 	_translate_navigation.call_deferred()
 	var navigation: HSplitContainer
@@ -122,6 +123,42 @@ func _ready() -> void:
 	get_vbox().minimum_size_changed.connect(func() -> void: _fit_pending = true)
 	_build_sources()
 	_fit_bounds()
+
+
+func focus_gamepad_list() -> void:
+	if visible and is_instance_valid(save_list) and save_list.is_visible_in_tree():
+		save_list.grab_focus()
+
+
+func _gamepad_input(event: InputEvent) -> void:
+	var button := event as InputEventJoypadButton
+	if button == null or not button.pressed or save_list == null or not save_list.is_visible_in_tree():
+		return
+	if button.button_index == JOY_BUTTON_B:
+		set_input_as_handled()
+		get_cancel_button().pressed.emit()
+		return
+	if button.button_index not in [JOY_BUTTON_A, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
+		return
+	var focus := gui_get_focus_owner()
+	if focus != save_list and focus != null and not (focus is LineEdit or focus == save_list.native_list):
+		return
+	var root_item := save_list.get_root()
+	if root_item == null or root_item.get_first_child() == null:
+		return
+	set_input_as_handled()
+	save_list.grab_focus()
+	var selected := save_list.get_selected()
+	if selected == null:
+		root_item.get_first_child().select(0)
+	elif button.button_index == JOY_BUTTON_A:
+		save_list.item_activated.emit()
+	else:
+		var next := selected.get_next_visible() if button.button_index == JOY_BUTTON_DPAD_DOWN else selected.get_prev_visible()
+		if next != null and next != root_item:
+			next.select(0)
+	save_list._selected()
+	save_list.ensure_cursor_is_visible()
 
 
 func _build_sources() -> void:

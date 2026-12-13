@@ -399,7 +399,10 @@ func cancel_placement() -> bool:
 
 
 func _move_placement(point: Vector2) -> void:
-	var tile := map.camera._tile_at(point)
+	preview_building(map.camera._tile_at(point))
+
+
+func preview_building(tile: Vector2i) -> void:
 	if tile.x < 0:
 		return
 	_placement_tile = tile

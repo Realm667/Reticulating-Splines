@@ -131,6 +131,12 @@
     "lane": "product"
   },
   {
+    "id": "city_gamepad_test",
+    "script": "tests/city_gamepad_test.gd",
+    "domain": "ui",
+    "lane": "product"
+  },
+  {
     "id": "map_navigation_test",
     "script": "tests/map_navigation_test.gd",
     "domain": "ui",

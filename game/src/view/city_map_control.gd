@@ -153,6 +153,7 @@ var data_view_signature: Array = []
 var data_geometry_signature: Array = []
 var data_value_texture: ImageTexture
 var hover_tile := Vector2i(-1, -1)
+var gamepad_cursor_tile := Vector2i(-1, -1)
 var dynamic_sprites: Array[CityDynamicVisual] = []
 var layers: CityMapLayers = CityMapLayers.new(self)
 var signs: CityMapSigns = CityMapSigns.new(self)

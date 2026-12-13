@@ -94,6 +94,13 @@ func _draw_overlay() -> void:
 
 	if map.trip_reach != null:
 		map.trip_reach.draw_on(canvas, scale, offset, map.trip_query_underground)
+	var cursor := map.gamepad_cursor_tile
+	if cursor.x >= 0:
+		var polygon := Renderer.terrain_surface_polygon(map.city, cursor.x, cursor.y)
+		if polygon.size() == 4:
+			var center := ((polygon[0] + polygon[2]) * 0.5) * scale + offset
+			canvas.draw_arc(center, 7.0, 0.0, TAU, 20, Color.BLACK, 4.0, true)
+			canvas.draw_arc(center, 7.0, 0.0, TAU, 20, Color.WHITE, 2.0, true)
 
 
 func set_city_view(

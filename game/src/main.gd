@@ -83,6 +83,7 @@ var settings: ApplicationSettings = ApplicationSettings.new(self)
 var scurk_workspace: ApplicationScurkWorkspace = ApplicationScurkWorkspace.new(self)
 var scurk_output: ApplicationScurkOutput = ApplicationScurkOutput.new(self)
 var camera_input: ApplicationCameraInput = ApplicationCameraInput.new(self)
+var gamepad: CityGamepad = CityGamepad.new(self)
 var controls: ApplicationControls = ApplicationControls.new(self)
 var menus: ApplicationMenus = ApplicationMenus.new(self)
 var reports: ApplicationReports = ApplicationReports.new(self)
@@ -225,6 +226,7 @@ func _process(delta: float) -> void:
 		return
 	classic_cheats.process()
 	frame.process(delta)
+	gamepad.process(delta)
 	regions.process()
 	autosave.process(delta)
 	cloud_saves.process(delta)
@@ -239,6 +241,9 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if photo_mode != null and photo_mode.active:
+		return
+	if gamepad.input(event):
+		get_viewport().set_input_as_handled()
 		return
 	camera_input.input(event)
 

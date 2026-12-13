@@ -139,6 +139,52 @@ func cancel_active_selection() -> bool:
 	return true
 
 
+func update_gamepad_selection(tile: Vector2i, anchored: bool) -> void:
+	map.hover_tile = tile
+	if anchored and tile.x >= 0:
+		if map.navigation.placement_tile().x >= 0:
+			map.navigation.preview_building(tile)
+		elif tile != map.selection_end:
+			map.selection_end = tile
+			map.selection_moved = tile != map.selection_start
+			_rebuild_selection_path()
+			map.selection_changed.emit(map.selection_start, tile, map.selection_path.duplicate(), map.selection_moved)
+	map.queue_redraw()
+
+
+func confirm_gamepad_selection(tile: Vector2i, anchored: bool) -> bool:
+	if not map.edit_enabled or tile.x < 0:
+		return anchored
+	if map.touch_placement_tool >= 0:
+		map.navigation.preview_building(tile)
+		if anchored:
+			map.navigation._confirm_building()
+		return map.navigation.placement_tile().x >= 0
+	if uses_paint_brush():
+		_emit_brush_dab(tile, false)
+		last_brush_tile = Vector2i(-1, -1)
+		return false
+	if map.selection_mode == "point":
+		map.selection_completed.emit(tile, tile, [tile] as Array[Vector2i], false)
+		map.selection_finished.emit()
+		return false
+	if not anchored:
+		map.selection_start = tile
+		map.selection_end = tile
+		map.selection_moved = false
+		_rebuild_selection_path()
+		map.selection_started.emit()
+		map.selection_changed.emit(tile, tile, map.selection_path.duplicate(), false)
+		map.queue_redraw()
+		return true
+	update_gamepad_selection(tile, true)
+	map.selection_completed.emit(map.selection_start, map.selection_end, map.selection_path.duplicate(), map.selection_moved)
+	_clear_selection()
+	map.queue_redraw()
+	map.selection_finished.emit()
+	return false
+
+
 # true while a click queries at once, as the held query modifier makes it.
 # the map then marks what the Query tool marks with every tool
 func query_preview_active() -> bool:

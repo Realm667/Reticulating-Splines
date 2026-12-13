@@ -269,6 +269,14 @@ For original graphics, sound, music and data, follow [Import SimCity 2000](#impo
 The optional replacement packs are separate sources; original game data is not
 included in the source checkout.
 
+### Gamepad controls
+
+Use the left stick to pan and the right stick to move the build cursor. The D-pad steps one tile at a time along the isometric grid and moves focus in menus. LB and RB zoom out and in.
+
+Press the primary face button (A on an Xbox layout) to confirm. For roads and zones, confirm the first tile, extend the preview, and confirm again. For buildings, confirm to show the preview, then confirm the placement. The secondary face button (B) cancels.
+
+X opens the tool sidebar. Choose a category, then a tool. Y saves the city, Start opens the main menu, and Back or Select pauses or resumes the simulation.
+
 <a id="upstream-project"></a>
 
 ## Technical origins

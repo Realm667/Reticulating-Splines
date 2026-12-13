@@ -49,6 +49,8 @@ func open_city_dialog() -> void:
 		app.city_dialogs.city_open_dialog.current_dir = app.asset_state.reference_root.path_join("CITIES")
 
 	app.city_dialogs.city_open_dialog.popup_centered_ratio(0.8)
+	if app.gamepad.active:
+		app.city_dialogs.city_open_dialog.focus_gamepad_list.call_deferred()
 
 
 func open_scenario_dialog() -> void:
@@ -263,6 +265,8 @@ func open_save_dialog() -> void:
 	var cloud_path: String = app.coop.multiplayer_save_path if app.coop.active() else document_state.current_save_path
 	cloud_dialog.prepare_cloud(cloud_path, not app.coop.active() or app.coop.session.hosting)
 	app.city_dialogs.city_save_dialog.popup_centered_ratio(0.8)
+	if app.gamepad.active:
+		cloud_dialog.get_ok_button().grab_focus.call_deferred()
 
 
 func _city_has_unsaved_changes() -> bool:
