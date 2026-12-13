@@ -148,6 +148,22 @@ func grow(rush: bool) -> Dictionary:
 				var size := Vector2i(base.size.x, depth) if direction.x == 0 else Vector2i(depth, base.size.y)
 				var offset := direction * ((base.size if direction.x + direction.y > 0 else size) - Vector2i.ONE)
 				candidates.append(Rect2i(base.position + offset, size))
+	# Shared towns cannot switch regional cells. On a second pass around
+	# a tight parcel, try a staggered extension sharing part of a street.
+	var regular := candidates.size()
+	if ai.owner != 0 and level > 1 and plan.has("full") and ai.city.funds() >= 2 * ai.RESERVE[level]:
+		for row: Array in blocks:
+			if int(row[FRONTAGE]):
+				continue
+			var base := rect(row)
+			for direction: Vector2i in DIRECTIONS:
+				var along := Vector2i(absi(direction.y), absi(direction.x))
+				var length := base.size.x if along.x else base.size.y
+				var depth := 3 + level
+				var size := along * 5 + direction.abs() * depth
+				var edge := direction * ((base.size if direction.x + direction.y > 0 else size) - Vector2i.ONE)
+				for shift: int in [-2, length - 3]:
+					candidates.append(Rect2i(base.position + edge + along * shift, size))
 	var cursor := clampi(int(plan.get("front", 0)), 0, candidates.size())
 	var score := 0
 	var best := Rect2i()
@@ -158,7 +174,7 @@ func grow(rush: bool) -> Dictionary:
 		var inside := area.grow(-1)
 		if not ai.clear_site(inside.position, inside.size.x, inside.size.y):
 			continue
-		var assessment := evaluate(area)
+		var assessment := evaluate(area, false, i >= regular)
 		if assessment.x > score:
 			score = assessment.x
 			feed = assessment.y
@@ -303,7 +319,7 @@ func free_strip(a: Vector2i, b: Vector2i) -> bool:
 	return ai.clear_site(a.min(b), absi(a.x - b.x) + 1, absi(a.y - b.y) + 1)
 
 
-func evaluate(area: Rect2i, allow_slope := false) -> Vector2i:
+func evaluate(area: Rect2i, allow_slope := false, needs_street := false) -> Vector2i:
 	var corners := rim(area)
 	var feed := -1
 	var shared := 0
@@ -333,7 +349,7 @@ func evaluate(area: Rect2i, allow_slope := false) -> Vector2i:
 					quality = priority
 					feed = id
 			p += step
-	if feed < 0:
+	if feed < 0 or (needs_street and shared < 3):
 		return Vector2i(-1, -1)
 	var lots := area.grow(-1).get_area()
 	var score := lots + shared * 3 - (area.size.x + area.size.y)

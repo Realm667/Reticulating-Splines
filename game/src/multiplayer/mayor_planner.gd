@@ -571,6 +571,10 @@ func utilities() -> Dictionary:
 			if clear_site(extra, 4, 4):
 				plan.aux = tile(extra + Vector2i.ONE)
 				return build(G.POWER, CityToolIds.Power.COAL, extra + Vector2i.ONE)
+		if powered < developed and own.engine.power_usage_percent >= 99 and plan.has("blocks"):
+			var plant_order := find_plant()
+			if not plant_order.is_empty():
+				return plant_order
 	if (developed >= 6 or plan.has("compact")) and city.funds() >= RESERVE[level] + 350:
 		var water := reservoirs()
 		if not water.is_empty():
@@ -581,6 +585,35 @@ func utilities() -> Dictionary:
 			return build(G.WATER, CityToolIds.Water.TOWER, tower)
 	if developed > 4 and powered * 4 < developed * 3:
 		reason = "wait"
+	return {}
+
+
+# Late in the game the original reserve site may already be a street.
+# Scan a few free frontages per turn and require a live connection.
+func find_plant() -> Dictionary:
+	var blocks: Array = plan.blocks
+	var cursor := clampi(int(plan.get("plant_scan", 0)), 0, blocks.size())
+	var stop := mini(cursor + 6, blocks.size())
+	var districts := Districts.new(self)
+	for i in range(cursor, stop):
+		var area := districts.rect(blocks[i]).grow(-1)
+		for direction: Vector2i in RegionRules.DIRECTIONS:
+			var along := Vector2i(absi(direction.y), absi(direction.x))
+			var span := area.size.x if along.x else area.size.y
+			var edge := area.position + (area.size - Vector2i.ONE) * direction.max(Vector2i.ZERO)
+			for offset in span:
+				var source := edge + offset * along
+				if not city.is_powered(source.x, source.y):
+					continue
+				for shift in 4:
+					var site := source + direction + direction.min(Vector2i.ZERO) * 3 - along * shift
+					if not clear_site(site, 4, 4):
+						continue
+					var command := build(G.POWER, CityToolIds.Power.COAL, site + Vector2i.ONE)
+					if not command.is_empty():
+						plan.aux = tile(site + Vector2i.ONE)
+						return command
+	plan.plant_scan = stop if stop < blocks.size() else 0
 	return {}
 
 
