@@ -32,9 +32,30 @@ func apron(r: Rect2i, tool: int) -> Dictionary:
 	if not quote.ok or not quote.affordable or quote.changed_tiles != r.get_area():
 		return {}
 	var land: int = r.get_area() * ai.world.land_price if ai.owner else 0
-	if quote.cost + land + ai.reserve() + 1200 > city.funds():
+	if quote.cost + land + ai.reserve() + (500 if tool == P.SEAPORT else 1200) > city.funds():
 		return {}
 	return ai.build(G.PORTS, tool, r.position, last)
+
+
+func yard(map: CityState, p: Vector2i) -> bool:
+	var lots: Array[Vector2i] = [p]
+	var walk := 0
+	while walk < lots.size() and lots.size() < 12:
+		var q := lots[walk]
+		walk += 1
+		for dir: Vector2i in RegionRules.DIRECTIONS:
+			var next := q + dir
+			if next in lots or p.distance_squared_to(next) > 36:
+				continue
+			var i := map.index_of(next.x, next.y)
+			if i < 0 or map.terrain[i] or map.is_water(next.x, next.y) or map.zones[i] & 15:
+				continue
+			if map.buildings[i] >= B.SMALL_PARK or map.buildings[i] == B.RADIOACTIVE_WASTE:
+				continue
+			if ai.owner and not ai.available(i):
+				continue
+			lots.append(next)
+	return lots.size() >= 12
 
 
 func berth(p: Vector2i, sea: Vector2i) -> Dictionary:
@@ -48,16 +69,7 @@ func berth(p: Vector2i, sea: Vector2i) -> Dictionary:
 				return order
 	# A feeder can split a rectangular yard. Start an irregular port
 	# only if there are at least twelve connected, buildable lots.
-	var lots: Array[Vector2i] = [p]
-	var walk := 0
-	while walk < lots.size() and lots.size() < 12:
-		var q := lots[walk]
-		walk += 1
-		for dir: Vector2i in RegionRules.DIRECTIONS:
-			var next := q + dir
-			if next not in lots and p.distance_squared_to(next) <= 36 and ai.clear_site(next, 1, 1):
-				lots.append(next)
-	if lots.size() < 12:
+	if not yard(city, p):
 		return {}
 	for dir: Vector2i in [side, -side, -sea]:
 		for length in range(5, 0, -1):
@@ -69,21 +81,31 @@ func berth(p: Vector2i, sea: Vector2i) -> Dictionary:
 
 
 func enlarge(sites: RefCounted) -> Dictionary:
-	if ai.day < int(plan.get("port_review", 0)) or ai.surplus < 500 or city.funds() < ai.reserve() + 5500:
+	# Complete the cargo yard even if the first crane has yet to open.
+	# Roads, utilities and other ownership remain off limits.
+	var wharf := int(plan.get("wharf", -1))
+	if wharf >= 0 and (wharf >= city.buildings.size() or city.zones[wharf] & 15 != 9 or ai.owner and ai.world.owners[wharf] != ai.owner):
+		plan.erase("wharf")
+		wharf = -1
+	if ai.day < int(plan.get("port_review", 0)):
 		return {}
-	var docks: bool = sites.tiles(B.CRANE) > 0
+	if ai.surplus < (150 if wharf >= 0 else 500) or city.funds() < ai.reserve() + (1600 if wharf >= 0 else 5500):
+		return {}
+	var docks: bool = wharf >= 0 or sites.tiles(B.CRANE) > 0
 	var air: bool = sites.tiles(B.RUNWAY) > 0 and city.population() >= 100000
 	if not docks and not air:
 		return {}
 	var total := city.buildings.size()
 	var cursor := clampi(int(plan.get("port_strip", 0)), 0, total - 1)
+	if wharf >= 0:
+		cursor = wharf
 	var end := mini(total, cursor + 2048)
 	plan.port_strip = end % total
 	plan.port_review = ai.day + (900 if end == total else 15)
 	for i in range(cursor, end):
 		var id := city.buildings[i]
 		var airport := id == B.RUNWAY
-		if not ((airport and air) or (id == B.CRANE and docks)):
+		if i != wharf and not ((airport and air) or (id == B.CRANE and docks)):
 			continue
 		var zone := 8 if airport else 9
 		if city.zones[i] & 15 != zone or ai.owner and ai.world.owners[i] != ai.owner:
@@ -112,6 +134,7 @@ func enlarge(sites: RefCounted) -> Dictionary:
 			plan.port_strip = mini(total, bounds.end.x * city.map_size) % total
 		plan.port_review = ai.day + 150
 		if queue.size() >= cap:
+			plan.erase("wharf")
 			return {}
 		var preferred := Vector2i.RIGHT if bounds.size.x <= bounds.size.y else Vector2i.DOWN
 		var other := Vector2i(preferred.y, preferred.x)
@@ -126,7 +149,7 @@ func enlarge(sites: RefCounted) -> Dictionary:
 				var order := apron(Rect2i(a.min(b), (b - a).abs() + Vector2i.ONE), tool)
 				if not order.is_empty():
 					plan.port_strip = i
-					plan.port_review = ai.day + (3 if order.kind == "land_buy" else 300)
+					plan.port_review = ai.day + (3 if order.kind == "land_buy" or wharf >= 0 else 300)
 					return order
 		if not airport:
 			for p in queue:
@@ -139,8 +162,9 @@ func enlarge(sites: RefCounted) -> Dictionary:
 						var order := apron(Rect2i(a.min(b), (a - b).abs() + Vector2i.ONE), tool)
 						if not order.is_empty():
 							plan.port_strip = i
-							plan.port_review = ai.day + (3 if order.kind == "land_buy" else 60)
+							plan.port_review = ai.day + (3 if order.kind == "land_buy" or wharf >= 0 else 60)
 							return order
+		plan.erase("wharf")
 		return {}
 	return {}
 

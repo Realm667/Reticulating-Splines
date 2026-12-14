@@ -375,6 +375,11 @@ func neighbourhoods(source: CityState) -> void:
 	check(Planner.Gateways.target(false, 0) == 16 and Planner.Gateways.target(false, 100000) == 32, "port growth")
 	var quay := access.berth(Vector2i(28, 17), Vector2i.UP)
 	check(quay.get("start") == [23, 17] and quay.get("finish") == [28, 20], "reserve a working wharf")
+	for dir: Vector2i in RegionRules.DIRECTIONS:
+		var q := Vector2i(28, 17) + dir
+		city.set_building_id(q.x, q.y, B.SMALL_PARK)
+	check(not access.yard(city, Vector2i(28, 17)), "reject a disconnected wharf")
+	check(access.berth(Vector2i(28, 17), Vector2i.UP).is_empty(), "avoid stranded port tiles")
 	check(planner.clear_site(Vector2i(0, 12), 1, 3, false, false, true), "allow boundary lots")
 	check(not planner.clear_site(Vector2i(-1, 12), 1, 3, false, false, true), "stay inside boundary")
 	planner.plan.main_from = city.index_of(28, 22)

@@ -139,6 +139,13 @@ func supply() -> Dictionary:
 	var tool := plant_choice()
 	if tool < 0:
 		return {}
+	# A town approaching the limit can still save up for a larger unit
+	# while the existing grid has headroom. Keep the emergency option.
+	if tool == P.GAS and tiles(B.GAS_POWER) >= 48 and ai.surplus >= 500 and not urgent:
+		var price := ToolCatalog.tool(G.POWER, P.COAL).cost
+		if city.funds() < ai.reserve() + price and price <= city.funds() - ai.reserve() + ai.surplus * 5:
+			ai.reason = "wait"
+			return {}
 	var order := locate(G.POWER, tool)
 	if order.get("kind") == "build" and order.group == G.POWER:
 		plan.grid_due = ai.day + 30

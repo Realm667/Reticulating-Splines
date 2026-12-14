@@ -85,6 +85,8 @@ static func valid(value: Variant, size: int) -> bool:
 			return false
 	if value.has("satellite") and (not CoopWorld.whole_number(value.satellite, 0, size * size - 1) or not value.get("streets") is Array or not value.streets.any(func(index: Variant) -> bool: return (index is float or index is int) and int(index) == int(value.satellite) + 4)):
 		return false
+	if value.has("wharf") and not CoopWorld.whole_number(value.wharf, 0, size * size - 1):
+		return false
 	if value.has("main_from") != value.has("main_to"):
 		return false
 	if value.has("main_from"):
@@ -263,6 +265,14 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 			plan.erase("recovery_budget")
 		elif own.engine.power_usage_percent >= 85 and city.funds() < reserve() + 4500:
 			return {}
+	if plan.has("wharf") and day >= int(plan.get("port_review", 0)):
+		var extension := Gateways.new(self).enlarge(Sites.new(self))
+		if not extension.is_empty():
+			return extension
+	if developed >= 300 and day >= int(plan.get("port_due", 0)) and not plan.has("line_a"):
+		var harbour := Access.new(self).trade(Sites.new(self))
+		if not harbour.is_empty():
+			return harbour
 	if bank_surplus(city.population()) and not plan.has("line_a"):
 		var active_route: bool = plan.has("routes") and not plan.routes.is_empty() and not plan.routes.back()[Corridors.DONE]
 		var active_block: bool = plan.has("blocks") and not plan.blocks.is_empty() and not plan.blocks.back()[Districts.FINISHED]
@@ -307,6 +317,21 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 				order = Renewal.new(self).rebalance()
 				if not order.is_empty():
 					return order
+			# Idle factories and rising unemployment need access to trade
+			# before another round of housing and power investment.
+			if day < int(plan.get("shipping_until", 0)) and developed >= 1800 and surplus > 100:
+				if not own.engine.industry_connections and not sites.tiles(B.CRANE) and sites.workers(5) >= 1300:
+					if city.funds() < reserve() + 8000 and city.document.misc_u32(Sc2MiscLayout.UNEMPLOYMENT) >= 8:
+						return {}
+			if plan.has("full") and developed >= 1100 and city.population() < 105000 and goal == "endless":
+				var frontier := Frontier.new(self)
+				if frontier.reserve_pass():
+					plan.next = day + PERIOD[level]
+					return {}
+				if day < int(plan.get("pass_until", 0)):
+					var pass_order := frontier.search()
+					if not pass_order.is_empty():
+						return pass_order
 			order = sites.invest()
 			if not order.is_empty() or reason == "wait":
 				return order

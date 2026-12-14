@@ -18,6 +18,19 @@ func _init(planner: RefCounted) -> void:
 	city = ai.city
 
 
+# Waiting for an empty construction queue can take decades in a town
+# with little outside trade. Look for harbour land before the shoreline
+# fills up. Continue other work if there is no suitable quay in this band.
+func trade(sites: RefCounted) -> Dictionary:
+	if ai.day < int(plan.get("port_due", 0)) or ai.developed < 300 or ai.surplus < 150:
+		return {}
+	if city.funds() < ai.reserve() + 800 or sites.tiles(B.CRANE) or ai.own.engine.industry_connections:
+		return {}
+	if sites.workers(5) < 500 or not ToolAvailability.is_available(city, G.PORTS, P.SEAPORT):
+		return {}
+	return port()
+
+
 func check(sites: RefCounted) -> Dictionary:
 	if city.funds() < ai.reserve() + 1800 or ai.surplus < 150:
 		return {}
@@ -25,7 +38,7 @@ func check(sites: RefCounted) -> Dictionary:
 		var campus := outreach(sites)
 		if not campus.is_empty():
 			return campus
-	if ai.day >= int(plan.get("port_due", 0)) and not sites.tiles(B.CRANE) and sites.workers(5) >= 500 and ToolAvailability.is_available(city, G.PORTS, P.SEAPORT):
+	if ai.day >= int(plan.get("port_due", 0)) and ai.own.engine.industry_connections and not sites.tiles(B.CRANE) and sites.workers(5) >= 500 and ToolAvailability.is_available(city, G.PORTS, P.SEAPORT):
 		var dock := port()
 		if not dock.is_empty():
 			return dock
@@ -294,10 +307,13 @@ func port() -> Dictionary:
 				continue
 			if not nearby(p):
 				continue
+			plan.shipping_until = ai.day + 6000
 			var action := quay(p, dir)
 			if not action.is_empty():
 				if action.kind == "build" and action.group == G.PORTS:
 					plan.port_due = ai.day + 3000
+					plan.wharf = ai.tile(p)
+					plan.port_review = ai.day + 5
 				else:
 					plan.port_walk = i
 					plan.port_due = ai.day + 7
@@ -360,6 +376,8 @@ func quay(p: Vector2i, dir: Vector2i) -> Dictionary:
 			return {}
 		for cell: Vector2i in street.dry_points:
 			extra.append(ai.tile(cell))
+	if not ai.Gateways.new(ai).yard(copy, p):
+		return {}
 	var line := feeder(copy, p, dir)
 	if line.is_empty():
 		return {}
@@ -369,6 +387,14 @@ func quay(p: Vector2i, dir: Vector2i) -> Dictionary:
 		var step := (b - a).sign()
 		for k in range(1 + maxi(absi(b.x - a.x), absi(b.y - a.y))):
 			extra.append(ai.tile(a + step * k))
+	# Keep the approach clear of the cargo yard. Test it on the map
+	# with the proposed road and the last leg of the power line.
+	if a != p:
+		var trial_line := NetworkCommand.apply(copy, G.POWER, 0, b, a, -1, 0)
+		if not trial_line.ok or trial_line.stopped_early:
+			return {}
+	if not ai.Gateways.new(ai).yard(copy, p) or price + ai.reserve() + 700 > city.funds():
+		return {}
 	if ai.owner:
 		if not ai.acquire(p, Vector2i.ONE, price + 1000, true, extra):
 			return {}
@@ -423,8 +449,7 @@ func feeder(map: CityState, p: Vector2i, sea: Vector2i) -> Array:
 				continue
 			for i in shortest:
 				var end := start + heading * i
-				var j: int = ai.tile(end)
-				if j < 0 or map.buildings[j] >= B.SMALL_PARK or map.is_water(end.x, end.y) or not ai.clear_site(end, 1, 1, true):
+				if not cable_lot(map, end):
 					break
 				var source := false
 				for d: Vector2i in DIR:
@@ -438,7 +463,69 @@ func feeder(map: CityState, p: Vector2i, sea: Vector2i) -> Array:
 					selected = [start, end]
 					shortest = i
 				break
+	if selected.is_empty():
+		return corner_feeder(map, p, sea)
 	return selected
+
+
+func cable_lot(map: CityState, p: Vector2i) -> bool:
+	var j: int = ai.tile(p)
+	if j < 0 or map.is_water(p.x, p.y) or map.zones[j] & 15 or ai.owner and not ai.available(j):
+		return false
+	var id := map.buildings[j]
+	return id in [B.ROAD_STRAIGHT_1, B.ROAD_STRAIGHT_2] or (id < B.SMALL_PARK and id != B.RADIOACTIVE_WASTE)
+
+
+# A street along the shore may separate the berth from the city grid.
+# Test the whole bend, including a legal crossing. Build only the first
+# leg and check the new power source again on the next visit.
+func corner_feeder(map: CityState, p: Vector2i, sea: Vector2i) -> Array:
+	var trials := 0
+	var best := 25
+	var chosen := []
+	var gateway: RefCounted = ai.Gateways.new(ai)
+	for side: Vector2i in DIR:
+		if side == sea:
+			continue
+		var start := p + side
+		if not cable_lot(map, start):
+			continue
+		for heading: Vector2i in DIR:
+			if heading == -side or heading == sea:
+				continue
+			var axis := Vector2i(heading.y, heading.x)
+			for k in range(1, mini(best, 14)):
+				var turn := start + heading * k
+				if not cable_lot(map, turn):
+					break
+				if map.building_id(turn.x, turn.y) >= B.SMALL_PARK:
+					continue
+				for signum: int in [1, -1]:
+					for span in range(1, mini(18, best - k)):
+						var end := turn + axis * span * signum
+						if end == p or not cable_lot(map, end):
+							break
+						var contact := false
+						for d: Vector2i in DIR:
+							var q := end + d
+							if ai.tile(q) >= 0 and map.is_powered(q.x, q.y):
+								contact = true
+								break
+						if not contact:
+							continue
+						trials += 1
+						var test := CityState.copy_for_edit(map)
+						var first := NetworkCommand.apply(test, G.POWER, 0, end, turn, -1, 0)
+						if first.ok and not first.stopped_early and first.cost > 0:
+							var last := NetworkCommand.apply(test, G.POWER, 0, turn, start, -1, 0)
+							if last.ok and not last.stopped_early and gateway.yard(test, p):
+								if PowerPhase.run(test, SimRandom.new(1)).ok and test.is_powered(start.x, start.y):
+									best = k + span
+									chosen = [turn, end, start]
+						if trials >= 3:
+							return chosen
+						break
+	return chosen
 
 
 # Price a second leg around obstacles and a short crossing before

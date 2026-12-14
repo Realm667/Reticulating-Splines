@@ -18,6 +18,32 @@ func _init(planner: RefCounted) -> void:
 	city = ai.city
 
 
+# On steep terrain, repeated small cuts can spend the entire surplus
+# before the town can fund a pass. Reserve a limited planning period,
+# then return to ordinary infill even if no viable route was found.
+func reserve_pass() -> bool:
+	if not plan.has("full") or ai.developed < 1100 or city.population() >= 105000 or ai.goal != "endless":
+		return false
+	if ai.surplus < 300 or ai.own.engine.power_usage_percent >= 97 or ai.day < int(plan.get("valley_due", 0)):
+		return false
+	if ai.day >= int(plan.get("pass_due", 0)):
+		plan.pass_due = ai.day + 15000
+		if ai.Districts.new(ai).steep_foundation() and city.rci_demand().x > 500:
+			plan.pass_until = ai.day + 9000
+	if ai.day >= int(plan.get("pass_until", 0)):
+		return false
+	return city.funds() < ai.reserve() + 18000
+
+
+func annual_return(lots: int) -> int:
+	# Spread fixed overhead over the new lots. Charge half the current
+	# tax yield for marginal service and network costs.
+	var report := BudgetReport.capture(city, BudgetPhase.funding_values(city), false)
+	var gross := report.estimated[0] + report.estimated[1] + report.estimated[2]
+	var margin := mini(gross, (gross + ai.surplus) / 2)
+	return maxi(1, margin * lots / maxi(ai.developed, 1))
+
+
 func search() -> Dictionary:
 	if ai.day < int(plan.get("valley_due", 0)) or ai.surplus < 240 or city.funds() < ai.reserve() + 17000:
 		return {}
@@ -107,7 +133,7 @@ func search() -> Dictionary:
 		return {}
 	price += quote.cost
 	var lots := 27 + hinterland(p)
-	var annual := maxi(1, ai.surplus * lots / maxi(ai.developed, 1))
+	var annual := annual_return(lots)
 	if price * 12 / 10 > annual * 150 or price > city.funds() - ai.reserve() - 3000:
 		return {}
 	if ai.owner:
@@ -310,7 +336,7 @@ func rail_valley() -> Dictionary:
 			plan.express_walk = cursor
 			return ground
 		quote += int(ground.limit)
-	var annual := maxi(1, ai.surplus * (24 + hinterland(town)) / maxi(ai.developed, 1))
+	var annual := annual_return(24 + hinterland(town))
 	if quote * 12 / 10 > annual * 150 or quote > city.funds() - ai.reserve() - 1500:
 		return {}
 	if ai.owner:
