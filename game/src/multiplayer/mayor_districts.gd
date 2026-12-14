@@ -128,7 +128,7 @@ func grow(rush: bool) -> Dictionary:
 		return {}
 	# Test a bounded part of the frontage at a time. Longer frontages
 	# suit a centre, shorter ones fit the edge of a hill or an inlet.
-	if plan.has("full") and ai.developed >= 250 and not ai.Sites.new(ai).mature():
+	if plan.has("full") and not ai.Sites.new(ai).mature():
 		var addition := gap(rush)
 		if not addition.is_empty():
 			return addition
@@ -749,8 +749,23 @@ func complete_passage() -> Dictionary:
 # Small powered gaps at the back of a block can use the next street
 # without another service crossing. Search from a supplied property
 # and check the actual walking distance for every tile in the parcel.
+# Large districts need headroom for utility extensions. A village
+# founded on a terrace can afford smaller gaps along existing streets
+# before it can finance a new hillside road. At most 9 x 2 cells, with
+# title and land price checked separately before any purchase.
+func infill_budget() -> int:
+	if ai.developed >= 250:
+		return 1800
+	if not plan.has("terrace") or ai.day < 5 * CityCalendar.DAYS_PER_YEAR:
+		return 0
+	if ai.surplus < 0 or ai.own.engine.power_usage_percent > 85:
+		return 0
+	return 300
+
+
 func gap(rush: bool) -> Dictionary:
-	if ai.day < int(plan.get("gap_due", 0)) or city.funds() < ai.reserve() + 1800:
+	var budget := infill_budget()
+	if not budget or ai.day < int(plan.get("gap_due", 0)) or city.funds() < ai.reserve() + budget:
 		return {}
 	var total := city.buildings.size()
 	var cursor := clampi(int(plan.get("gap_walk", 0)), 0, total - 1)
@@ -813,7 +828,7 @@ func gap(rush: bool) -> Dictionary:
 	if feed < 0:
 		return {}
 	if ai.owner:
-		if not ai.acquire(best.position, best.size, 500):
+		if not ai.acquire(best.position, best.size, mini(500, budget)):
 			return {}
 		if not ai.purchase.is_empty():
 			plan.gap_walk = cursor

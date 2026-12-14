@@ -274,6 +274,21 @@ func mountain_case() -> void:
 			var junction := strip.junction
 			climbed = climbed or own.city.land_altitude(end.x, end.y) != own.city.land_altitude(junction.x, junction.y)
 	check(climbed, "street on a second terrace")
+	var village := CoopSession.Mayors.Planner.new()
+	village.city = own.city
+	village.own = own
+	village.plan = {"terrace": plan.origin}
+	village.day = 5 * CityCalendar.DAYS_PER_YEAR
+	village.surplus = 40
+	var land := CoopSession.Mayors.Planner.Districts.new(village)
+	check(land.infill_budget() == (300 if own.engine.power_usage_percent <= 85 else 0), "price small infill against live capacity")
+	village.surplus = -1
+	check(land.infill_budget() == 0, "protect village reserves during deficit")
+	village.surplus = 40
+	village.plan.erase("terrace")
+	check(land.infill_budget() == 0, "retain planned room outside a terrace")
+	village.developed = 250
+	check(land.infill_budget() == 1800, "allow for extensions to a larger district")
 	session.stop()
 	session.free()
 
