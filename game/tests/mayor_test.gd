@@ -90,6 +90,7 @@ func run() -> void:
 	if args.is_empty():
 		input_response(own.city)
 		plant_search(own.city)
+		isolated_plant(own.city)
 	session.stop()
 	session.free()
 	if args.is_empty():
@@ -152,6 +153,41 @@ func plant_search(source: CityState) -> void:
 	planner.reason = ""
 	check(sites.supply().is_empty() and not planner.plan.has("site_scan"), "finish generator search")
 	check(planner.reason.is_empty() and planner.plan.get("grid_due", 0) > planner.day, "release other projects after search")
+
+
+func isolated_plant(source: CityState) -> void:
+	const Planner = CoopSession.Mayors.Planner
+	var planner := Planner.new()
+	var city := CityState.copy_for_edit(source)
+	planner.city = city
+	planner.own = CoopWorld.new()
+	planner.own.engine = SimulationEngine.new(city)
+	planner.level = 3
+	planner.plan = {}
+	planner.developed = 400
+	planner.powered = 200
+	planner.own.engine.power_usage_percent = 50
+	for x in range(10, 16):
+		for y in range(10, 16):
+			city.set_land_altitude(x, y, 10)
+			city.set_terrain_id(x, y, 0)
+			city.set_building_id(x, y, 0)
+			city.set_zone_id(x, y, 0)
+			city.set_tile_flag(x, y, Sc2TileFlags.WATER | Sc2TileFlags.POWERABLE, false)
+	city.set_building_id(12, 11, Planner.B.COAL_POWER)
+	city.set_building_id(13, 12, Planner.B.RESIDENTIAL_1X1_LAST)
+	city.set_tile_flag(12, 11, Sc2TileFlags.POWERABLE, true)
+	city.set_tile_flag(13, 12, Sc2TileFlags.POWERABLE, true)
+	var gap := city.index_of(12, 12)
+	var sites := Planner.Sites.new(planner)
+	city.set_zone_id(12, 12, 8)
+	check(sites.bridge_supply(gap, gap + 1).is_empty(), "keep the vacant runway clear")
+	city.set_zone_id(12, 12, 0)
+	var link := sites.bridge_supply(gap, gap + 1)
+	check(link.get("start") == [12, 12] and link.get("group") == CityToolIds.Group.POWER, "restore a corner connection")
+	check(city.building_id(12, 12) == 0, "power preview leaves the map untouched")
+	city.set_building_id(13, 12, Planner.B.COAL_POWER)
+	check(sites.bridge_supply(gap, gap + 1).is_empty(), "skip links without a gain in service")
 
 
 func coincident_expiry(source: CityState) -> void:

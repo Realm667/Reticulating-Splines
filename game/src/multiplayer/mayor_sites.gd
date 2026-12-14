@@ -805,6 +805,51 @@ func finish_bank() -> Dictionary:
 
 # A subnetwork can lose its feed even when citywide utilization is low.
 # Look for a single missing crossing between powered and dark consumers.
+# Two live components can have very different reserves. Losing one
+# conductive lot at a port can strand a whole bank of generators.
+# Check a bounded slice of the plant boundary, including corners,
+# and join it only when the power scan delivers more actual service.
+func bridge_supply(cursor: int, end: int) -> Dictionary:
+	if ai.developed < 200 or ai.powered * 4 >= ai.developed * 3 or ai.own.engine.power_usage_percent >= 75:
+		return {}
+	var before := -1
+	var attempts := 0
+	for i in range(cursor, end):
+		if city.buildings[i] != 0 or city.zones[i] & 15 or city.is_water(i / city.map_size, i % city.map_size):
+			continue
+		if ai.owner and ai.world.owners[i] != ai.owner:
+			continue
+		var p: Vector2i = ai.point(i)
+		var neighbors := 0
+		var plant := false
+		for dir: Vector2i in RegionRules.DIRECTIONS:
+			var j: int = ai.tile(p + dir)
+			if j < 0 or not city.tile_flags[j] & Sc2TileFlags.POWERABLE:
+				continue
+			neighbors += 1
+			if plant_tool(city.buildings[j]) >= 0:
+				plant = true
+		if not plant or neighbors < 2:
+			continue
+		if before < 0:
+			var scan := PowerPhase.run(CityState.copy_for_edit(city), SimRandom.new(1))
+			if not scan.ok:
+				return {}
+			before = scan.supplied_consumers
+		var copy := CityState.copy_for_edit(city)
+		var edit := NetworkCommand.apply(copy, G.POWER, P.WIRES, p, p, -1, 0)
+		if edit.ok and edit.cost > 0 and edit.cost <= city.funds():
+			var test := PowerPhase.run(copy, SimRandom.new(1))
+			if test.ok and test.supplied_consumers > before:
+				plan.tie_due = ai.day + 20
+				return ai.build(G.POWER, P.WIRES, p)
+		attempts += 1
+		if attempts >= 3:
+			plan.tie_walk = (i + 1) % city.buildings.size()
+			return {}
+	return {}
+
+
 func reconnect() -> Dictionary:
 	if ai.day < int(plan.get("tie_due", 0)):
 		return {}
@@ -813,6 +858,9 @@ func reconnect() -> Dictionary:
 	var end := mini(total, cursor + SLICE)
 	plan.tie_walk = end % total
 	plan.tie_due = ai.day + (60 if end == total else 4)
+	var link := bridge_supply(cursor, end)
+	if not link.is_empty():
+		return link
 	for i in range(cursor, end):
 		if city.buildings[i] not in [B.ROAD_STRAIGHT_1, B.ROAD_STRAIGHT_2]:
 			continue
