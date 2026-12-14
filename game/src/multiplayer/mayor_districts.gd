@@ -82,6 +82,11 @@ func survey() -> void:
 		ai.traffic = maxi(ai.traffic, city.traffic_density(area.position.x, area.position.y))
 
 
+func sloping_road(p: Vector2i) -> bool:
+	var id := city.building_id(p.x, p.y)
+	return id >= ai.B.ROAD_SLOPE_1 and id <= ai.B.ROAD_SLOPE_4
+
+
 func repair() -> Dictionary:
 	# Inspect the active site every turn and rotate through older streets.
 	var first := int(plan.get("inspect", 0))
@@ -100,6 +105,13 @@ func repair() -> Dictionary:
 			var p := a
 			while p != b:
 				if not ai.road_at(p):
+					# Older plans can put a corner on a ramp. Leave the
+					# existing road intact and release the unbuilt lots for
+					# infill instead of retrying an impossible junction.
+					if sloping_road(a) or sloping_road(b):
+						row[FRONTAGE] = 2
+						row[FINISHED] = 1
+						return {}
 					# Drag inland from a shore. Dragging toward the water
 					# can also request a bridge beyond the last road tile.
 					var beyond := b + step
@@ -405,7 +417,7 @@ func evaluate(area: Rect2i, allow_slope := false, needs_street := false, shore :
 				return Vector2i(-1, -1)
 			if ai.road_at(p):
 				shared += 1
-				if ai.wire(city.buildings[id]) and p == a:
+				if p == a and (ai.wire(city.buildings[id]) or sloping_road(p)):
 					return Vector2i(-1, -1)
 			elif not ai.clear_site(p, 1, 1, allow_slope, shore):
 				return Vector2i(-1, -1)
