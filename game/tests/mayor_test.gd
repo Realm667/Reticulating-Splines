@@ -87,6 +87,8 @@ func run() -> void:
 				check(planner.powered > 0 and supplied_years >= mini(2, days / 300) and own.city.population() > 0, "growth")
 				break
 	check(last >= days and own.error.is_empty(), "advancement " + own.error)
+	if args.is_empty():
+		input_response(own.city)
 	session.stop()
 	session.free()
 	if args.is_empty():
@@ -94,6 +96,67 @@ func run() -> void:
 		mountain_case()
 		transport_case()
 	quit(int(failures > 0))
+
+
+# Change one observation at a time on an isolated copy. No synthetic
+# observation enters an actual multiplayer game or its random streams.
+func input_response(source: CityState) -> void:
+	const G = CityToolIds.Group
+	const S = CityToolIds.Services
+	var planner := CoopSession.Mayors.Planner.new()
+	var city := CityState.copy_for_edit(source)
+	planner.city = city
+	planner.level = 3
+	planner.plan = {}
+	planner.surplus = 1000
+	var sites := CoopSession.Mayors.Planner.Sites.new(planner)
+	var policy := CoopSession.Mayors.Planner.Renewal.new(planner)
+	var p := Vector2i(12, 12)
+	for k in ["XTRF", "XPLT", "XCRM", "XPLC", "XFIR", "XPOP"]:
+		var chunk := city.document.find_chunk(k)
+		var ordinary := CityDataGrid.index(chunk.decoded_payload, city.map_size, p.x, p.y)
+		var central := CityDataGrid.index(chunk.decoded_payload, city.map_size, p.x + 1, p.y + 1)
+		chunk.decoded_payload[ordinary] = 0
+		chunk.decoded_payload[central] = 0
+		var school := sites.suitability(p, 3, G.EDUCATION, CityToolIds.Education.SCHOOL)
+		var clinic := sites.suitability(p, 3, G.SERVICES, S.HOSPITAL)
+		var patrol := sites.suitability(p, 3, G.SERVICES, S.POLICE_STATION)
+		var fire := sites.suitability(p, 3, G.SERVICES, S.FIRE_STATION)
+		chunk.decoded_payload[ordinary] = 200
+		chunk.decoded_payload[central] = 200
+		match k:
+			"XTRF": check(school > sites.suitability(p, 3, G.EDUCATION, CityToolIds.Education.SCHOOL), "avoid congested school entrance")
+			"XPLT": check(clinic > sites.suitability(p, 3, G.SERVICES, S.HOSPITAL), "prefer clean clinic site")
+			"XCRM": check(patrol < sites.suitability(p, 3, G.SERVICES, S.POLICE_STATION), "respond to crime")
+			"XPLC": check(patrol > sites.suitability(p, 3, G.SERVICES, S.POLICE_STATION), "avoid duplicate police coverage")
+			"XFIR": check(fire > sites.suitability(p, 3, G.SERVICES, S.FIRE_STATION), "avoid duplicate fire coverage")
+			"XPOP": check(clinic < sites.suitability(p, 3, G.SERVICES, S.HOSPITAL), "serve local population")
+	check(policy.local_value("absent", p) == -1, "unknown layer distinct from zero")
+	city.document.set_misc_u32(Sc2MiscLayout.WORKFORCE_EDUCATION, 110)
+	var adequate := policy.emergency_rate(Sc2BudgetLayout.SCHOOL, MayorApprovalPhase.complaint_weights(city))
+	city.document.set_misc_u32(Sc2MiscLayout.WORKFORCE_EDUCATION, 60)
+	check(adequate < policy.emergency_rate(Sc2BudgetLayout.SCHOOL, MayorApprovalPhase.complaint_weights(city)), "protect education during shortage")
+	city.set_funds(500)
+	check(sites.plant_choice() == -1, "do not commit reserve")
+	city.set_funds(20000)
+	check(sites.plant_choice() >= 0, "fund an available plant")
+	for x in range(11, 21):
+		for y in range(11, 21):
+			city.set_terrain_id(x, y, 0)
+			city.set_tile_flag(x, y, Sc2TileFlags.WATER, false)
+			city.set_building_id(x, y, 0)
+			city.set_land_altitude(x, y, 10)
+	var flat := planner.grade_score(p, 8)
+	city.set_land_altitude(13, 13, 14)
+	check(flat < planner.grade_score(p, 8), "prefer smaller earthworks")
+	city.set_building_id(p.x, p.y, CoopSession.Mayors.Planner.B.WATER_PUMP)
+	city.set_tile_flag(p.x, p.y, Sc2TileFlags.POWERED, true)
+	check(planner.pump_yield(p) == 0, "dry period without fresh water")
+	city.set_tile_flag(12, 13, Sc2TileFlags.WATER, true)
+	city.set_tile_flag(12, 13, Sc2TileFlags.SALT_WATER, false)
+	check(planner.pump_yield(p) == 10, "adjacent fresh water improves dry supply")
+	city.set_tile_flag(12, 13, Sc2TileFlags.SALT_WATER, true)
+	check(planner.pump_yield(p) == 0, "salt water needs desalination")
 
 
 func metropolitan_limits() -> void:
@@ -118,6 +181,10 @@ func metropolitan_limits() -> void:
 		var renewal := {"rebuild": 5 * size + 8, "rebuild_due": 2000, "previous": CityToolIds.Group.POWER,
 			"new_kind": 256 * CityToolIds.Group.REWARDS + CityToolIds.Rewards.FOREST}
 		check(CoopSession.Mayors.Planner.valid(renewal, size), "replacement can resume")
+		renewal.new_kind = 256 * CityToolIds.Group.EDUCATION + CityToolIds.Education.MUSEUM
+		check(CoopSession.Mayors.Planner.valid(renewal, size), "campus can resume")
+		renewal.new_kind += 1
+		check(not CoopSession.Mayors.Planner.valid(renewal, size), "unknown campus rejected")
 		renewal.new_kind = 0
 		check(not CoopSession.Mayors.Planner.valid(renewal, size), "unrelated demolition rejected")
 		var line := {"line_a": 5 * size + 8, "line_b": 5 * size + 22, "line_until": 42, "line_side": -1}

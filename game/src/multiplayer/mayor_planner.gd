@@ -45,7 +45,7 @@ var purchase: Dictionary = {}
 
 
 static func valid(value: Variant, size: int) -> bool:
-	if not value is Dictionary or value.size() > 112 or size < 10:
+	if not value is Dictionary or value.size() > 192 or size < 10:
 		return false
 	for key: Variant in value:
 		if key == "routes":
@@ -98,6 +98,9 @@ static func valid(value: Variant, size: int) -> bool:
 		elif choice / 256 == G.RECREATION:
 			if choice % 256 != CityToolIds.Recreation.BIG_PARK:
 				return false
+		elif choice / 256 == G.EDUCATION:
+			if choice % 256 > CityToolIds.Education.MUSEUM:
+				return false
 		elif choice / 256 == G.SERVICES:
 			if choice % 256 not in [CityToolIds.Services.POLICE_STATION, CityToolIds.Services.FIRE_STATION, CityToolIds.Services.HOSPITAL]:
 				return false
@@ -131,8 +134,11 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 		return {}
 	if own.engine.active_disaster_type != 0:
 		return emergency()
+	plan.erase("incident_step")
 	if plan.has("dispatch"):
 		plan.erase("dispatch")
+		plan.erase("incident_step")
+		plan.erase("incident_focus")
 		plan.next = day
 		if not own.dispatch_owners.is_empty():
 			return {"kind": "recall"}
@@ -184,6 +190,14 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 	if plan.has("rebuild"):
 		return Renewal.new(self).resume()
 	census()
+	if plan.has("supply_check") and day >= int(plan.supply_check):
+		plan.erase("supply_check")
+		var site := point(clampi(int(plan.get("review_site", 0)), 0, city.buildings.size() - 1))
+		plan.smoke_after = Renewal.new(self).local_value("XPLT", site)
+		plan.supply_after = own.engine.power_usage_percent
+		if powered < developed or own.engine.power_usage_percent >= 90 or plan.smoke_after > int(plan.get("smoke_before", 0)):
+			plan.retire_due = day + 3000
+			plan.grid_due = day
 	if plan.get("launch_peak", 0) >= 300 and Sites.new(self).tiles(B.LAUNCH_ARCOLOGY) == 0:
 		plan.recovery = 1
 		plan.launch_peak = 0
@@ -332,6 +346,22 @@ func finance(annual: bool) -> Dictionary:
 	if goal == "endless" and not crisis and city.population() > 36000:
 		tax = 5 if city.funds() > reserve() + 14000 else 6
 	var mature := goal == "endless" and not crisis and Sites.new(self).mature()
+	# Base the rate on the last financed year. Allow a full fiscal
+	# year to measure the result before changing it again. A fusion
+	# replacement can cost 40,000 in a single year.
+	var business := 7 if int(plan.get("fees", 0)) > 12000 else 6
+	if mature and city.population() >= 3800000:
+		if rates[0] == 0:
+			business = clampi(int(rates[1]), business, 10)
+			if day >= int(plan.get("levy_due", 0)):
+				var target := maxi(14000, renewal / 4)
+				if surplus < target:
+					business = mini(10, business + (2 if surplus < 5000 else 1))
+				elif surplus > target + 25000 and business > 7:
+					business -= 1
+				plan.levy_due = day + CityCalendar.DAYS_PER_YEAR
+		else:
+			plan.levy_due = day + CityCalendar.DAYS_PER_YEAR
 	var changed := false
 	var issues := MayorApprovalPhase.complaint_weights(city) if crisis else PackedInt32Array()
 	var manager := Renewal.new(self)
@@ -345,7 +375,7 @@ func finance(annual: bool) -> Dictionary:
 			# once actual cash can also cover recurring upgrade costs.
 			value = 5 if index == 0 else 7
 			if (city.population() >= 3800000 or plan.has("recovery")) and city.funds() >= reserve() + 30000 and surplus > 0:
-				value = 0 if index == 0 else (7 if int(plan.get("fees", 0)) > 12000 else 6)
+				value = 0 if index == 0 else business
 		elif index == 2 and goal == "endless" and tax == 5 and city.rci_demand().z < 0:
 			value = 3
 		changed = changed or rates[index] != value
@@ -366,8 +396,11 @@ func finance(annual: bool) -> Dictionary:
 
 
 func emergency() -> Dictionary:
-	# Disasters can suspend the calendar. Dispatch once per incident.
-	if plan.has("dispatch"):
+	# Disaster ticks can suspend the calendar. Track the visible
+	# incident, not its age in days, and redeploy when it moves.
+	var step := int(plan.get("incident_step", 0))
+	plan.incident_step = (step + 1) % 12
+	if step >= 4 or step >= level + 1:
 		return {}
 	var target := DisasterFocus.find_point(city)
 	if target.x < 0:
@@ -377,7 +410,17 @@ func emergency() -> Dictionary:
 	var order := [CityToolIds.Dispatch.FIRE, CityToolIds.Dispatch.MILITARY, CityToolIds.Dispatch.POLICE]
 	if own.engine.active_disaster_type in [3, 13]:
 		order.reverse()
-	for radius in range(1, 7):
+	var adjacent := 0
+	for unit: Dictionary in own.dispatch_owners.values():
+		var p := Vector2i(int(unit.position[0]), int(unit.position[1]))
+		if (p - target).length_squared() == 1 and unit.type in [order[0], order[1]]:
+			adjacent += 1
+	if adjacent >= level + 1:
+		return {}
+	var moved: bool = int(plan.get("incident_focus", -1)) != tile(target)
+	if not moved and step > 0 and adjacent > 0 and adjacent >= own.engine.dispatch_capacity[order[0]]:
+		return {}
+	for radius in range(1, 3 if moved and not adjacent else 2):
 		for direction: Vector2i in RegionRules.DIRECTIONS:
 			var site := target + direction * radius
 			if tile(site) < 0 or (owner != 0 and world.owners[tile(site)] != owner) or city.is_water(site.x, site.y) or city.text_overlay_id(site.x, site.y) != 0:
@@ -385,6 +428,7 @@ func emergency() -> Dictionary:
 			for tool in order:
 				if own.engine.dispatch_capacity[tool] > 0:
 					plan.dispatch = day
+					plan.incident_focus = tile(target)
 					return build(G.DISPATCH, tool, site)
 	return {}
 
@@ -418,6 +462,10 @@ func shared_radius() -> int:
 	# Leave more than a single corridor for a large city. The founding
 	# parcel can reach inland via the same legal paid strip as the player.
 	if city.map_size >= 128 and level > 1:
+		# Only one seat may plan per host tick. In a crowded lobby,
+		# secure an adjacent lot before distant choices go stale.
+		if world.actors.size() > 2:
+			return 3 * level + 2
 		return 8 * level
 	return 3 * level
 
@@ -1120,7 +1168,7 @@ func complete(command: Dictionary, result: Dictionary) -> void:
 		plan.failures = mini(failures, 6)
 		plan.next = day + 50 * int(plan.failures)
 		return
-	if plan.has("rebuild") and command.get("group") in [G.REWARDS, G.SERVICES, G.RECREATION, G.ROADS]:
+	if plan.has("rebuild") and command.get("group") in [G.REWARDS, G.SERVICES, G.EDUCATION, G.RECREATION, G.ROADS]:
 		plan.erase("rebuild")
 		plan.erase("site_scan")
 		plan.erase("site_buy")

@@ -21,12 +21,55 @@ func _init(planner: RefCounted) -> void:
 func check(sites: RefCounted) -> Dictionary:
 	if city.funds() < ai.reserve() + 1800 or ai.surplus < 150:
 		return {}
+	if city.population() >= 2300000:
+		var campus := outreach(sites)
+		if not campus.is_empty():
+			return campus
 	if ai.day >= int(plan.get("port_due", 0)) and not sites.tiles(B.CRANE) and sites.workers(5) >= 500 and ToolAvailability.is_available(city, G.PORTS, P.SEAPORT):
 		var dock := port()
 		if not dock.is_empty():
 			return dock
 	if ai.day >= int(plan.get("access_due", 0)) and (sites.tiles(B.RUNWAY) or sites.tiles(B.CRANE) or ai.developed >= 600):
 		return approach()
+	return {}
+
+
+# A powered campus beyond the last street cannot serve a neighbourhood.
+# Audit in slices. Before replacing occupied lots, allow an inspection
+# cycle to reconnect the existing public building by a cheaper approach.
+func outreach(sites: RefCounted) -> Dictionary:
+	if ai.day < int(plan.get("study_due", 0)) or ai.surplus < 3000 or city.funds() < ai.reserve() + 15000:
+		return {}
+	var total := city.buildings.size()
+	var first := clampi(int(plan.get("study_walk", 0)), 0, total - 1)
+	var end := mini(total, first + 2048)
+	var covered := int(plan.get("study_mask", 0)) if first else 0
+	var buildings := [B.SCHOOL, B.COLLEGE, B.LIBRARY, B.MUSEUM]
+	for i in range(first, end):
+		var id := buildings.find(city.buildings[i])
+		if id < 0 or covered & (1 << id) or not city.tile_flags[i] & Sc2TileFlags.POWERED:
+			continue
+		var point: Vector2i = ai.point(i)
+		if accessible(point, 1):
+			covered |= 1 << id
+	plan.study_mask = covered
+	plan.study_walk = end % total
+	plan.study_due = ai.day + 5
+	if end < total:
+		return {}
+	plan.study_due = ai.day + 600
+	var missing := 15 ^ covered
+	var need := int(plan.get("coverage_gap", 0)) & missing
+	plan.coverage_gap = missing
+	if not need or sites.spare_records() <= 5:
+		return {}
+	for id in buildings.size():
+		if not need & (1 << id) or not ToolAvailability.is_available(city, G.EDUCATION, id):
+			continue
+		var action: Dictionary = ai.Renewal.new(ai).prepare(G.EDUCATION, id)
+		if not action.is_empty():
+			return action
+		plan.study_due = ai.day + 30
 	return {}
 
 
@@ -86,7 +129,7 @@ func approach() -> Dictionary:
 			action = wire(point)
 		elif (kind not in [B.AIRPORT_BUILDING_1, B.AIRPORT_BUILDING_2]) and not accessible(point, width):
 			action = driveway(point, width)
-			if action.is_empty() and kind in [B.CONTROL_TOWER_1, B.CONTROL_TOWER_2, B.LLAMA_DOME, B.CITY_HALL, B.MUSEUM, B.MAYOR_HOUSE, B.CRANE, B.HOSPITAL]:
+			if action.is_empty() and kind in [B.CONTROL_TOWER_1, B.CONTROL_TOWER_2, B.LLAMA_DOME, B.CITY_HALL, B.COLLEGE, B.MUSEUM, B.MAYOR_HOUSE, B.CRANE, B.HOSPITAL]:
 				action = detour(point, width)
 		if not action.is_empty():
 			if action.kind == "land_buy":

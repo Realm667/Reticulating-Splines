@@ -74,6 +74,8 @@ static func valid(data: Dictionary, world: CoopWorld) -> bool:
 		return true
 	if not world is SharedWorld or data.members[data.host].has("ai_level") or not data.get("seats") is Dictionary:
 		return false
+	if not CoopWorld.whole_number(data.get("mayor_turn", 0), 0, world.actors.size() - 1):
+		return false
 	for key: String in data.members:
 		if key == data.host:
 			continue

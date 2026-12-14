@@ -422,7 +422,7 @@ func investment() -> Vector2i:
 		if coal > 3 and fusion == 0 and city.population() >= 300000 and ToolAvailability.is_available(city, G.POWER, P.FUSION):
 			return Vector2i(G.POWER, P.FUSION)
 		if ai.surplus > 4000 and city.population() >= 350000 and ai.day >= int(plan.get("civic_due", 0)):
-			if city.document.misc_u32(Sc2MiscLayout.TREATMENT_SUFFICIENT) == 0 and tiles(B.WATER_TREATMENT) < ai.developed / 350:
+			if city.document.misc_u32(Sc2MiscLayout.TREATMENT_SUFFICIENT) == 0 and tiles(B.WATER_TREATMENT) < maxi(4, ai.developed / 200) and spare_records() > 5:
 				return Vector2i(G.WATER, CityToolIds.Water.TREATMENT)
 			var issues := MayorApprovalPhase.complaint_weights(city)
 			if city.population() < 1500000 and ai.day >= int(plan.get("prison_due", 0)) and tiles(B.PRISON) == 0 and issues.size() == 7 and issues[2] > 12:

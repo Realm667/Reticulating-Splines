@@ -74,7 +74,7 @@ func prepare(group: int, tool: int) -> Dictionary:
 		if not city.is_powered(feed.x, feed.y) or not city.is_piped(feed.x, feed.y):
 			continue
 		var start := (feed - Vector2i.ONE * (width / 2)).clamp(area.position, area.end - Vector2i.ONE * width)
-		if group in [G.RECREATION, G.SERVICES, G.REWARDS]:
+		if group in [G.RECREATION, G.SERVICES, G.REWARDS, G.EDUCATION]:
 			# Put parks on the far side of the block. The feed itself
 			# often carries electricity through to the next district.
 			var turn := int(plan.get("corner", 0)) % 5
@@ -94,7 +94,14 @@ func prepare(group: int, tool: int) -> Dictionary:
 		# Prefer low-value, underused or polluting sites. Keep dense
 		# employment and housing next to the busiest transit corridors.
 		var score := 1100 - value - 2 * people + pollution - city.traffic_density(centre.x, centre.y)
-		if group == G.SERVICES and tool == CityToolIds.Services.HOSPITAL:
+		if group == G.EDUCATION:
+			if not ai.Access.new(ai).accessible(start, width):
+				continue
+			var growth := local_value("XROG", centre)
+			score += 2 * people - 2 * pollution - 2 * local_value("XCRM", centre)
+			if growth >= 0:
+				score -= maxi(0, growth - 128) * 3
+		elif group == G.SERVICES and tool == CityToolIds.Services.HOSPITAL:
 			score += 3 * people - 2 * pollution - 2 * city.traffic_density(centre.x, centre.y)
 			if category == 2 or not ai.Access.new(ai).accessible(start, width):
 				continue
@@ -195,10 +202,42 @@ func resume() -> Dictionary:
 	return {}
 
 
+# Compare two ways of housing the same residents, relative to leaving
+# the coal site alone. In this simulation there is no repair tool for a
+# working plant. Keeping the old plant means paying its renewal at expiry.
+func conversion(site: Vector2i, age: int, tool: int) -> Dictionary:
+	var price := ToolCatalog.tool(G.REWARDS, tool).cost
+	var upkeep := ToolCatalog.tool(G.POWER, P.COAL).cost
+	var area := 16
+	var land: int = area * ai.world.land_price if ai.owner else 0
+	var removal := area * ToolCatalog.tool(G.BULLDOZER, CityToolIds.Bulldozer.DEMOLISH).cost
+	var count := tool - CityToolIds.Rewards.PLYMOUTH
+	var people: int = [55000, 30000, 45000, 65000][count]
+	# The operating margin already accounts for services and recurring
+	# fees. Scale by occupied population, not by normal residents alone.
+	var annual: int = maxi(0, ai.surplus) * people / maxi(1, city.population())
+	var years := maxi(0, 50 - age)
+	var noise := local_value("XPLT", site)
+	var alternative := {
+		"hold": 0, "renew": upkeep, "reuse": price + removal,
+		"expand": price + land, "capacity": people, "years": years,
+		"annual": annual, "pollution": noise, "price": price, "loss": 704,
+		"payback": (price + removal + annual - 1) / annual if annual > 0 else -1
+	}
+	# A 20% construction overrun and only half the per-capita margin.
+	# Count no revenue at all during the first decade of settlement.
+	for horizon: int in [5, 20, 50]:
+		var avoid := upkeep if years <= horizon else 0
+		var income := maxi(0, horizon - 10) * annual / 2
+		alternative["reuse_" + str(horizon)] = income + avoid - (price + removal) * 6 / 5
+		alternative["expand_" + str(horizon)] = income - (price + land) * 6 / 5
+	return alternative
+
+
 # Replace coal only after a new plant is on line. A candidate which
 # disconnects any other consumer is ineligible even with ample total MW.
 func retire(tool: int) -> Dictionary:
-	if ai.day < int(plan.get("retire_due", 0)) or ai.own.engine.power_usage_percent > 75:
+	if plan.has("supply_check") or ai.day < int(plan.get("retire_due", 0)) or ai.own.engine.power_usage_percent > 75:
 		return {}
 	plan.retire_due = ai.day + 150
 	var age := 9
@@ -216,7 +255,21 @@ func retire(tool: int) -> Dictionary:
 			site = p
 	if site.x < 0:
 		return {}
-	return replace(site, G.REWARDS, tool, G.POWER)
+	var option := conversion(site, age, tool)
+	# If renewal is distant and the site is clean, preserve generating
+	# headroom and look for another parcel. Reassess as the plant ages.
+	if option.reuse_20 < option.expand_20 and option.pollution < 24 and not plan.has("full"):
+		return {}
+	if option.reuse_50 < option.expand_50 or site == ai.origin:
+		return {}
+	var order := replace(site, G.REWARDS, tool, G.POWER)
+	if order.get("group") == G.BULLDOZER:
+		plan.supply_check = ai.day + 75
+		plan.supply_before = ai.own.engine.power_usage_percent
+		plan.smoke_before = option.pollution
+		plan.review_site = ai.tile(site)
+		plan.estimate = option.reuse_20
+	return order
 
 
 # Current prices in ordinance_snapshot are annualized in units of 75.
@@ -281,10 +334,26 @@ func upgrade() -> Dictionary:
 	for index in count:
 		var id := posmod(int(plan.get("upgrade_site", 0)) + index, count)
 		var record := city.microsim(id)
-		if record == null or record.tile_id not in [B.POLICE_STATION, B.FIRE_STATION]:
+		if record == null:
+			continue
+		var area := 9
+		# Treatment applies to all watered consumers. Annual prison
+		# occupancy controls the citywide strength of every police post.
+		# Reuse an existing site and record when space is limited.
+		if record.tile_id == B.WATER_TREATMENT:
+			if ai.day < int(plan.get("plant_check", 0)):
+				continue
+			if city.document.misc_u32(Sc2MiscLayout.TREATMENT_SUFFICIENT):
+				continue
+			area = 4
+		elif record.tile_id == B.PRISON:
+			if city.document.misc_u32(Sc2MiscLayout.PRISON_BONUS) or MayorApprovalPhase.complaint_weights(city)[2] < 12:
+				continue
+			area = 16
+		elif record.tile_id not in [B.POLICE_STATION, B.FIRE_STATION]:
 			continue
 		var site := city.microsim_site(id)
-		if site == null or site.tiles != 9:
+		if site == null or site.tiles != area:
 			continue
 		var p := Vector2i(site.x, site.y)
 		plan.upgrade_site = (id + 1) % count
@@ -298,6 +367,8 @@ func upgrade() -> Dictionary:
 		var result := BuildingUpgrades.apply(CityState.copy_for_edit(city), p, info.identity, info.level)
 		if not result.ok:
 			return {}
+		if record.tile_id == B.WATER_TREATMENT:
+			plan.plant_check = ai.day + 300
 		return {"kind": "upgrade", "start": [p.x, p.y], "finish": [p.x, p.y],
 			"identity": info.identity, "level": info.level}
 	return {}

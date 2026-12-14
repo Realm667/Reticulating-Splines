@@ -95,7 +95,7 @@ func search() -> Dictionary:
 		var path: Array[Vector2i] = []
 		for v: Array in order.path:
 			path.append(Vector2i(v[0], v[1]))
-		var ground := TerrainCommand.apply_path(copy, G.BULLDOZER, CityToolIds.Bulldozer.LEVEL, p + Vector2i(4, 4), path)
+		var ground := TerrainCommand.apply_path(copy, G.BULLDOZER, order.tool, Vector2i(order.start[0], order.start[1]), path)
 		if not ground.ok:
 			return {}
 		price += ground.cost

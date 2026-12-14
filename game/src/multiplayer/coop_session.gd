@@ -1345,6 +1345,8 @@ func city_checkpoint() -> Dictionary:
 		"statistics": world.statistics, "dispatch_owners": world.dispatch_owners,
 		"dispatch": Array(world.dispatch_cycles), "dispatch_initialized": world.dispatch_initialized, "dispatch_points": world.saved_dispatch_points()}
 	if world is SharedWorld:
+		if Mayors.present(members):
+			data["mayor_turn"] = mayor_turn
 		data["shared"] = world.saved_shared()
 		if data.shared.has("error"):
 			return {"error": data.shared.error}
@@ -1444,6 +1446,7 @@ func restore_embedded(document: Sc2File, selected_seat := "") -> String:
 	if own_seat.is_empty() and (not data.members.has(selected_seat) or data.members[selected_seat].has("ai_level")):
 		return "Choose a saved player seat before hosting."
 	world = restored_world
+	mayor_turn = int(data.get("mayor_turn", 0)) if Mayors.present(data.members) else 0
 	token = own_seat if not own_seat.is_empty() else selected_seat
 	if world is SharedWorld:
 		world.host_actor = token

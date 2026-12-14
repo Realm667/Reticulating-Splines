@@ -43,6 +43,9 @@ func session_case(mode: String) -> void:
 		if int(session.members[second].sequence) >= 2 and int(session.members[key].sequence) >= 2:
 			break
 	check(session.members[key].sequence > 0 and session.members[second].sequence > 0, "both play")
+	if session.mayor_turn == 0:
+		session._process(0.2)
+	var next_seat := session.mayor_turn
 	var amount: int = world.municipalities[key].city.funds()
 	var sequence := int(session.members[key].sequence)
 	var path := "user://computer-session.sc2mp"
@@ -54,6 +57,7 @@ func session_case(mode: String) -> void:
 		copy.credential = session.credential
 		var read_error := copy.resume_session(path, 0, "", "Host")
 		check(read_error.is_empty() and (copy.world is RegionWorld) == (mode == "region") and copy.members[key].sequence == sequence, "session file " + read_error)
+		check(next_seat > 0 and copy.mayor_turn == next_seat, "retain next mayor")
 		copy.stop()
 		copy.free()
 	var checkpoint := session.city_checkpoint()
