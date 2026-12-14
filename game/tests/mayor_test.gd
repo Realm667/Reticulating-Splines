@@ -456,6 +456,37 @@ func neighbourhoods(source: CityState) -> void:
 		var highway := access.connect_edge(point, border, true)
 		check(highway.get("connection") == 1 and highway.get("limit", 0) > 0, "fund an external highway")
 
+	# Two independent streets, connected only after a quoted pass.
+	var map := planner.city
+	var first := NetworkCommand.apply(map, G.ROADS, 0, Vector2i(12, 12), Vector2i(12, 20), -1, 0)
+	var other := NetworkCommand.apply(map, G.ROADS, 0, Vector2i(32, 12), Vector2i(32, 18), -1, 0)
+	check(first.ok and other.ok, "create detached streets")
+	planner.surplus = 2500
+	var passes := Planner.Passes.new(planner)
+	check(passes.axis(0, 1) == 10 and passes.axis(0, 2) == 5 and not passes.axis(B.SCHOOL, 0), "respect grades and buildings")
+	check(passes.ports(B.ROAD_SLOPE_1) == 10 and passes.ports(B.ROAD_RAIL_CROSSING_1) == 5, "respect fixed road axes")
+	var funds_before := map.funds()
+	var order := passes.connect_towns()
+	check(passes.groups.size() == 2 and order.get("limit", 0) > 0, "quote a mountain road")
+	check(map.building_id(20, 12) == 0 and map.funds() == funds_before, "leave the original map and budget alone")
+	if order.get("kind") == "build":
+		var a := Vector2i(order.start[0], order.start[1])
+		var b := Vector2i(order.finish[0], order.finish[1])
+		var road := NetworkCommand.apply(map, G.ROADS, 0, a, b, -1, 0)
+		passes.survey()
+		check(road.ok and road.cost == order.limit and passes.groups.size() == 1, "connect both streets at the quoted price")
+	var supplies := Planner.Sites.new(planner)
+	var pipe := Sc2TileFlags.PIPED
+	for x in range(10, 30):
+		map.set_tile_flag(x, 32, pipe, x != 20)
+	var left := map.index_of(10, 32)
+	var right := map.index_of(29, 32)
+	var branch := supplies.branch(map, left, pipe)
+	check(branch.size() == 10 and not branch.has(right), "a dry valley has its own water network")
+	map.set_tile_flag(20, 32, pipe, true)
+	check(supplies.branch(map, left, pipe).has(right), "detect the shared pipe after connecting the valleys")
+	check(Planner.valid(JSON.parse_string(JSON.stringify(planner.plan)), map.map_size), "save and restore the road survey")
+
 
 func metropolitan_limits() -> void:
 	const Sites = CoopSession.Mayors.Planner.Sites

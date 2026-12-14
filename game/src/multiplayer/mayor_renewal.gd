@@ -208,8 +208,18 @@ func replace(p: Vector2i, group: int, tool: int, old: int) -> Dictionary:
 				return {}
 	var power := PowerPhase.run(copy, SimRandom.new(1))
 	var water := WaterPhase.run(copy)
-	if not power.ok or not water.ok or power.supplied_consumers < power.consumers or water.watered_consumers < water.consumers:
+	if not power.ok or not water.ok or water.watered_consumers < water.consumers:
 		return {}
+	if power.supplied_consumers < power.consumers:
+		# Repeated supply traces can count the same consumers several
+		# times. Only reuse a small lot when every connected consumer
+		# actually has electricity throughout the demolition preview.
+		if not plan.has("satellite") or not plan.has("terrace") or group != G.ROADS or tool != CityToolIds.Roads.BUS_DEPOT:
+			return {}
+		var supplied := copy.tile_flags
+		for i in supplied.size():
+			if supplied[i] & (Sc2TileFlags.POWERABLE | Sc2TileFlags.POWERED) == Sc2TileFlags.POWERABLE:
+				return {}
 	# The power tally only includes components reached from a plant.
 	# Compare flags as well, so an island cannot vanish from both totals.
 	# Any new island borders the cleared site or a changed neighbour

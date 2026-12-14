@@ -171,6 +171,131 @@ func interconnect(cursor: int, stop: int) -> Dictionary:
 	return {}
 
 
+# Look beyond the short links used during expansion. Work on one
+# disconnected service area per inspection, including the powered side
+# of a partly overloaded grid. A still wet tower may mask a dry branch.
+func valley_link() -> Dictionary:
+	if ai.day < int(plan.get("link_due", 0)):
+		return {}
+	var water := bool(plan.get("link_water", 0))
+	plan.link_water = int(not water)
+	var field := "aqueduct" if water else "circuit"
+	var total := city.buildings.size()
+	var cursor := clampi(int(plan.get(field, 0)), 0, total - 1)
+	var end := mini(total, cursor + SLICE * 2)
+	plan[field] = end % total
+	plan.link_due = ai.day + 30
+	var map := city
+	if water:
+		map = CityState.copy_for_edit(city)
+		map.document.set_misc_u32(Sc2MiscLayout.WEATHER_RAIN, 0)
+		map.document.set_misc_u32(Sc2MiscLayout.WATER_LEVEL, 0)
+		if not WaterPhase.run(map).ok or not WaterPhase.run(map).ok:
+			return {}
+	var network := Sc2TileFlags.PIPED if water else Sc2TileFlags.POWERABLE
+	var live := Sc2TileFlags.WATERED if water else Sc2TileFlags.POWERED
+	var flags := map.tile_flags
+	for i in range(cursor, end):
+		if flags[i] & (network | live) != network or city.buildings[i] < B.DEVELOPED_FIRST:
+			continue
+		if water and city.buildings[i] in [B.WATER_TOWER, B.WATER_TREATMENT, B.WATER_PUMP]:
+			continue
+		plan[field] = (i + 1) % total
+		return span(map, i, network, live, water)
+	# A second feed can still reach the last houses on a saturated grid.
+	# Establish headroom before taking a feeder out for redevelopment.
+	if not water and end == total:
+		var demand := PowerPhase.run(CityState.copy_for_edit(city), SimRandom.new(1))
+		if demand.ok and demand.consumers > demand.supplied_consumers:
+			return span(city, ai.tile(ai.origin), network, live, false)
+	return {}
+
+
+func branch(map: CityState, root: int, network: int) -> Dictionary:
+	var queue := PackedInt32Array([root])
+	var visited := {root: true}
+	var next := 0
+	var flags := map.tile_flags
+	while next < queue.size():
+		var p: Vector2i = ai.point(queue[next])
+		next += 1
+		for dir: Vector2i in RegionRules.DIRECTIONS:
+			var j: int = ai.tile(p + dir)
+			if j >= 0 and flags[j] & network and not visited.has(j):
+				queue.append(j)
+				visited[j] = true
+	return visited
+
+
+func span(map: CityState, root: int, network: int, live: int, water: bool) -> Dictionary:
+	var area := branch(map, root, network)
+	var flags := map.tile_flags
+	var options: Array[Vector3i] = []
+	var step_size := 1 + area.size() / 640
+	var count := posmod(ai.day / 30, step_size)
+	for i: int in area:
+		count += 1
+		if count % step_size:
+			continue
+		var p: Vector2i = ai.point(i)
+		for dir: Vector2i in RegionRules.DIRECTIONS:
+			for length in range(1, 49):
+				var j: int = ai.tile(p + dir * length)
+				if j < 0 or ai.owner and ai.world.owners[j] != ai.owner:
+					break
+				if flags[j] & network:
+					if length > 1 and not area.has(j) and flags[j] & live:
+						options.append(Vector3i(length, i, j))
+					break
+				if not water and (city.zones[j] & 15 or flags[j] & Sc2TileFlags.WATER or city.buildings[j] >= B.DEVELOPED_FIRST):
+					break
+	options.sort()
+	if options.is_empty():
+		return {}
+	var missing := 0
+	if not water:
+		var baseline := CityState.copy_for_edit(map)
+		var power := PowerPhase.run(baseline, SimRandom.new(1))
+		if not power.ok:
+			return {}
+		missing = power.consumers - power.supplied_consumers
+		flags = baseline.tile_flags
+	var group := G.WATER if water else G.POWER
+	var offset := posmod(int(plan.get("span_turn", 0)), options.size())
+	for k in mini(4, options.size()):
+		var pair := options[(offset + k) % options.size()]
+		var a: Vector2i = ai.point(pair.y)
+		var b: Vector2i = ai.point(pair.z)
+		var step := (b - a).sign()
+		var copy := CityState.copy_for_edit(map)
+		var test := NetworkCommand.apply(copy, group, 0, a + step, b - step, -1, 0)
+		if not test.ok or test.stopped_early or test.cost <= 0 or test.cost + ai.reserve() + 2000 > city.funds():
+			continue
+		var relief := false
+		if water:
+			if not WaterPhase.run(copy).ok:
+				continue
+		else:
+			var power := PowerPhase.run(copy, SimRandom.new(1))
+			if not power.ok:
+				continue
+			relief = missing > 0 and power.consumers == power.supplied_consumers
+		var benefit := 0
+		var after := copy.tile_flags
+		var buildings := city.buildings
+		for i in flags.size():
+			if flags[i] & network and (flags[i] ^ after[i]) & live and buildings[i] >= B.DEVELOPED_FIRST:
+				benefit += int(bool(after[i] & live)) - int(bool(flags[i] & live))
+		if benefit > 0 or benefit == 0 and relief:
+			var order: Dictionary = ai.build(group, 0, a + step, b - step)
+			if order.get("kind") == "build":
+				order.limit = test.cost
+				plan.span_turn = 0
+			return order
+	plan.span_turn = (offset + 4) % options.size()
+	return {}
+
+
 func supply() -> Dictionary:
 	if ai.day < int(plan.get("grid_due", 0)):
 		return {}

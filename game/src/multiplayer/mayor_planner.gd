@@ -3,6 +3,7 @@ extends RefCounted
 ## each turn. The checkpoint stores sites and deadlines, never pending edits.
 @warning_ignore_start("integer_division")
 
+const Passes = preload("res://src/multiplayer/mayor_passes.gd")
 const Gateways = preload("res://src/multiplayer/mayor_gateways.gd")
 const Urban = preload("res://src/multiplayer/mayor_urban.gd")
 const Land = preload("res://src/multiplayer/mayor_land.gd")
@@ -245,6 +246,17 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 		plan.erase("site_buy")
 		plan.erase("bank_site")
 		plan.erase("survey_due")
+	if plan.has("satellite") and plan.has("terrace") and city.population() >= 90000 and city.funds() >= reserve() + 4000:
+		var tie := Sites.new(self).valley_link()
+		if not tie.is_empty():
+			return tie
+		var passes := Passes.new(self)
+		var bypass := passes.bypass(Sites.new(self))
+		if not bypass.is_empty():
+			return bypass
+		var road := passes.connect_towns()
+		if not road.is_empty():
+			return road
 	if city.population() >= 120000:
 		var manager := Renewal.new(self)
 		var improvement := manager.upgrade()
