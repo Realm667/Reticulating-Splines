@@ -740,6 +740,24 @@ func metropolitan_sites() -> void:
 	check(Planner.valid(renewal, 128), "restore conversion of a tower to commerce")
 	renewal.new_kind = G.SERVICES * 256
 	check(not Planner.valid(renewal, 128), "reject an unrelated tower conversion")
+	renewal.erase("retired_tower")
+	renewal.previous = G.EDUCATION
+	check(Planner.valid(renewal, 128), "restore neighbourhood policing project")
+	renewal.new_kind = G.SERVICES * 256 + CityToolIds.Services.HOSPITAL
+	check(not Planner.valid(renewal, 128), "reject an unrelated school conversion")
+	planner.plan.support = 7900
+	planner.goal = "endless"
+	planner.surplus = 9000
+	check(sites.patrol_reserve() == 4, "keep growth capacity before reaching the target")
+	city.document.set_misc_u32(Sc2MiscLayout.ARCOLOGY_POPULATION, 4300000)
+	check(sites.patrol_reserve() == 1, "allow a funded late patrol without exhausting capacity")
+	planner.goal = "population"
+	check(sites.patrol_reserve() == 4, "retain the reserve in a race")
+	var cursor: int = planner.plan.get("parcel_walk", 0)
+	check(metro.alternative(sites, CityToolIds.Rewards.LAUNCH).is_empty() and not planner.plan.has("parcel_walk"), "avoid an extra search in a race")
+	planner.goal = "endless"
+	check(metro.alternative(sites, CityToolIds.Rewards.LAUNCH).is_empty() and planner.plan.parcel_walk != cursor, "bound the search on an unserved map")
+	check(Planner.valid(planner.plan, 128), "keep the survey cursor across a session save")
 	var source := Vector2i(50, 50)
 	city.set_tile_flag(50, 50, Sc2TileFlags.POWERED, true)
 	var bank := [city.index_of(47, 50), 7, 5, planner.tile(source), G.WATER, 1, 0, 1]

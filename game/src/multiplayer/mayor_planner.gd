@@ -146,7 +146,9 @@ static func valid(value: Variant, size: int) -> bool:
 				return false
 			if not CoopWorld.whole_number(value.get("retired_tower"), B.ARCOLOGY_FIRST, B.ARCOLOGY_LAST):
 				return false
-		if int(value.get("previous", 0)) not in [G.POWER, G.REWARDS, G.RESIDENTIAL, G.INDUSTRIAL, G.COMMERCIAL]:
+		if int(value.get("previous", 0)) == G.EDUCATION and choice != G.SERVICES * 256 + CityToolIds.Services.POLICE_STATION:
+			return false
+		if int(value.get("previous", 0)) not in [G.POWER, G.REWARDS, G.RESIDENTIAL, G.INDUSTRIAL, G.COMMERCIAL, G.EDUCATION]:
 			return false
 	for field in ["best", "aux", "terrace", "fallback"]:
 		if value.has(field) and not CoopWorld.whole_number(value[field], -1 if field in ["best", "fallback"] else 0, size * size - 1):
@@ -322,6 +324,10 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 				return order
 			if developed >= 500 or plan.has("line_a"):
 				order = Transit.new(self).next()
+				if not order.is_empty():
+					return order
+			if city.population() >= 4250000 and goal == "endless" and int(plan.get("support", 10000)) < 8100 and city.microsim_count() < 400:
+				order = Metropolis.new(self).civic_reuse(sites)
 				if not order.is_empty():
 					return order
 			if city.population() >= 4120000:
@@ -1412,6 +1418,7 @@ func complete(command: Dictionary, result: Dictionary) -> void:
 			plan.reused = int(plan.get("reused", 0)) + 1
 			plan.erase("dense_kind")
 			plan.erase("group_retry")
+			plan.erase("lot_tries")
 		plan.erase("rebuild")
 		plan.erase("retired_tower")
 		plan.erase("site_scan")

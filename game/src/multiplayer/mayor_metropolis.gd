@@ -111,6 +111,39 @@ func redevelop(tool: int, sites: RefCounted, crowded: bool) -> Dictionary:
 	return order
 
 
+# A usable site can straddle two old blocks or include a gap. Before
+# joining a fourth tower, sample the actual cadastral grid as well as
+# the saved block corners. Bound both the walk and the expensive trials.
+func alternative(sites: RefCounted, tool: int) -> Dictionary:
+	if ai.developed < 2200 or ai.goal != "endless":
+		return {}
+	var cursor := int(plan.get("parcel_walk", 0))
+	var demand := city.rci_demand()
+	var options: Array[Vector3i] = []
+	var access: RefCounted = ai.Access.new(ai)
+	for n in 384:
+		cursor = posmod(cursor + 97, city.buildings.size())
+		var p: Vector2i = ai.point(cursor)
+		var option := parcel(p, demand)
+		if option.y < 0 or not sites.live_edge(p, 4, true) or not access.accessible(p, 4):
+			continue
+		var pressure: int = urban.pressure(p, 4, G.REWARDS, tool)
+		if pressure >= 3 * ai.Urban.CROWDED:
+			continue
+		var centre := p + Vector2i(2, 2)
+		var score: int = urban.centre_score(p) - pressure - option.x
+		score += layers.local_value("XPLC", centre) - layers.local_value("XCRM", centre)
+		score -= layers.local_value("XVAL", centre) + city.traffic_density(centre.x, centre.y)
+		options.append(Vector3i(-score, cursor, option.y))
+	plan.parcel_walk = cursor
+	options.sort()
+	for n in mini(options.size(), 2):
+		var action: Dictionary = layers.replace(ai.point(options[n].y), G.REWARDS, tool, options[n].z)
+		if not action.is_empty():
+			return action
+	return {}
+
+
 # Use the last completed tax census. Current-month counters are cleared
 # by the simulation before the next growth cycle.
 func sector(sites: RefCounted) -> int:
@@ -216,8 +249,15 @@ func reserve_power(sites: RefCounted) -> Dictionary:
 	var loss: int = ai.Resources.dependable(sites.plant_tool(city.building_id(plant.x, plant.y)))
 	var margin := grid.generation - demand - maxi(0, exposed - loss)
 	plan.grid_margin = margin
-	if margin > 0 and grid.supplied_consumers >= grid.consumers and expense < cost:
-		return {}
+	if margin > 0 and grid.supplied_consumers >= grid.consumers:
+		if expense < cost:
+			return {}
+		# A solvent coal fleet can outlast the first large investment.
+		# Without this reserve a discretionary fusion plant can consume
+		# the down payment again at every renewal, even on a stable grid.
+		if sites.mature() and not city.document.misc_u32(Sc2MiscLayout.ARCOLOGY_POPULATION):
+			if city.funds() < ai.reserve() + ai.Sites.expansion_fund():
+				return {}
 	# Only commit to replacement after accounting for construction
 	# overruns and maintenance of the other plants.
 	if city.funds() + ai.surplus * horizon / 2 < ai.reserve() + cost * 6 / 5 + expense:
@@ -247,6 +287,70 @@ func commissioning(after: CityState, p: Vector2i, tool: int) -> bool:
 		plan.bank_due = ai.day
 		return false
 	return true
+
+
+# On a full services register, overlapping school catchments can
+# sometimes serve the same pupils with fewer sites. Retain the spare
+# classrooms, the education margin and at least one nearby alternative.
+func civic_reuse(sites: RefCounted) -> Dictionary:
+	if ai.day < int(plan.get("campus_due", 0)) or ai.surplus < 12000 or city.funds() < ai.reserve() + 50000:
+		return {}
+	plan.campus_due = ai.day + CityCalendar.DAYS_PER_YEAR
+	if sites.spare_records() > 4 or city.document.misc_u32(Sc2MiscLayout.WORKFORCE_EDUCATION) < 115:
+		return {}
+	var issues := MayorApprovalPhase.complaint_weights(city)
+	if issues.size() != 7 or issues[2] < 16 or issues[5] > 0:
+		return {}
+	var schools: int = sites.tiles(B.SCHOOL) / 9
+	var normal := city.document.misc_u32(Sc2MiscLayout.NORMAL_POPULATION)
+	if schools <= maxi(8, (normal + 5499) / 5500):
+		return {}
+	var options: Array[Vector3i] = []
+	var access: RefCounted = ai.Access.new(ai)
+	var tool := CityToolIds.Services.POLICE_STATION
+	var addresses: Array[Vector2i] = []
+	var largest := 0
+	for i in city.microsim_count():
+		var record := city.microsim(i)
+		if record == null or record.tile_id != B.SCHOOL:
+			continue
+		if record.stat_0 < 9:
+			return {}
+		largest = maxi(largest, record.stat_1)
+		var campus := city.microsim_site(i)
+		if campus == null or campus.tiles != 9:
+			continue
+		var p := Vector2i(campus.x, campus.y)
+		if not access.accessible(p, 3) or not city.is_powered(p.x, p.y):
+			continue
+		addresses.append(p)
+	# Compare the next census load with the last measured class sizes.
+	if largest == 0 or largest * schools > 600 * (schools - 1):
+		return {}
+	for p in addresses:
+		if not sites.live_edge(p, 3, true) or ai.tile(p) == int(plan.get("skip_campus", -1)):
+			continue
+		var centre := p + Vector2i.ONE
+		if layers.local_value("XPLC", centre) >= 175 or urban.pressure(p, 3, G.SERVICES, tool) >= ai.Urban.CROWDED:
+			continue
+		var distance := city.map_size
+		for other in addresses:
+			if p != other:
+				distance = mini(distance, absi(p.x - other.x) + absi(p.y - other.y))
+		if distance > 20:
+			continue
+		var gain: int = urban.service_gain(centre, tool)
+		if gain > 140:
+			options.append(Vector3i(distance * 6 - gain, p.x, p.y))
+	options.sort()
+	if options.is_empty():
+		return {}
+	var best := Vector2i(options[0].y, options[0].z)
+	plan.skip_campus = ai.tile(best)
+	var order: Dictionary = layers.replace(best, G.SERVICES, tool, G.EDUCATION)
+	if order.get("group") == G.BULLDOZER:
+		plan.campus_due = ai.day + 5 * CityCalendar.DAYS_PER_YEAR
+	return order
 
 
 # A mature city may have inherited a continuous wall of towers. Return

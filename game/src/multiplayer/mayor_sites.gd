@@ -568,6 +568,18 @@ func suitability(p: Vector2i, width: int, group: int, tool: int) -> int:
 
 func place(group: int, tool: int, p: Vector2i, width: int) -> Dictionary:
 	var action: Dictionary
+	if group == G.REWARDS and tool in [5, 6, 7, 8] and ai.Urban.new(ai).pressure(p, width, group, tool) >= 3 * ai.Urban.CROWDED:
+		var alternative: Dictionary = ai.Metropolis.new(ai).alternative(self, tool)
+		if not alternative.is_empty():
+			plan.erase("lot_tries")
+			plan.erase("site_buy")
+			return alternative
+		if ai.developed >= 2200 and ai.goal == "endless" and int(plan.get("lot_tries", 0)) < 7:
+			plan.lot_tries = int(plan.get("lot_tries", 0)) + 1
+			plan.site_buy = ai.tile(p)
+			ai.reason = "wait"
+			return {}
+	plan.erase("lot_tries")
 	if group == G.WATER and tool == CityToolIds.Water.PUMP:
 		if ai.owner:
 			if not ai.acquire(p, Vector2i(3, 3), 1000):
@@ -686,6 +698,14 @@ func custody_needed(complaints: int) -> bool:
 	return count < 3 and arrests * 4 > count * 7900
 
 
+# Preserve room for growth until there is a population buffer. Once
+# established, use part of that reserve on persistent coverage gaps.
+func patrol_reserve() -> int:
+	if ai.goal == "endless" and city.population() >= 4250000 and int(plan.get("support", 10000)) < 8100 and ai.surplus >= 8000:
+		return 1
+	return 4
+
+
 func investment() -> Vector2i:
 	var residents := workers(1)
 	var amenities := tiles(B.BIG_PARK) / 3 + tiles(B.STADIUM) + tiles(B.ZOO) + tiles(B.MARINA) + 10
@@ -746,7 +766,11 @@ func investment() -> Vector2i:
 			var spares := spare_records()
 			if city.microsim_count() >= 400 and ai.level == 3 and not plan.has("recovery") and ExpandedRules.enabled(city.document):
 				demand = mini(demand, 105)
-			if spares <= maxi(4, (4200000 - city.population()) / 62000 + 4):
+			if spares <= patrol_reserve() + maxi(0, (4200000 - city.population()) / 62000):
+				demand = 0
+			elif patrol_reserve() == 1 and issues.size() == 7 and issues[2] >= 16 and patrols < normal / 3000 + 90:
+				return Vector2i(G.SERVICES, CityToolIds.Services.POLICE_STATION)
+			elif spares <= 4:
 				demand = 0
 			if issues.size() == 7 and issues[2] > 10 and patrols < demand:
 				return Vector2i(G.SERVICES, CityToolIds.Services.POLICE_STATION)
@@ -811,7 +835,10 @@ func invest() -> Dictionary:
 			choice = Vector2i(key / 256, key % 256)
 	if choice.x < 0:
 		return {}
-	if choice.x == G.SERVICES and spare_records() <= (1 if choice.y == CityToolIds.Services.PRISON else 4):
+	var reserved := 1 if choice.y == CityToolIds.Services.PRISON else 4
+	if choice.x == G.SERVICES and choice.y == CityToolIds.Services.POLICE_STATION:
+		reserved = patrol_reserve()
+	if choice.x == G.SERVICES and spare_records() <= reserved:
 		plan.civic_due = ai.day + 600
 		return {}
 	if choice.x == G.REWARDS and choice.y in [5, 6, 7, 8] and spare_records() == 0:

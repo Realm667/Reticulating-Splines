@@ -159,6 +159,9 @@ func prepare(group: int, tool: int) -> Dictionary:
 				score += 150
 			if strength >= 210:
 				continue
+			if tool == CityToolIds.Services.POLICE_STATION and city.population() >= 4250000 and int(plan.get("support", 10000)) < 8100:
+				if strength > 100 or urban.service_gain(centre, tool) < 280:
+					continue
 		if group == G.RECREATION:
 			score += 3 * people - 3 * pollution + urban.greenway(start, width)
 		if score > best:
@@ -185,6 +188,8 @@ func replace(p: Vector2i, group: int, tool: int, old: int) -> Dictionary:
 		return {}
 	for x in range(p.x, p.x + width):
 		for y in range(p.y, p.y + width):
+			if old == G.EDUCATION and city.building_id(x, y) != B.SCHOOL:
+				return {}
 			if old == G.REWARDS and city.building_id(x, y) != former:
 				return {}
 			path.append(Vector2i(x, y))
@@ -240,8 +245,14 @@ func replace(p: Vector2i, group: int, tool: int, old: int) -> Dictionary:
 				if copy.buildings[i] != city.buildings[i]:
 					continue
 				return bypass(copy, Vector2i(x, y), bounds)
-	if group == G.REWARDS and tool in [5, 6, 7, 8] and not ai.Metropolis.new(ai).commissioning(copy, p, tool):
-		return {}
+	if group == G.REWARDS and tool in [5, 6, 7, 8]:
+		# Old generators often shared a single row. Do not copy their
+		# arrangement into the next generation of housing. This applies
+		# to all conversions, including reuse of private lots.
+		if plan.get("group_retry", -1) != group * 256 + tool and ai.Urban.new(ai).pressure(p, width, group, tool) >= 3 * ai.Urban.CROWDED:
+			return {}
+		if not ai.Metropolis.new(ai).commissioning(copy, p, tool):
+			return {}
 	var order: Dictionary = ai.build(G.BULLDOZER, 0, p, p + Vector2i.ONE * (width - 1))
 	if order.get("kind") != "build":
 		return {}
@@ -271,6 +282,8 @@ func resume() -> Dictionary:
 	plan.erase("rebuild")
 	plan.erase("retired_tower")
 	plan.renew_due = ai.day + CityCalendar.DAYS_PER_YEAR
+	if old == G.EDUCATION and BuildingSites.preview_valid(city, G.EDUCATION, CityToolIds.Education.SCHOOL, pointer):
+		return ai.build(G.EDUCATION, CityToolIds.Education.SCHOOL, pointer)
 	if old in [G.RESIDENTIAL, G.INDUSTRIAL, G.COMMERCIAL] and city.zones[ai.tile(p)] & 15 == 0:
 		if city.building_id(p.x, p.y) < B.SMALL_PARK:
 			return ai.build(old, 1, p, p + Vector2i.ONE * (width - 1))
