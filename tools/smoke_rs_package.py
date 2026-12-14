@@ -13,6 +13,7 @@ import tempfile
 import zipfile
 
 from rs_release_assets import verify_manifest
+import rs_macos_update
 
 
 def digest(path):
@@ -83,6 +84,8 @@ def smoke(packages, platform, output):
                 subprocess.run(["ditto", str(mount / app.name), str(app)], check=True)
                 subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
                 metadata = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+                if "-rs." not in info["version"]:
+                    rs_macos_update.smoke(app, metadata, info["version"])
                 binary = app / "Contents/MacOS" / metadata["CFBundleExecutable"]
                 subprocess.run(["lipo", str(binary), "-verify_arch", "x86_64", "arm64"], check=True)
             else:

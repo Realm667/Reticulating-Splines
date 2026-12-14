@@ -105,6 +105,10 @@ jobs:
           run-id: ${{ inputs.native_run || github.run_id }}
           path: local/native
           merge-multiple: true
+      - name: Verify the Mac update feed against Sparkle with disposable keys
+        run: |
+          python -m pip install --only-binary=:all: 'cryptography>=45,<51'
+          python -m unittest discover -s tools -p test_rs_macos.py -v
       - name: Prepare macOS signing
         if: inputs.signing != 'none'
         env:

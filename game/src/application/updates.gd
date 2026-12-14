@@ -18,6 +18,9 @@ var running := false
 var show_all_outcomes := false
 var release_page := 1
 var releases: Array = []
+var mac_version := ""
+var updater_pid := -1
+var restart_allowed: Callable
 const MAX_RELEASE_PAGES := 10
 
 
@@ -25,8 +28,9 @@ func _init(app_preferences: AppPreferences) -> void:
 	preferences = app_preferences
 
 
-func bind_ui(request_host: Node, update_dialog: UpdateCheckDialog) -> void:
+func bind_ui(request_host: Node, update_dialog: UpdateCheckDialog, can_restart := Callable()) -> void:
 	host = request_host
+	restart_allowed = can_restart
 	dialog = update_dialog
 	dialog.download_requested.connect(_download_release)
 	dialog.skip_requested.connect(_skip_release)
@@ -47,6 +51,8 @@ func check_now() -> void:
 
 
 func _start(manual: bool) -> void:
+	if updater_pid > 0:
+		return
 	# a manual request during an automatic check shows that check's result
 	show_all_outcomes = show_all_outcomes or manual
 
@@ -122,7 +128,8 @@ func finish(outcome: ReleaseUpdateCheck.Outcome, now := int(Time.get_unix_time_f
 	match outcome.status:
 		ReleaseUpdateCheck.Status.UPDATE_AVAILABLE:
 			if manual or outcome.version != preferences.update_skipped_version:
-				dialog.show_update(outcome.version, current_version, outcome.url)
+				mac_version = outcome.version if outcome.mac_update and not _mac_helper().is_empty() else ""
+				dialog.show_update(outcome.version, current_version, outcome.url, not mac_version.is_empty())
 		ReleaseUpdateCheck.Status.UP_TO_DATE:
 			if manual:
 				dialog.show_latest(current_version)
@@ -132,8 +139,59 @@ func finish(outcome: ReleaseUpdateCheck.Outcome, now := int(Time.get_unix_time_f
 
 
 func _download_release(version: String, url: String) -> void:
+	if not mac_version.is_empty() and version == mac_version:
+		_start_mac_update.call_deferred(version)
+		return
 	_open_url(url)
 	_skip_release(version)
+
+
+func _mac_helper() -> String:
+	if not OS.has_feature("macos") or OS.has_feature("editor"):
+		return ""
+	# Sparkle 2.11 requires macOS 12. The Intel game can still run on 11.
+	if OS.get_version().get_slice(".", 0).to_int() < 12:
+		return ""
+	var contents := OS.get_executable_path().get_base_dir().get_base_dir()
+	var helper := contents.path_join("Helpers/RSUpdater.app/Contents/MacOS/RSUpdater")
+	return helper if FileAccess.file_exists(helper) else ""
+
+
+func _safe_to_restart() -> bool:
+	return restart_allowed.is_valid() and restart_allowed.call()
+
+
+func _start_mac_update(version: String) -> void:
+	if version != mac_version or not ReleaseUpdateCheck.is_newer(version, current_version):
+		return
+	if updater_pid > 0:
+		return
+	if not _safe_to_restart():
+		dialog.show_failure(tr("Save your city, leave multiplayer and check for updates again from the main menu."))
+		return
+	var helper := _mac_helper()
+	if helper.begins_with("/Volumes/") or helper.contains("/AppTranslocation/"):
+		dialog.show_failure(tr("Move Reticulating Splines to Applications and open it there to install updates."))
+		return
+	updater_pid = _launch_updater(helper, version)
+	if updater_pid > 0:
+		running_changed.emit(true)
+		while OS.is_process_running(updater_pid):
+			await host.get_tree().create_timer(0.5).timeout
+			if not is_instance_valid(host) or not host.is_inside_tree():
+				return
+		var status := OS.get_process_exit_code(updater_pid)
+		updater_pid = -1
+		running_changed.emit(false)
+		# Sparkle displays its own download and verification errors.
+		if status <= 0:
+			return
+	if is_instance_valid(dialog):
+		dialog.show_failure(tr("Could not start the updater. Try again or download the release from GitHub."))
+
+
+func _launch_updater(helper: String, version: String) -> int:
+	return OS.create_process(helper, [version]) if not helper.is_empty() else -1
 
 
 func _open_url(url: String) -> void:

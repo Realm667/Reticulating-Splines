@@ -1,7 +1,7 @@
 class_name ReleaseUpdateCheck
 extends RefCounted
 ## Rules for the optional check for a newer published Reticulating Splines release on GitHub.
-## The check only reports a release. The player downloads and installs it.
+## Discovery never installs anything. Only a player action may start the macOS updater.
 
 enum Status {
 	UPDATE_AVAILABLE,
@@ -13,6 +13,8 @@ const REPOSITORY := "Realm667/Reticulating-Splines"
 const LATEST_RELEASE_API := "https://api.github.com/repos/" + REPOSITORY + "/releases?per_page=100"
 const LATEST_RELEASE_PAGE := "https://github.com/" + REPOSITORY + "/releases"
 const RELEASE_PAGE_PREFIX := "https://github.com/" + REPOSITORY + "/releases/tag/"
+const DOWNLOAD_PREFIX := "https://github.com/" + REPOSITORY + "/releases/download/"
+const MAC_FEED := "ReticulatingSplines-macos.xml"
 # send only the headers that the GitHub API requires. the explicit user agent
 # replaces the engine default, which includes the engine version and system
 const REQUEST_HEADERS := [
@@ -142,10 +144,25 @@ static func select_release(releases: Array, current: String) -> Outcome:
 		# Never open a foreign URL or a different tag supplied in release metadata.
 		var expected: String = RELEASE_PAGE_PREFIX + tag
 		newest.url = expected if entry.get("html_url") == expected else LATEST_RELEASE_PAGE
+		newest.mac_update = newest.url == expected and tag == "v" + version and _mac_assets(entry, version)
 	if newest.version.is_empty():
 		return failed("GitHub has no published Reticulating Splines release.")
 	newest.status = Status.UPDATE_AVAILABLE if is_newer(newest.version, current) else Status.UP_TO_DATE
 	return newest
+
+
+static func _mac_assets(entry: Dictionary, version: String) -> bool:
+	if not entry.get("assets") is Array or version.contains("-rs."):
+		return false
+	var base := DOWNLOAD_PREFIX + "v" + version + "/"
+	var required := [MAC_FEED, "ReticulatingSplines-%s-macos-universal.dmg" % version]
+	for asset in entry.assets:
+		if not asset is Dictionary or asset.get("state") != "uploaded":
+			continue
+		var file: Variant = asset.get("name")
+		if file in required and asset.get("browser_download_url") == base + str(file):
+			required.erase(file)
+	return required.is_empty()
 
 
 # seconds until GitHub accepts requests again, or -1 when the response is not a rate limit
@@ -172,6 +189,7 @@ static func header_value(headers: PackedStringArray, header_name: String) -> Str
 
 
 class Outcome extends RefCounted:
+	var mac_update := false
 	var status := Status.FAILED
 	var version := ""
 	var url := LATEST_RELEASE_PAGE

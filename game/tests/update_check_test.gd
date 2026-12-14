@@ -17,16 +17,83 @@ func _run() -> void:
 	assert(translated.contains("25.09.2026 14:05") and not translated.contains("Last check") and not translated.contains("GitHub has no"))
 	AppLocalization.select("en")
 	_check_responses()
+	_check_mac_assets()
 	var path := "user://update_check_%d.cfg" % OS.get_process_id()
 	_check_store(path)
 	await _check_dialog()
 	await _check_controller(path)
+	await _check_mac_update(path)
 	await _check_settings_dialog()
 	await _check_help_menu()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print(("PASS: release version rules, GitHub responses and rate limits, stored update state, "
 		+ "dialog actions, daily and manual checks, settings and Help menu"))
 	quit()
+
+
+func _mac_release(version: String) -> Dictionary:
+	var entry := _release("v" + version)
+	entry.assets = []
+	for file in [Check.MAC_FEED, "ReticulatingSplines-%s-macos-universal.dmg" % version]:
+		entry.assets.append({"name": file, "state": "uploaded",
+			"browser_download_url": Check.DOWNLOAD_PREFIX + "v" + version + "/" + file})
+	return entry
+
+
+func _check_mac_assets() -> void:
+	var entry := _mac_release("1.0.0-beta.5")
+	var current := "1.0.0-beta.4"
+	assert(Check.select_release([entry], current).mac_update)
+	assert(not Check.select_release([entry, _release("v1.0.0-beta.6")], current).mac_update)
+	for asset in entry.assets:
+		var url: String = asset.browser_download_url
+		asset.browser_download_url = url.replace("beta.5", "beta.6")
+		assert(not Check.select_release([entry], current).mac_update)
+		asset.browser_download_url = url.replace("github.com", "example.org")
+		assert(not Check.select_release([entry], current).mac_update)
+		asset.browser_download_url = url
+		asset.state = "starter"
+		assert(not Check.select_release([entry], current).mac_update)
+		asset.state = "uploaded"
+	entry.assets.pop_back()
+	assert(not Check.select_release([entry], current).mac_update)
+
+
+func _check_mac_update(path: String) -> void:
+	var preferences := AppPreferences.new()
+	preferences.settings_path = path
+	var updates := MacUpdates.new(preferences)
+	var dialog := UpdateCheckDialog.new()
+	root.add_child(dialog)
+	updates.bind_ui(root, dialog, updates.can_restart)
+	var result := Check.select_release([_mac_release("1.3.0")], "1.2.3")
+	for locale in ["de", "es", "fr", "it", "ko", "pt_BR", "en"]:
+		AppLocalization.select(locale)
+		updates.finish(result)
+		assert(dialog.dialog_text.contains("1.3.0") and dialog.dialog_text.contains("1.2.3"))
+		assert((dialog.dialog_text.contains("Review the changes")) == (locale == "en"))
+		dialog.hide()
+	updates.finish(result)
+	dialog.get_ok_button().pressed.emit()
+	await process_frame
+	assert(updates.launched.is_empty() and dialog.visible)
+	dialog.hide()
+	updates.safe = true
+	updates.helper = "/Volumes/Test/RSUpdater"
+	updates._start_mac_update("1.3.0")
+	assert(updates.launched.is_empty())
+	dialog.hide()
+	updates.helper = "/Applications/Test/RSUpdater"
+	updates._start_mac_update("1.2.3")
+	assert(updates.launched.is_empty())
+	updates.finish(result)
+	dialog.get_ok_button().pressed.emit()
+	await process_frame
+	assert(updates.launched == [[updates.helper, "1.3.0"]])
+	assert(updates.opened.is_empty() and preferences.update_skipped_version.is_empty())
+	assert(dialog.visible and not dialog.skip_button.visible)
+	dialog.free()
+	await process_frame
 
 
 func _check_versions() -> void:
@@ -393,6 +460,22 @@ func _check_help_menu() -> void:
 	assert(requested == [CityMenuBar.MENU_CHECK_FOR_UPDATES, CityMenuBar.MENU_KNOWLEDGE])
 	menu_bar.free()
 	await process_frame
+
+
+class MacUpdates extends FakeUpdates:
+	var safe := false
+	var helper := "/Applications/Test/RSUpdater"
+	var launched: Array = []
+
+	func _mac_helper() -> String:
+		return helper
+
+	func can_restart() -> bool:
+		return safe
+
+	func _launch_updater(binary: String, version: String) -> int:
+		launched.append([binary, version])
+		return -1
 
 
 class FakeUpdates extends ApplicationUpdates:

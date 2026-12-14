@@ -13196,6 +13196,26 @@ msgstr ""
 msgid "Volcanic island"
 msgstr ""
 
+#. macOS update from a GitHub release.
+msgid "Reticulating Splines %s is available. You have version %s. Review the changes, then confirm the update and restart."
+msgstr ""
+
+#. macOS update from a GitHub release.
+msgid "Review update"
+msgstr ""
+
+#. macOS update from a GitHub release.
+msgid "Save your city, leave multiplayer and check for updates again from the main menu."
+msgstr ""
+
+#. macOS update from a GitHub release.
+msgid "Move Reticulating Splines to Applications and open it there to install updates."
+msgstr ""
+
+#. macOS update from a GitHub release.
+msgid "Could not start the updater. Try again or download the release from GitHub."
+msgstr ""
+
 #. Landscape appearance in the Expanded tab.
 msgid "Desert and dry steppe"
 msgstr ""

@@ -24,12 +24,15 @@ func _ready() -> void:
 	custom_action.connect(_on_custom_action)
 
 
-func show_update(version: String, current_version: String, url: String) -> void:
+func show_update(version: String, current_version: String, url: String, install := false) -> void:
 	release_version = version
 	release_url = url
 	title = "Update Available"
 	dialog_text = tr("Reticulating Splines %s is available. You have version %s.\n\nDownload the new release from GitHub, then install it.") % [version, current_version]
 	get_ok_button().text = "Download"
+	if install:
+		dialog_text = tr("Reticulating Splines %s is available. You have version %s. Review the changes, then confirm the update and restart.") % [version, current_version]
+		get_ok_button().text = "Review update"
 	skip_button.show()
 	_popup_above_modal()
 

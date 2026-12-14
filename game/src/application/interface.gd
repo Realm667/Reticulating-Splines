@@ -214,7 +214,7 @@ func _build_main_menu() -> void:
 	mods_panel.reload_requested.connect(app.scripting.mods.reload)
 	mods_panel.open_folder_requested.connect(app.settings.open_mods_folder)
 	app.scripting.mods.changed.connect(app.settings.show_mods)
-	app.updates.bind_ui(app, app.main_overlays.update_dialog)
+	app.updates.bind_ui(app, app.main_overlays.update_dialog, _can_restart_for_update)
 	app.updates.running_changed.connect(app.main_overlays.settings_dialog.set_update_check_running)
 	app.updates.status_changed.connect(app.main_overlays.settings_dialog.set_update_status)
 	app.reference_import_dialog = app.main_overlays.asset_import_dialog
@@ -225,6 +225,12 @@ func _build_main_menu() -> void:
 	app.main_overlays.save_changes_dialog.confirmed.connect(app.city_files.save_pending_city_exit)
 	app.main_overlays.save_changes_dialog.canceled.connect(app.city_files.cancel_pending_city_exit)
 	app.main_overlays.save_changes_dialog.custom_action.connect(app.city_files.on_save_changes_action)
+
+
+func _can_restart_for_update() -> bool:
+	return app.main_menu != null and app.main_menu.visible and not app.coop.active() \
+		and not app.city_files.save_in_progress and not app.city_files.load_in_progress \
+		and not app.city_files.has_unsaved_changes()
 
 
 func show_status(message: String) -> void:

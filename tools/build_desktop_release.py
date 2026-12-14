@@ -26,6 +26,7 @@ import zipfile
 
 import build_fluidsynth
 import rs_release_assets
+import rs_macos_update
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -355,6 +356,7 @@ def build(output, label, godot, native, platforms=None, require_notarization=Fal
         install_native(native, project, [platform for platform, _, _ in selected])
         settings = (project / 'project.godot').read_text()
         version = re.search(r'^config/version="([^"]+)"', settings, re.M).group(1)
+        mac_updates = macos and reticulating_splines and '-rs.' not in version
         # the headless renderer stores textures without a lock, so parallel
         # importers can lose a texture and fail the import with an engine error
         if '[editor]' in settings:
@@ -404,8 +406,12 @@ def build(output, label, godot, native, platforms=None, require_notarization=Fal
                     info = plistlib.loads(info_path.read_bytes())
                     info.update(CFBundleName=display, CFBundleDisplayName=display,
                                 CFBundleIdentifier='net.realm667.reticulating-splines')
+                    if mac_updates:
+                        info.update(rs_macos_update.settings(version))
                     info_path.write_bytes(plistlib.dumps(info))
                     shutil.copy2(folder / 'VERSION.txt', app / 'Contents/Resources/VERSION.txt')
+                    if mac_updates:
+                        rs_macos_update.embed(app, work, identity, version)
                     sign_app(app, identity)
                 else:
                     add_app_icon(folder / binary, identity=identity)
@@ -427,6 +433,9 @@ def build(output, label, godot, native, platforms=None, require_notarization=Fal
     signing = None
     if macos:
         signing = dict(identity=identity, notarized=notary is not None)
+        if mac_updates:
+            signing.update(sparkle=rs_macos_update.SPARKLE_VERSION,
+                           update_public_key=rs_macos_update.public_key())
     (output / 'build-info.json').write_text(json.dumps(dict(version=version, label=label, commit=commit,
                                                           engine=engine, macos_signing=signing, sha256=hashes),
                                                      indent=2) + '\n')

@@ -12866,6 +12866,26 @@ msgstr "지중해성 구릉지"
 msgid "Volcanic island"
 msgstr "화산섬"
 
+#. macOS update from a GitHub release.
+msgid "Reticulating Splines %s is available. You have version %s. Review the changes, then confirm the update and restart."
+msgstr "Reticulating Splines %s 버전을 사용할 수 있습니다. 현재 버전은 %s입니다. 변경 사항을 확인하고 업데이트와 재시작을 승인하세요."
+
+#. macOS update from a GitHub release.
+msgid "Review update"
+msgstr "업데이트 확인"
+
+#. macOS update from a GitHub release.
+msgid "Save your city, leave multiplayer and check for updates again from the main menu."
+msgstr "도시를 저장하고 멀티플레이에서 나온 다음 메인 메뉴에서 업데이트를 다시 확인하세요."
+
+#. macOS update from a GitHub release.
+msgid "Move Reticulating Splines to Applications and open it there to install updates."
+msgstr "Reticulating Splines를 응용 프로그램 폴더로 옮긴 후 그곳에서 열어 업데이트를 설치하세요."
+
+#. macOS update from a GitHub release.
+msgid "Could not start the updater. Try again or download the release from GitHub."
+msgstr "업데이트 프로그램을 시작할 수 없습니다. 다시 시도하거나 GitHub에서 해당 버전을 다운로드하세요."
+
 #. Landscape appearance in the Expanded tab.
 msgid "Desert and dry steppe"
 msgstr "사막과 건조 스텝"
