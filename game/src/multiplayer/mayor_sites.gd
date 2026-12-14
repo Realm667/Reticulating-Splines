@@ -701,8 +701,10 @@ func water_reserve() -> Dictionary:
 		var water := WaterPhase.run(dry)
 		if water.ok and water.watered_consumers < water.consumers:
 			var isolated := reserve_start() < 600 and water.supply >= water.consumers
-			if isolated or (water.supply * 100 >= water.consumers * 109 and city.population() > 200000):
-				return pool(dry, water.consumers - water.watered_consumers, isolated)
+			var shortage := water.consumers - water.watered_consumers
+			var across := not isolated and water.supply >= water.consumers and shortage >= 64 and shortage * 100 > water.consumers
+			if isolated or across or (water.supply * 100 >= water.consumers * 109 and city.population() > 200000):
+				return pool(dry, shortage, isolated, across)
 		if not water.ok or water.supply * 100 >= water.consumers * 109:
 			plan.bank_due = ai.day + 75
 			return {}
@@ -721,7 +723,7 @@ func water_reserve() -> Dictionary:
 # Small islands can run dry despite a large citywide surplus. Try
 # short cross-connections on the same dry copy. Keep only links that
 # make more consumers receive water after paying for the new pipe.
-func pool(dry: CityState, shortage: int, isolated := false) -> Dictionary:
+func pool(dry: CityState, shortage: int, isolated := false, across := false) -> Dictionary:
 	var total := city.buildings.size()
 	var cursor := clampi(int(plan.get("pool_walk", 0)), 0, total - 1)
 	var end := mini(total, cursor + SLICE)
@@ -744,7 +746,7 @@ func pool(dry: CityState, shortage: int, isolated := false) -> Dictionary:
 			var j: int = ai.tile(start)
 			if j < 0 or flags[j] & Sc2TileFlags.PIPED:
 				continue
-			for length in range(2, 21 if isolated else 6):
+			for length in range(2, 21 if isolated or across else 6):
 				var q := point + length * axis
 				var k: int = ai.tile(q)
 				if k < 0:

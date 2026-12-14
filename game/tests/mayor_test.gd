@@ -132,7 +132,25 @@ func relief_example(source: CityState) -> void:
 	check(not districts.steep_foundation(), "exclude water from the land relief sample")
 
 
+func coincident_expiry(source: CityState) -> void:
+	const Planner = CoopSession.Mayors.Planner
+	for age in [41, 42, 49, 50]:
+		var planner := Planner.new()
+		planner.city = CityState.copy_for_edit(source)
+		planner.day = 80 * CityCalendar.DAYS_PER_YEAR
+		planner.surplus = 500
+		var chunk := planner.city.document.find_chunk("XMIC")
+		chunk.decoded_payload.fill(0)
+		for index in 3:
+			var offset: int = index * Sc2MicrosimLayout.RECORD_SIZE
+			chunk.decoded_payload[offset + Sc2MicrosimLayout.TILE_ID] = Planner.B.COAL_POWER if index == 0 else Planner.B.GAS_POWER
+			chunk.decoded_payload[offset + Sc2MicrosimLayout.STAT_0] = age if index < 2 else age - 1
+		planner.replacement_fund()
+		check(planner.concurrent_renewal == (6000 if age >= 42 else 0), "group due plant costs by expiry year")
+
+
 func input_response(source: CityState) -> void:
+	coincident_expiry(source)
 	relief_example(source)
 	const G = CityToolIds.Group
 	const S = CityToolIds.Services

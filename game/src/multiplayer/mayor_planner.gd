@@ -32,6 +32,7 @@ var time_left := 0
 var surplus := 0
 var renewal := 0
 var recent_replacement := false
+var concurrent_renewal := 0
 var developed := 0
 var powered := 0
 var watered := 0
@@ -336,6 +337,7 @@ func replacement_fund() -> int:
 		return 0
 	var records := city.document.find_chunk("XMIC").decoded_payload
 	var saving := 0
+	var imminent := {}
 	for offset in range(0, records.size(), Sc2MicrosimLayout.RECORD_SIZE):
 		var tool := Sites.plant_tool(records[offset + Sc2MicrosimLayout.TILE_ID])
 		if tool < 0:
@@ -346,6 +348,12 @@ func replacement_fund() -> int:
 			recent_replacement = true
 		if age >= 10:
 			saving += maxi(0, cost - maxi(0, 50 - age) * clampi(surplus * 3 / 4, 30, 400))
+		if age >= 42:
+			# The entire annual surplus can only be saved once, even
+			# when several plants become due in the same year.
+			if imminent.has(age):
+				concurrent_renewal = maxi(concurrent_renewal, int(imminent[age]) + cost)
+			imminent[age] = int(imminent.get(age, 0)) + cost
 	return saving
 
 
@@ -395,6 +403,8 @@ func finance(annual: bool) -> Dictionary:
 		tax = 7 - level
 	if goal == "endless" and not crisis and city.population() > 36000:
 		tax = 5 if city.funds() > reserve() + 14000 else 6
+	if goal == "endless" and concurrent_renewal > 0 and city.funds() < concurrent_renewal + RESERVE[level]:
+		tax = maxi(tax, 7)
 	var mature := goal == "endless" and not crisis and Sites.new(self).mature()
 	# Base the rate on the last financed year. Allow a full fiscal
 	# year to measure the result before changing it again. A fusion
