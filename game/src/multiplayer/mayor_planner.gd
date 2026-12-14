@@ -1052,8 +1052,11 @@ func utilities() -> Dictionary:
 			var bridge := Sites.new(self).reconnect()
 			if not bridge.is_empty():
 				return bridge
-		if developed > 200 and powered * 100 < developed * 97 and city.funds() >= reserve() + 20000:
-			var local := Sites.new(self).restore()
+		# A town with separate valleys can overload its original grid
+		# while the generators across the pass still have idle capacity.
+		var split := plan.has("satellite") and plan.has("terrace") and powered * 100 < developed * 94
+		if developed > 200 and powered * 100 < developed * 97 and city.funds() >= reserve() + (6000 if split else 20000):
+			var local := Sites.new(self).restore(split)
 			if not local.is_empty():
 				return local
 		var plant_order := Sites.new(self).supply()

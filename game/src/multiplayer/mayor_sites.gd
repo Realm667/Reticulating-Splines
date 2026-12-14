@@ -32,10 +32,10 @@ static func plant_tool(id: int) -> int:
 	return -1
 
 
-func plant_choice() -> int:
+func plant_choice(keep := 0) -> int:
 	var best := -1
 	var score := -1
-	var cash: int = city.funds() - ai.reserve() - (16 * ai.world.land_price if ai.owner else 0)
+	var cash: int = city.funds() - ai.reserve() - keep - (16 * ai.world.land_price if ai.owner else 0)
 	for tool: int in [P.COAL, P.OIL, P.NUCLEAR, P.GAS, P.SOLAR, P.MICROWAVE, P.FUSION]:
 		var price := ToolCatalog.tool(G.POWER, tool).cost
 		if price > cash or not ToolAvailability.is_available(city, G.POWER, tool):
@@ -57,7 +57,7 @@ func plant_choice() -> int:
 # Launch, fire or expiry can leave a well-supplied plant far from
 # the surviving consumers. A positive citywide balance says nothing
 # about capacity on the disconnected side of the break.
-func restore() -> Dictionary:
+func restore(split := false) -> Dictionary:
 	if ai.day < int(plan.get("restore_due", 0)) or ai.day < int(plan.get("verify", 0)):
 		return {}
 	var total := city.buildings.size()
@@ -65,7 +65,11 @@ func restore() -> Dictionary:
 	var stop := mini(total, cursor + SLICE)
 	plan.restore_due = ai.day + (40 if stop == total else 4)
 	plan.restore_walk = stop % total
-	var tool := plant_choice()
+	if split:
+		var tie := interconnect(cursor, stop)
+		if not tie.is_empty():
+			return tie
+	var tool := plant_choice(2000 if split else 0)
 	if tool < 0 or spare_records() < 1:
 		return {}
 	var best := -1
@@ -119,6 +123,52 @@ func restore() -> Dictionary:
 	else:
 		plan.restore_due = ai.day + 40
 	return action
+
+
+# Compare short interties on a scratch copy. Even an overloaded
+# network has powered branches, so consider powered endpoints too.
+# A connection must recover existing consumers after its own cost.
+func interconnect(cursor: int, stop: int) -> Dictionary:
+	if ai.day < int(plan.get("balance_due", 0)):
+		return {}
+	plan.balance_due = ai.day + 20
+	var before := -1
+	var checked := 0
+	var flags := city.tile_flags
+	for i in range(cursor, stop):
+		if not flags[i] & Sc2TileFlags.POWERABLE or ai.owner and ai.world.owners[i] != ai.owner:
+			continue
+		var p: Vector2i = ai.point(i)
+		for dir: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+			for distance in range(1, 21):
+				var q := p + dir * distance
+				var j: int = ai.tile(q)
+				if j < 0 or ai.owner and ai.world.owners[j] != ai.owner:
+					break
+				if not flags[j] & Sc2TileFlags.POWERABLE:
+					if city.zones[j] & 15 or city.is_water(q.x, q.y) or city.buildings[j] >= B.DEVELOPED_FIRST:
+						break
+					continue
+				if distance < 3 or not (flags[j] | flags[i]) & Sc2TileFlags.POWERED:
+					break
+				if checked >= 3:
+					plan.restore_walk = (i + 1) % city.buildings.size()
+					return {}
+				checked += 1
+				var copy := CityState.copy_for_edit(city)
+				var line := NetworkCommand.apply(copy, G.POWER, P.WIRES, p + dir, q - dir, -1, 0)
+				if not line.ok or line.stopped_early or line.cost <= 0 or line.cost + ai.reserve() + 2000 > city.funds():
+					break
+				if before < 0:
+					before = PowerPhase.run(CityState.copy_for_edit(city), SimRandom.new(1)).supplied_consumers
+				var after := PowerPhase.run(copy, SimRandom.new(1))
+				if after.ok and after.supplied_consumers >= before + distance + 8:
+					var order: Dictionary = ai.build(G.POWER, P.WIRES, p + dir, q - dir)
+					if order.get("kind") == "build":
+						order.limit = line.cost
+					return order
+				break
+	return {}
 
 
 func supply() -> Dictionary:

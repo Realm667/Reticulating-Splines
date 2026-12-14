@@ -189,6 +189,26 @@ func isolated_plant(source: CityState) -> void:
 	check(city.building_id(12, 12) == 0, "power preview leaves the map untouched")
 	city.set_building_id(13, 12, Planner.B.COAL_POWER)
 	check(sites.bridge_supply(gap, gap + 1).is_empty(), "skip links without a gain in service")
+	# A separated neighbourhood is close enough for a short aerial line.
+	# The command must restore real service without changing the preview.
+	planner.city = CityState.from_document(EmptyCityTemplate.create(128))
+	city = planner.city
+	city.set_funds(12000)
+	city.set_building_id(10, 10, Planner.B.COAL_POWER)
+	city.set_tile_flag(10, 10, Sc2TileFlags.POWERABLE | Sc2TileFlags.POWERED, true)
+	for x in range(14, 18):
+		for y in range(10, 14):
+			city.set_building_id(x, y, Planner.B.RESIDENTIAL_1X1_LAST)
+			city.set_tile_flag(x, y, Sc2TileFlags.POWERABLE, true)
+	sites = Planner.Sites.new(planner)
+	var source_index := city.index_of(10, 10)
+	city.set_zone_id(12, 10, 8)
+	check(sites.interconnect(source_index, source_index + 1).is_empty(), "respect an airport between grids")
+	planner.day += 30
+	city.set_zone_id(12, 10, 0)
+	var tie := sites.interconnect(source_index, source_index + 1)
+	check(tie.get("start") == [11, 10] and tie.get("finish") == [13, 10] and tie.get("limit", 0) > 0, "tie a separate valley to the grid")
+	check(city.building_id(12, 10) == 0, "intertie preview leaves land untouched")
 
 
 func coincident_expiry(source: CityState) -> void:
