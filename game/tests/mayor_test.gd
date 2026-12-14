@@ -498,6 +498,28 @@ func neighbourhoods(source: CityState) -> void:
 	check(branch.size() == 10 and not branch.has(right), "a dry valley has its own water network")
 	map.set_tile_flag(20, 32, pipe, true)
 	check(supplies.branch(map, left, pipe).has(right), "detect the shared pipe after connecting the valleys")
+	# The dry house is at the far end of the branch. A local search at
+	# that house would never find the one missing pipe by the intake.
+	map.set_tile_flag(20, 32, pipe, false)
+	map.set_building_id(11, 32, B.WATER_PUMP)
+	map.set_tile_flag(11, 32, Sc2TileFlags.POWERED, true)
+	map.set_building_id(29, 32, B.WATER_PUMP)
+	map.set_tile_flag(29, 32, Sc2TileFlags.POWERED, true)
+	for y in range(31, 34):
+		map.set_tile_flag(30, y, Sc2TileFlags.WATER, true)
+	map.set_building_id(10, 32, B.LOWER_CLASS_HOMES_1X1_1)
+	map.set_building_id(21, 32, B.LOWER_CLASS_HOMES_1X1_1)
+	map.document.set_misc_u32(Sc2MiscLayout.WEATHER_RAIN, 0)
+	map.document.set_misc_u32(Sc2MiscLayout.WATER_LEVEL, 0)
+	var dry := WaterPhase.run(map)
+	check(dry.ok and dry.watered_consumers < dry.consumers and dry.supply >= dry.consumers, "spare intake beside a dry branch")
+	var tie := supplies.dry_feed(map)
+	check(tie.get("start") == [20, 32] and tie.get("finish") == [20, 32], "connect the dry branch at the intake")
+	check(not map.is_piped(20, 32), "keep the trial pipe off the live map")
+	var join := NetworkCommand.apply(map, G.WATER, 0, Vector2i(20, 32), Vector2i(20, 32), -1, 0)
+	var wet := WaterPhase.run(map)
+	check(join.ok and join.cost == tie.get("limit") and wet.ok and wet.watered_consumers == wet.consumers, "restore service at the quoted cost")
+	check(supplies.dry_feed(map).is_empty(), "leave a supplied network alone")
 	check(Planner.valid(JSON.parse_string(JSON.stringify(planner.plan)), map.map_size), "save and restore the road survey")
 
 

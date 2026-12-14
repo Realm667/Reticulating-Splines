@@ -977,6 +977,13 @@ func water_reserve() -> Dictionary:
 			var shortage := water.consumers - water.watered_consumers
 			var across := not isolated and water.supply >= water.consumers and shortage >= 64 and shortage * 100 > water.consumers
 			if isolated or across or (water.supply * 100 >= water.consumers * 109 and city.population() > 200000):
+				# Mountain towns already alternate full branch checks with
+				# power repairs. Elsewhere a short local pipe search may
+				# miss a spare intake on the far side of the same network.
+				if not (plan.has("terrace") and plan.has("satellite")) and city.population() > 200000 and ai.day >= int(plan.get("feed_due", 0)):
+					var tie := dry_feed(dry)
+					if not tie.is_empty():
+						return tie
 				return pool(dry, shortage, isolated, across)
 		if not water.ok or water.supply * 100 >= water.consumers * 109:
 			plan.bank_due = ai.day + 75
@@ -995,6 +1002,18 @@ func water_reserve() -> Dictionary:
 	if order.is_empty() and not plan.has("site_scan"):
 		plan.bank_due = ai.day + 300
 	return order
+
+
+func dry_feed(dry: CityState) -> Dictionary:
+	plan.feed_due = ai.day + 75
+	var flags := dry.tile_flags
+	for i in flags.size():
+		if flags[i] & (Sc2TileFlags.PIPED | Sc2TileFlags.WATERED) != Sc2TileFlags.PIPED:
+			continue
+		if dry.buildings[i] < B.DEVELOPED_FIRST or dry.buildings[i] in [B.WATER_PUMP, B.WATER_TOWER, B.WATER_TREATMENT, B.DESALINIZATION]:
+			continue
+		return span(dry, i, Sc2TileFlags.PIPED, Sc2TileFlags.WATERED, true)
+	return {}
 
 
 # Small islands can run dry despite a large citywide surplus. Try
