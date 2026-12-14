@@ -742,7 +742,11 @@ func terrace() -> Dictionary:
 	plan.erase("slope")
 	plan.erase("terrace")
 	if attempt < 8:
-		plan.attempt = attempt + 1
+		# On a crowded map another town can buy the frontage while
+		# we search. Price the next smaller plateau before trying
+		# more samples at a height that found no affordable plot.
+		var contested := owner != 0 and world.actors.size() > 2 and city.map_size <= 64
+		plan.attempt = attempt + (3 if contested and attempt < 6 else 1)
 		plan.survey = 0
 	else:
 		plan.erase("survey")
