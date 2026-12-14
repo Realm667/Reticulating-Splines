@@ -131,6 +131,8 @@ func approach() -> Dictionary:
 			action = driveway(point, width)
 			if action.is_empty() and kind in [B.CONTROL_TOWER_1, B.CONTROL_TOWER_2, B.LLAMA_DOME, B.CITY_HALL, B.COLLEGE, B.MUSEUM, B.MAYOR_HOUSE, B.CRANE, B.HOSPITAL]:
 				action = detour(point, width)
+			if action.is_empty() and airport and ai.surplus >= 1500 and city.funds() >= ai.reserve() + 15000:
+				action = driveway(point, 1, true)
 		if not action.is_empty():
 			if action.kind == "land_buy":
 				plan.access_walk = i
@@ -207,10 +209,23 @@ func wire(p: Vector2i) -> Dictionary:
 	return {}
 
 
-# Find the shortest straight spur meeting an existing street. The end
-# must be within walking distance of the building, not just its zone.
-func driveway(p: Vector2i, width: int) -> Dictionary:
-	var cost := 18
+# Only consider a vacant strip of airport land as a last resort.
+# Never pave a runway, a terminal or a neighbouring development.
+func vacant(p: Vector2i, apron: bool) -> bool:
+	if ai.clear_site(p, 1, 1):
+		return true
+	if not apron:
+		return false
+	var i: int = ai.tile(p)
+	if i < 0 or ai.owner and ai.world.owners[i] != ai.owner:
+		return false
+	return city.zones[i] & 15 == 8 and city.buildings[i] < B.SMALL_PARK and city.buildings[i] != B.RADIOACTIVE_WASTE and not city.terrain[i] and not city.is_water(p.x, p.y)
+
+
+# The spur must meet a street and end within walking distance of
+# the actual target. Limit airport encroachment to a short service road.
+func driveway(p: Vector2i, width: int, apron := false) -> Dictionary:
+	var cost := 8 if apron else 18
 	var start := Vector2i(-1, -1)
 	var end := start
 	for dir: Vector2i in DIR:
@@ -218,7 +233,7 @@ func driveway(p: Vector2i, width: int) -> Dictionary:
 		for distance in range(1, 4):
 			for shift in range(distance - 3, width + 3 - distance):
 				var q := p + dir.max(Vector2i.ZERO) * (width - 1) + dir * distance + axis * shift
-				if not ai.clear_site(q, 1, 1):
+				if not vacant(q, apron):
 					continue
 				for side: Vector2i in [dir, axis, -axis]:
 					for length in range(1, cost):
@@ -228,7 +243,7 @@ func driveway(p: Vector2i, width: int) -> Dictionary:
 							end = q
 							cost = length
 							break
-						if not ai.clear_site(r, 1, 1):
+						if not vacant(r, apron):
 							break
 	if start.x < 0:
 		return {}

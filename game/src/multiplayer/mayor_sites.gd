@@ -161,7 +161,7 @@ func locate(group: int, tool: int) -> Dictionary:
 	if plan.has("site_buy"):
 		var site: Vector2i = ai.point(clampi(int(plan.site_buy), 0, count - 1))
 		plan.erase("site_buy")
-		if ai.clear_site(site, width, width) and live_edge(site, width):
+		if ai.clear_site(site, width, width) and live_edge(site, width) and (group != G.PORTS or ai.Access.new(ai).accessible(site, width)):
 			return place(group, tool, site, width)
 	var cursor := clampi(int(plan.get("site_scan", 0)), 0, count)
 	var reserved := Rect2i()
@@ -224,6 +224,10 @@ func locate(group: int, tool: int) -> Dictionary:
 					continue
 				if group == G.POWER and ai.day < int(plan.get("reassess", 0)) and ai.tile(p + Vector2i.ONE) == int(plan.get("declined_site", -1)):
 					continue
+				# A power connection alone can strand an airfield deep
+				# inside a utility district. Reserve a street approach.
+				if group == G.PORTS and not ai.Access.new(ai).accessible(p, width):
+					continue
 				var score := suitability(p, width, group, tool)
 				if score > quality:
 					quality = score
@@ -232,7 +236,7 @@ func locate(group: int, tool: int) -> Dictionary:
 		var action := place(group, tool, best, width)
 		if not action.is_empty():
 			return action
-	if level_site.x >= 0 and ai.day >= int(plan.get("grade_after", 0)):
+	if level_site.x >= 0 and (group != G.PORTS or ai.Access.new(ai).accessible(level_site, width)) and ai.day >= int(plan.get("grade_after", 0)):
 		var grade: Dictionary = ai.grade(level_site, width, link, width)
 		if not grade.is_empty():
 			if grade.get("kind") == "build":
@@ -519,6 +523,8 @@ func invest() -> Dictionary:
 			plan.air_due = ai.day + 1500
 	elif order.is_empty() and not plan.has("site_scan"):
 		plan.invest_due = ai.day + 90
+		if choice.x == G.PORTS:
+			plan.air_due = ai.day + 1500
 		if choice.x == G.RECREATION:
 			plan.leisure_due = ai.day + 3000
 		if choice.x == G.SERVICES and choice.y == CityToolIds.Services.PRISON:
