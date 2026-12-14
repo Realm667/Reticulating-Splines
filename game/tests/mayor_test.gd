@@ -406,6 +406,22 @@ func neighbourhoods(source: CityState) -> void:
 	check(not Planner.valid(planner.plan, city.map_size), "reject diagonal main")
 	planner.plan.erase("main_from")
 	check(not Planner.valid(planner.plan, city.map_size), "reject incomplete main")
+	# A separate flat fixture tests the neighbour command in each
+	# orientation, independently of demand and terrain in the long runs.
+	var doc := EmptyCityTemplate.create(128)
+	doc.set_misc_u32(ToolAvailability.MISC_INVENTION_YEARS + 7 * 4, 0)
+	planner.city = CityState.from_document(doc)
+	planner.city.set_funds(20000)
+	planner.plan = {}
+	access = Planner.Gateways.new(planner)
+	for dir: Vector2i in RegionRules.DIRECTIONS:
+		var side := Vector2i(absi(dir.y), absi(dir.x))
+		var border := dir.max(Vector2i.ZERO) * 127 + side * 32
+		var point := border - dir * 12
+		var road := access.connect_edge(point, border, false)
+		check(road.get("connection") == 1 and road.get("limit", 0) > 0, "fund an external road")
+		var highway := access.connect_edge(point, border, true)
+		check(highway.get("connection") == 1 and highway.get("limit", 0) > 0, "fund an external highway")
 
 
 func metropolitan_limits() -> void:
