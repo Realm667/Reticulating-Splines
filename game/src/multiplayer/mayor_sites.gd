@@ -655,11 +655,21 @@ func arcology() -> int:
 	return chosen
 
 
+# In a confined town the same number of buildings can cover most of
+# the usable land. Inspect each supply branch while reserve sites remain.
+static func reserve_threshold(area: int, confined: bool) -> int:
+	return mini(600, area / 20) if confined else 600
+
+
+func reserve_start() -> int:
+	return reserve_threshold(city.buildings.size(), plan.has("full"))
+
+
 func water_reserve() -> Dictionary:
 	if plan.has("bank_site"):
 		return finish_bank()
 	var scanning: bool = plan.has("site_scan") and plan.get("site_kind", -1) == G.WATER * 256 + CityToolIds.Water.PUMP
-	if not scanning and (ai.developed < 600 or ai.day < int(plan.get("bank_due", 0)) or city.funds() < ai.reserve() + 1800):
+	if not scanning and (ai.developed < reserve_start() or ai.day < int(plan.get("bank_due", 0)) or city.funds() < ai.reserve() + 1800):
 		return {}
 	if not plan.has("site_buy") and not plan.has("site_scan"):
 		# Newly zoned tiles can be unwatered until the next network pass.
@@ -668,8 +678,10 @@ func water_reserve() -> Dictionary:
 		dry.document.set_misc_u32(Sc2MiscLayout.WEATHER_RAIN, 0)
 		dry.document.set_misc_u32(Sc2MiscLayout.WATER_LEVEL, 0)
 		var water := WaterPhase.run(dry)
-		if water.ok and water.supply * 100 >= water.consumers * 109 and water.watered_consumers < water.consumers and city.population() > 200000:
-			return pool(dry, water.consumers - water.watered_consumers)
+		if water.ok and water.watered_consumers < water.consumers:
+			var isolated := reserve_start() < 600 and water.supply >= water.consumers
+			if isolated or (water.supply * 100 >= water.consumers * 109 and city.population() > 200000):
+				return pool(dry, water.consumers - water.watered_consumers, isolated)
 		if not water.ok or water.supply * 100 >= water.consumers * 109:
 			plan.bank_due = ai.day + 75
 			return {}
@@ -688,28 +700,38 @@ func water_reserve() -> Dictionary:
 # Small islands can run dry despite a large citywide surplus. Try
 # short cross-connections on the same dry copy. Keep only links that
 # make more consumers receive water after paying for the new pipe.
-func pool(dry: CityState, shortage: int) -> Dictionary:
+func pool(dry: CityState, shortage: int, isolated := false) -> Dictionary:
 	var total := city.buildings.size()
 	var cursor := clampi(int(plan.get("pool_walk", 0)), 0, total - 1)
 	var end := mini(total, cursor + SLICE)
 	var tried := 0
 	var flags := dry.tile_flags
+	# A remote branch can lie across a valley. Search outwards from
+	# the unserved side and accept a crossing only after a dry trial.
+	var axes := [Vector2i.RIGHT, Vector2i.DOWN]
+	if isolated:
+		axes.append_array([Vector2i.LEFT, Vector2i.UP])
 	for i in range(cursor, end):
-		if not flags[i] & Sc2TileFlags.PIPED or not flags[i] & Sc2TileFlags.WATERED:
+		if not flags[i] & Sc2TileFlags.PIPED:
+			continue
+		var served := bool(flags[i] & Sc2TileFlags.WATERED)
+		if served == isolated:
 			continue
 		var point: Vector2i = ai.point(i)
-		for axis: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+		for axis: Vector2i in axes:
 			var start := point + axis
 			var j: int = ai.tile(start)
 			if j < 0 or flags[j] & Sc2TileFlags.PIPED:
 				continue
-			for length in range(2, 6):
+			for length in range(2, 21 if isolated else 6):
 				var q := point + length * axis
 				var k: int = ai.tile(q)
 				if k < 0:
 					break
 				if not flags[k] & Sc2TileFlags.PIPED:
 					continue
+				if isolated and not flags[k] & Sc2TileFlags.WATERED:
+					break
 				var side := Vector2i(axis.y, axis.x)
 				if dry.is_piped(start.x + side.x, start.y + side.y) and dry.is_piped(q.x + side.x, q.y + side.y) and dry.is_piped(point.x + side.x, point.y + side.y):
 					break

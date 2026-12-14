@@ -243,7 +243,7 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 	if developed > 75 and plan.has("blocks") and not plan.blocks.is_empty() and plan.blocks.back()[Districts.FINISHED]:
 		if not plan.has("routes") or plan.routes.is_empty() or plan.routes.back()[Corridors.DONE]:
 			var sites := Sites.new(self)
-			if developed > 600:
+			if developed > sites.reserve_start():
 				var tie := sites.water_link()
 				if not tie.is_empty():
 					return tie

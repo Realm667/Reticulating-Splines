@@ -206,6 +206,12 @@ func input_response(source: CityState) -> void:
 
 
 func metropolitan_limits() -> void:
+	const Sites = CoopSession.Mayors.Planner.Sites
+	check(Sites.reserve_threshold(64 * 64, false) == 600, "do not preempt early expansion")
+	check(Sites.reserve_threshold(64 * 64, true) == 204, "check small isolated districts before growth stalls")
+	for edge in [128, 256]:
+		for confined in [false, true]:
+			check(Sites.reserve_threshold(edge * edge, confined) == 600, "large city reserve timing")
 	for size in [128, 256]:
 		var routes := []
 		var blocks := []
