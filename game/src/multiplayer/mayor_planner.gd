@@ -26,6 +26,7 @@ var day: int
 var origin: Vector2i
 var goal: String
 var behind := false
+var time_left := 0
 var surplus := 0
 var renewal := 0
 var recent_replacement := false
@@ -141,6 +142,8 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 	if not annual and (city.document.sc2x_metadata.extensions.has("multiplayer_military") or own.engine.pending_interaction in ["military_proposal", "military_notice"]):
 		return {"kind": "decision", "accept": military_offer()}
 	goal = "endless" if session.goal.unscored else session.goal.kind
+	if goal == "timed_score":
+		time_left = maxi(0, session.goal.duration_days - session.goal.elapsed_days)
 	if goal != "endless":
 		var score := session.goal.world_value(world, actor, session.loans)
 		for other: String in world.actors:
@@ -168,6 +171,11 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 		elif not locate():
 			return {}
 	origin = point(int(plan.origin))
+	if plan.has("mend"):
+		var index := clampi(int(plan.mend), 0, city.buildings.size() - 1)
+		plan.erase("mend")
+		if city.buildings[index] < B.SMALL_PARK and clear_site(point(index), 1, 1):
+			return Access.new(self).close_gap(point(index), false)
 	if plan.has("outpost"):
 		return Frontier.new(self).resume()
 	if plan.has("passage"):
@@ -297,6 +305,14 @@ func finance(annual: bool) -> Dictionary:
 	var rates := BudgetPhase.funding_values(city)
 	var report := BudgetReport.capture(city, rates, false)
 	surplus = report.estimated_cash
+	# Expanded upkeep is collected directly each month, outside the
+	# sixteen budget rows. Reserve the annual rate for recurring work.
+	if ExpandedRules.enabled(city.document):
+		var month := day / CityCalendar.DAYS_PER_MONTH
+		if month != int(plan.get("fees_month", -1)):
+			plan.fees_month = month
+			plan.fees = int(ExpandedRules.budget(city).annual) + int(BuildingUpgrades.budget(city).annual)
+		surplus -= int(plan.get("fees", 0))
 	renewal = replacement_fund()
 	var crisis: bool = city.funds() < RESERVE[level] or city.funds() + surplus * level < RESERVE[level]
 	# A profitable town may have just paid for a new plant. Pause
@@ -305,23 +321,25 @@ func finance(annual: bool) -> Dictionary:
 		crisis = false
 	var save := goal == "wealth" and behind
 	var tax := 9 if crisis else (9 + level if save else 7)
-	if behind and goal == "population" and not crisis and city.funds() > RESERVE[level] * 2:
+	if behind and (goal == "population" or goal == "timed_score" and time_left >= 75) and not crisis and city.funds() > RESERVE[level] * 2:
 		tax = 7 - level
 	if goal == "endless" and not crisis and city.population() > 36000:
 		tax = 5 if city.funds() > reserve() + 14000 else 6
 	var mature := goal == "endless" and not crisis and Sites.new(self).mature()
 	var changed := false
+	var issues := MayorApprovalPhase.complaint_weights(city) if crisis else PackedInt32Array()
+	var manager := Renewal.new(self)
 	for index in rates.size():
 		if index in [3, 4]:
 			continue
-		var value := tax if index < 3 else (85 if crisis else 100)
+		var value := tax if index < 3 else (manager.emergency_rate(index, issues) if crisis else 100)
 		if mature and index < 3:
 			# Fund construction while new arcologies and public services
 			# are still being commissioned. Reduce the household burden
 			# once actual cash can also cover recurring upgrade costs.
 			value = 5 if index == 0 else 7
-			if (city.population() >= 3800000 or plan.has("recovery")) and city.funds() >= reserve() + 30000 and surplus > 5000:
-				value = 0 if index == 0 else 6
+			if (city.population() >= 3800000 or plan.has("recovery")) and city.funds() >= reserve() + 30000 and surplus > 0:
+				value = 0 if index == 0 else (7 if int(plan.get("fees", 0)) > 12000 else 6)
 		elif index == 2 and goal == "endless" and tax == 5 and city.rci_demand().z < 0:
 			value = 3
 		changed = changed or rates[index] != value
@@ -921,10 +939,12 @@ func street_edge(index: int) -> Array[Vector2i]:
 
 func develop() -> Dictionary:
 	var total := zones.x + zones.y + zones.z
-	var rush := goal == "population" and behind
+	var rush := behind and (goal == "population" or goal == "timed_score" and time_left >= 75)
 	if plan.has("routes") and not plan.routes.is_empty() and not plan.routes.back()[Corridors.DONE]:
 		return Corridors.new(self).construct()
 	if total >= 18 and developed * 100 < total * (55 - level * 11):
+		return {}
+	if goal == "timed_score" and time_left <= 25 and total >= 36:
 		return {}
 	if goal == "wealth" and behind and total >= 36 and surplus < 50 * level:
 		return {}

@@ -231,21 +231,42 @@ func policy() -> Dictionary:
 	var issues := MayorApprovalPhase.complaint_weights(city)
 	if issues.size() != 7:
 		return {}
+	var crisis: bool = ai.surplus < 0 and city.funds() < ai.reserve() * 2
+	var wealth := city.document.misc_u32(Sc2MiscLayout.CITY_LAND_VALUE)
 	var proposals := {
 		OrdinanceIds.Id.NEIGHBORHOOD_WATCH: issues[2] >= 15,
 		OrdinanceIds.Id.POLLUTION_CONTROLS: issues[1] >= 12,
 		OrdinanceIds.Id.VOLUNTEER_FIRE: ai.developed > 1000,
 		OrdinanceIds.Id.PRO_READING: issues[5] > 4,
 		OrdinanceIds.Id.FREE_CLINICS: issues[6] > 4,
+		OrdinanceIds.Id.SALES_TAX: crisis and city.rci_demand().y > 0,
+		OrdinanceIds.Id.INCOME_TAX: crisis and issues[3] < 4,
+		OrdinanceIds.Id.LEGALIZED_GAMBLING: crisis and issues[2] < 8,
+		OrdinanceIds.Id.PARKING_FINES: crisis and issues[0] > 10,
+		OrdinanceIds.Id.PUBLIC_SMOKING_BAN: issues[6] >= 5,
+		OrdinanceIds.Id.JUNIOR_SPORTS: issues[2] > 28 and issues[6] > 3,
+		OrdinanceIds.Id.ANTI_DRUG: issues[2] > 32,
+		OrdinanceIds.Id.CPR_TRAINING: issues[6] > 6,
+		OrdinanceIds.Id.TOURIST_ADVERTISING: issues[3] >= 7 and city.rci_demand().y < 0,
+		OrdinanceIds.Id.BUSINESS_ADVERTISING: issues[3] >= 7 and city.rci_demand().z < 0,
+		OrdinanceIds.Id.CITY_BEAUTIFICATION: wealth < 95 and issues[1] > 20,
+		OrdinanceIds.Id.ANNUAL_CARNIVAL: issues[3] > 8 and wealth < 100,
+		OrdinanceIds.Id.ENERGY_CONSERVATION: ai.own.engine.power_usage_percent >= 94,
+		OrdinanceIds.Id.NUCLEAR_FREE_ZONE: issues[1] > 32 and ai.Sites.new(ai).tiles(B.FUSION_POWER) > 0 and not ai.Sites.new(ai).tiles(B.NUCLEAR_POWER),
+		OrdinanceIds.Id.HOMELESS_SHELTER: issues[3] >= 9 and issues[2] > 20,
 	}
 	for id: int in proposals:
 		var price := maxi(0, -report.raw_costs[id] / OrdinanceCommand.DISPLAY_CURRENT_DIVISOR)
 		var enabled := bool(report.flags & (1 << id))
-		if enabled and ai.surplus < 0 and city.funds() < ai.reserve() * 2:
-			return {"kind": "ordinance", "ordinance": id, "enabled": false}
-		if not enabled and proposals[id] and ai.surplus > price * 3 + 1000:
-			return {"kind": "ordinance", "ordinance": id, "enabled": true}
-	return {}
+		var income := report.raw_costs[id] > 0
+		var restore: bool = income and not crisis and ai.surplus > 2 * report.raw_costs[id] / 75 + 2000 and not proposals[id]
+		var suspend: bool = crisis and not income and not proposals[id]
+		var affordable: bool = income and crisis or ai.surplus > price * 3 + 1000
+		if enabled and (restore or suspend) or not enabled and proposals[id] and affordable:
+			var change := OrdinanceCommand.set_enabled(CityState.copy_for_edit(city), id, not enabled)
+			if change.ok and change.changed:
+				return {"kind": "ordinance", "ordinance": id, "enabled": not enabled}
+	return industry(issues)
 
 
 # One site per inspection. Use the actual extension rules, including
@@ -302,4 +323,44 @@ func bypass(after: CityState, dark: Vector2i, bounds: Rect2i) -> Dictionary:
 				plan.renew_due = ai.day + 30
 				return ai.build(G.POWER, P.WIRES, p)
 			return {}
+	return {}
+
+
+# Other departments cannot all be treated as discretionary spending.
+# Emergency funding protects scarce services and stressed networks.
+func emergency_rate(index: int, issues: PackedInt32Array) -> int:
+	if issues.size() != 7:
+		return 100
+	match index:
+		Sc2BudgetLayout.POLICE: return 100 if issues[2] > 15 else 95
+		Sc2BudgetLayout.FIRE: return 100
+		Sc2BudgetLayout.HEALTH: return 100 if issues[6] > 0 else 90
+		Sc2BudgetLayout.SCHOOL, Sc2BudgetLayout.COLLEGE: return 100 if issues[5] > 0 else 90
+		Sc2BudgetLayout.BRIDGE, Sc2BudgetLayout.TUNNEL: return 100
+		_: return 100 if issues[0] > 8 else 95
+
+
+func industry(issues: PackedInt32Array) -> Dictionary:
+	# Use the sectors affected by industrial pollution controls and
+	# workforce education in growth/demand. Do not forecast random demand.
+	var best := -1
+	var value := 0
+	var rate := 7
+	for industry_id in Sc2IndustryLayout.COUNT:
+		var offset := Sc2MiscLayout.INDUSTRIES + industry_id * Sc2IndustryLayout.RECORD_SIZE
+		var share := city.document.misc_u32(offset + Sc2IndustryLayout.RATIO)
+		var demand := city.document.misc_i32(offset + Sc2IndustryLayout.DEMAND)
+		var current := city.document.misc_u32(offset + Sc2IndustryLayout.TAX_RATE)
+		var target := 7
+		if industry_id in [0, 1, 2, 5] and share and issues[1] > 24 and issues[3] < 4:
+			target = 10
+		elif industry_id in [6, 9] and demand > 0 and not issues[5] and (issues[3] >= 5 or issues[1] > 24):
+			target = 4
+		var score := absi(target - current) * (1 + mini(100, share))
+		if score > value:
+			best = industry_id
+			value = score
+			rate = target
+	if best >= 0 and IndustryTaxCommand.set_tax_rate(CityState.copy_for_edit(city), best, rate).changed:
+		return {"kind": "industry_tax", "industry": best, "rate": rate}
 	return {}

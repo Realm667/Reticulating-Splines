@@ -39,6 +39,11 @@ func approach() -> Dictionary:
 	var count := 0
 	for i in range(cursor, stop):
 		var kind := city.buildings[i]
+		if kind in [B.RUBBLE_1, B.RUBBLE_2, B.RUBBLE_3, B.RUBBLE_4, B.SMALL_PARK]:
+			var repair := close_gap(ai.point(i), kind == B.SMALL_PARK)
+			if not repair.is_empty():
+				plan.access_walk = (i + 1) % total
+				return repair
 		if kind >= B.DEVELOPED_FIRST and kind != B.WATER_PUMP and city.tile_flags[i] & 192 == 128 and ai.day >= int(plan.get("verify", 0)):
 			# Shared facilities can have over a hundred separate sites.
 			# Inspect a perimeter cell even if the RCI census is green.
@@ -81,6 +86,8 @@ func approach() -> Dictionary:
 			action = wire(point)
 		elif (kind not in [B.AIRPORT_BUILDING_1, B.AIRPORT_BUILDING_2]) and not accessible(point, width):
 			action = driveway(point, width)
+			if action.is_empty() and kind in [B.CONTROL_TOWER_1, B.CONTROL_TOWER_2, B.LLAMA_DOME, B.CITY_HALL, B.MUSEUM, B.MAYOR_HOUSE, B.CRANE, B.HOSPITAL]:
+				action = detour(point, width)
 		if not action.is_empty():
 			if action.kind == "land_buy":
 				plan.access_walk = i
@@ -364,3 +371,166 @@ func feeder(map: CityState, p: Vector2i, sea: Vector2i) -> Array:
 					shortest = i
 				break
 	return selected
+
+
+# Price a second leg around obstacles and a short crossing before
+# considering any removal of fresh surface water. Do not disturb an
+# inlet, a pump intake, a route underground or another city's land.
+func detour(p: Vector2i, width: int) -> Dictionary:
+	if ai.day < int(plan.get("bend_due", 0)) or city.funds() < ai.reserve() + 2000:
+		return {}
+	plan.bend_due = ai.day + 5
+	var best := 19
+	var turn := Vector2i(-1, -1)
+	var start := turn
+	var finish := turn
+	var cut: Array[Vector2i] = []
+	var bank := turn
+	var far := turn
+	var crossing := 8
+	for dir: Vector2i in DIR:
+		var axis := Vector2i(absi(dir.y), absi(dir.x))
+		for shift in width + 4:
+			var offset := shift - 2
+			var distance := 3 - maxi(0, maxi(-offset, offset - width + 1))
+			var q: Vector2i = p + dir.max(Vector2i.ZERO) * (width - 1) + dir * distance + axis * offset
+			if not ai.clear_site(q, 1, 1):
+				continue
+			for way: Vector2i in [dir, axis, -axis]:
+				var side := Vector2i(absi(way.y), absi(way.x))
+				var pond: Array[Vector2i] = []
+				for n in range(1, mini(best, 14)):
+					var r := q + way * n
+					var j: int = ai.tile(r)
+					if j < 0:
+						break
+					if ai.road_at(r):
+						if n < crossing and not pond.is_empty() and not ai.wire(city.buildings[j]):
+							cut = pond
+							bank = r - way
+							far = q
+							crossing = n
+						break
+					if city.is_water(r.x, r.y):
+						if pond.size() == 5 or city.buildings[j] or city.underground[j] or city.zones[j] & 15 or ai.owner and ai.world.owners[j] != ai.owner:
+							break
+						pond.append(r)
+						continue
+					if not ai.clear_site(r, 1, 1):
+						break
+					if not pond.is_empty():
+						continue
+					for sign_value: int in [-1, 1]:
+						var across := side * sign_value
+						for k in range(1, best - n):
+							var anchor := r + across * k
+							if ai.road_at(anchor) and not ai.wire(city.building_id(anchor.x, anchor.y)):
+								best = n + k
+								start = anchor - across
+								turn = r
+								finish = q
+								break
+							if not ai.clear_site(anchor, 1, 1):
+								break
+	if turn.x >= 0:
+		var copy := CityState.copy_for_edit(city)
+		var a := NetworkCommand.apply(copy, G.ROADS, 0, start, turn, -1, 0)
+		var b := NetworkCommand.apply(copy, G.ROADS, 0, turn, finish, -1, 0)
+		if a.ok and b.ok and not a.stopped_early and not b.stopped_early and a.cost > 0 and b.cost > 0:
+			# The next inspection can now use a straight connection.
+			return ai.build(G.ROADS, 0, start, turn)
+	if cut.is_empty():
+		return {}
+	var copy := CityState.copy_for_edit(city)
+	var span := NetworkCommand.apply(copy, G.ROADS, 0, bank, far, 2, 0)
+	if span.ok and span.bridge_built and not span.stopped_early and span.cost < 500 and not span.dry_points.is_empty() and span.dry_points.back() == far:
+		if ai.owner:
+			if not ai.acquire(bank.min(far), (bank - far).abs() + Vector2i.ONE, span.cost, true):
+				return {}
+			if not ai.purchase.is_empty():
+				return ai.purchase
+		var road: Dictionary = ai.build(G.ROADS, 0, bank, far)
+		if road.get("kind") == "build":
+			road.bridge = 2
+			road.limit = span.cost
+		return road
+	if crossing > 4 or cut.size() > 3:
+		return {}
+	for q in cut:
+		var j: int = ai.tile(q)
+		if city.tile_flags[j] & Sc2TileFlags.SALT_WATER or city.terrain[j] < 48 or city.terrain[j] >= 62:
+			return {}
+		for x in range(q.x - 1, q.x + 2):
+			for y in range(q.y - 1, q.y + 2):
+				if city.building_id(x, y) in [B.WATER_PUMP, B.MARINA, B.CRANE, B.PIER]:
+					return {}
+	copy = CityState.copy_for_edit(city)
+	var fill := DemolishCommand.apply_path(copy, G.BULLDOZER, 0, cut, SimRandom.new(1))
+	if not fill.ok or not fill.cost:
+		return {}
+	for i in CoopWorld.changed_tiles(city.document, copy.document):
+		if ai.owner and ai.world.owners[i] != ai.owner:
+			return {}
+		if city.buildings[i] != copy.buildings[i] or city.underground[i] != copy.underground[i] or city.zones[i] != copy.zones[i]:
+			return {}
+	var link := NetworkCommand.apply(copy, G.ROADS, 0, bank, far, -1, 0)
+	if not link.ok or link.stopped_early or link.cost + fill.cost > 160 or link.dry_points.is_empty() or link.dry_points.back() != far:
+		return {}
+	var order: Dictionary = ai.build(G.BULLDOZER, 0, cut.front(), cut.back())
+	if order.get("kind") != "build":
+		return {}
+	order.path = cut.map(func(q: Vector2i) -> Array: return [q.x, q.y])
+	order.limit = fill.cost
+	plan.passage = ai.tile(bank)
+	plan.exit_tile = ai.tile(far)
+	return order
+
+
+# On a busy street a single missing square can cut off several blocks.
+# Check both approaches before repurposing an infill park or rubble.
+func close_gap(p: Vector2i, park: bool) -> Dictionary:
+	var i: int = ai.tile(p)
+	if city.zones[i] & 15 or city.terrain[i] or city.underground[i] or ai.owner and ai.world.owners[i] != ai.owner:
+		return {}
+	for axis: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+		var id := B.ROAD_STRAIGHT_1 if axis.y else B.ROAD_STRAIGHT_2
+		if city.building_id(p.x - axis.x, p.y - axis.y) != id or city.building_id(p.x + axis.x, p.y + axis.y) != id:
+			continue
+		if not ai.road_at(p - axis * 2) or not ai.road_at(p + axis * 2):
+			continue
+		# Don't pave over a park if the two ends already meet nearby.
+		var visited := {p - axis: true}
+		var queue: Array[Vector2i] = [p - axis]
+		var cursor := 0
+		while cursor < mini(64, queue.size()):
+			var r := queue[cursor]
+			for dir: Vector2i in DIR:
+				var q := r + dir
+				if not visited.has(q) and ai.road_at(q):
+					queue.append(q)
+					visited[q] = true
+			cursor += 1
+		if visited.has(p + axis):
+			continue
+		var copy := CityState.copy_for_edit(city)
+		var price := 0
+		if park:
+			var cells: Array[Vector2i] = [p]
+			var removal := DemolishCommand.apply_path(copy, G.BULLDOZER, 0, cells, SimRandom.new(1))
+			if not removal.ok or copy.building_id(p.x, p.y) >= B.SMALL_PARK:
+				return {}
+			price = removal.cost
+			var flow := WaterPhase.run(copy)
+			if not flow.ok or flow.consumers > flow.watered_consumers:
+				return {}
+		var trial := NetworkCommand.apply(copy, G.ROADS, 0, p, p, -1, 0)
+		if not trial.ok or trial.stopped_early or copy.building_id(p.x, p.y) != id or trial.cost + price > 60:
+			return {}
+		if park:
+			var order: Dictionary = ai.build(G.BULLDOZER, 0, p)
+			if order.get("kind") == "build":
+				order.limit = price
+				plan.mend = i
+			return order
+		return ai.build(G.ROADS, 0, p)
+	return {}
