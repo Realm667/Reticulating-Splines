@@ -481,6 +481,17 @@ func neighbourhoods(source: CityState) -> void:
 	var passes := Planner.Passes.new(planner)
 	check(passes.axis(0, 1) == 10 and passes.axis(0, 2) == 5 and not passes.axis(B.SCHOOL, 0), "respect grades and buildings")
 	check(passes.ports(B.ROAD_SLOPE_1) == 10 and passes.ports(B.ROAD_RAIL_CROSSING_1) == 5, "respect fixed road axes")
+	var fringe := Planner.new()
+	fringe.city = CityState.copy_for_edit(map)
+	fringe.level = 3
+	fringe.plan = {}
+	fringe.surplus = 2500
+	var towns := Planner.Passes.new(fringe)
+	check(towns.connect_towns(true).is_empty(), "ignore small roads during satellite planning")
+	NetworkCommand.apply(fringe.city, G.ROADS, 0, Vector2i(12, 20), Vector2i(12, 28), -1, 0)
+	NetworkCommand.apply(fringe.city, G.ROADS, 0, Vector2i(32, 18), Vector2i(32, 28), -1, 0)
+	fringe.day += 3000
+	check(towns.connect_towns(true).get("limit", 0) > 0, "fund a link between developed satellite streets on flat land")
 	var funds_before := map.funds()
 	var order := passes.connect_towns()
 	check(passes.groups.size() == 2 and order.get("limit", 0) > 0, "quote a mountain road")

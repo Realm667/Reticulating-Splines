@@ -173,20 +173,20 @@ func build(line: PackedInt32Array, spur := false, purchase := false) -> Dictiona
 	return first
 
 
-func connect_towns() -> Dictionary:
+func connect_towns(outlying := false) -> Dictionary:
 	if ai.day < int(plan.get("join_towns_due", 0)) or ai.surplus < 1500 or city.funds() < ai.reserve() + 10000:
 		return {}
 	plan.join_towns_due = ai.day + 300
 	survey()
 	var ids := []
 	for id in groups.size():
-		if groups[id].size() >= 3:
+		if groups[id].size() >= (12 if outlying else 3):
 			ids.append(id)
-	if ids.is_empty():
+	if ids.is_empty() or outlying and ids.size() < 2:
 		plan.join_towns_due = ai.day + 3000
 		return {}
 	ids.sort_custom(func(a: int, b: int) -> bool: return groups[a].size() > groups[b].size() if groups[a].size() != groups[b].size() else a < b)
-	if city.population() >= 150000 and ai.day >= int(plan.get("approach_due", 0)):
+	if not outlying and city.population() >= 150000 and ai.day >= int(plan.get("approach_due", 0)):
 		var spur := approach(ids[0])
 		if not spur.is_empty():
 			plan.join_towns_due = ai.day + 15

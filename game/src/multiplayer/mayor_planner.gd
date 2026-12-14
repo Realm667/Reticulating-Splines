@@ -278,6 +278,12 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 		var road := passes.connect_towns()
 		if not road.is_empty():
 			return road
+	elif owner and plan.has("satellite") and city.population() >= 4000000:
+		# Purchased satellite settlements on flat land can be separated
+		# by unclaimed strips just like towns in different valleys.
+		var connection := Passes.new(self).connect_towns(true)
+		if not connection.is_empty():
+			return connection
 	if city.population() >= 120000:
 		var manager := Renewal.new(self)
 		var improvement := manager.upgrade()
