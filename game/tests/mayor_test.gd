@@ -371,6 +371,22 @@ func neighbourhoods(source: CityState) -> void:
 			city.set_building_id(x, y, B.GAS_POWER)
 	check(urban.pressure(p, 4, G.POWER, P.GAS) >= urban.CROWDED, "detect a row of three gas plants")
 	check(urban.pressure(p, 4, G.POWER, P.WIND) == 0 and urban.plant_limit(P.HYDRO) == 0, "allow wind farms and dams")
+	var area := Rect2i(p, Vector2i(4, 4))
+	check(urban.incompatible(city, area), "campus beside a power plant")
+	check(not urban.incompatible(city, Rect2i(p + Vector2i.RIGHT, area.size)), "a strip separates the sites")
+	city.set_building_id(21, 20, B.WATER_PUMP)
+	check(urban.incompatible(city, Rect2i(p + Vector2i.RIGHT, area.size)), "pump diagonally beside a park")
+	for kind in [B.LIBRARY, B.MUSEUM, B.SMALL_PARK, B.BIG_PARK, B.COLLEGE, B.STADIUM, B.MARINA, B.ZOO]:
+		city.set_building_id(21, 20, kind)
+		check(urban.incompatible(city, Rect2i(p + Vector2i.RIGHT, area.size), true), "later utility beside civic building")
+	var land := Planner.Land.new(planner)
+	check(not land.pocket(Vector2i(32, 13)), "leave expansion land open")
+	for dir: Vector2i in RegionRules.DIRECTIONS:
+		var q := Vector2i(32, 13) + dir
+		city.set_building_id(q.x, q.y, B.SMALL_PARK)
+	check(land.pocket(Vector2i(32, 13)), "plant an enclosed pocket")
+	city.set_building_id(31, 13, B.POWER_LINE_STRAIGHT_1)
+	check(not land.pocket(Vector2i(32, 13)), "keep utility corridor clear")
 	check(Planner.Gateways.target(true, 0) == 36 and Planner.Gateways.target(true, 1000000) == 100, "airport growth")
 	check(Planner.Gateways.target(false, 0) == 16 and Planner.Gateways.target(false, 100000) == 32, "port growth")
 	var quay := access.berth(Vector2i(28, 17), Vector2i.UP)

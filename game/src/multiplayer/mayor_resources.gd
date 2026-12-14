@@ -134,7 +134,7 @@ func coastal(marina: bool) -> Dictionary:
 					if not marina and value >= 100 and remote.size() < 12 and p not in remote:
 						remote.append(p)
 					continue
-				if marina and not approach.accessible(p, 3):
+				if marina and (not approach.accessible(p, 3) or ai.Urban.incompatible(city, Rect2i(p, Vector2i(3, 3)))):
 					continue
 				if BuildingSites.preview_valid(city, group, tool, p + Vector2i.ONE):
 					best = value

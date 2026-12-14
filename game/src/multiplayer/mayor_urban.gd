@@ -38,6 +38,31 @@ static func facility(group: int, tool: int) -> int:
 	return -1
 
 
+# Inspect the entire perimeter, including diagonal contacts. Use this
+# preference in both directions so later utilities respect older parks.
+static func public_space(id: int) -> bool:
+	return id in [B.SCHOOL, B.COLLEGE, B.LIBRARY, B.MUSEUM, B.SMALL_PARK, B.BIG_PARK, B.ZOO, B.STADIUM, B.MARINA, B.LLAMA_DOME, B.HOSPITAL]
+
+
+static func public_project(group: int, tool: int) -> bool:
+	return group in [G.EDUCATION, G.RECREATION] or (group == G.SERVICES and tool == S.HOSPITAL) or (group == G.REWARDS and tool == CityToolIds.Rewards.LLAMA_DOME)
+
+
+static func incompatible(map: CityState, area: Rect2i, utility := false) -> bool:
+	var rim := area.grow(1).intersection(Rect2i(0, 0, map.map_size, map.map_size))
+	for x in range(rim.position.x, rim.end.x):
+		for y in range(rim.position.y, rim.end.y):
+			if area.has_point(Vector2i(x, y)):
+				continue
+			var id := map.buildings[x * map.map_size + y]
+			if utility:
+				if public_space(id):
+					return true
+			elif id == B.WATER_PUMP or id >= B.HYDRO_POWER_1 and id <= B.COAL_POWER:
+				return true
+	return false
+
+
 # A vacant corner by a green space or a transit stop is valuable for
 # growth. Reserve distinct centres in different parts of a growing city.
 func centre_score(p: Vector2i) -> int:
@@ -151,6 +176,8 @@ func greenway(p: Vector2i, width: int) -> int:
 
 
 func park_value(p: Vector2i) -> int:
+	if incompatible(city, Rect2i(p, Vector2i.ONE)):
+		return -1
 	var residents := 0
 	var buffer := 0
 	var shore := 0
@@ -223,7 +250,7 @@ func intake() -> Dictionary:
 							fresh += 1
 						elif ai.road_at(Vector2i(x, y)):
 							roads += 1
-				if not safe:
+				if not safe or incompatible(city, site, true):
 					continue
 				var price := 11 * ToolCatalog.tool(G.WATER, CityToolIds.Water.PUMP).cost + 4 * ToolCatalog.tool(G.LANDSCAPE, CityToolIds.Landscape.WATER).cost
 				price += land + distance * (ToolCatalog.tool(G.WATER, 0).cost + ToolCatalog.tool(G.POWER, 0).cost)

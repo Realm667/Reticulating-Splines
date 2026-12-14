@@ -228,6 +228,58 @@ func finish_spur() -> Dictionary:
 	return ai.build(G.ROADS, 0, tip, join)
 
 
+# Small unzoned pockets enclosed by existing buildings are poor
+# construction sites. Keep service paths and longer expansion strips
+# available. A tree can be cleared again when the block is redeveloped.
+func pocket(p: Vector2i) -> bool:
+	var civic := false
+	var built := 0
+	var residential := 0
+	for x in range(p.x - 1, p.x + 2):
+		for y in range(p.y - 1, p.y + 2):
+			var i := city.index_of(x, y)
+			if i < 0:
+				return false
+			var id := city.buildings[i]
+			if id >= B.POWER_LINE_FIRST and id <= B.POWER_LINE_CROSSROADS:
+				return false
+			civic = civic or ai.Urban.public_space(id)
+			built += int(id >= B.SMALL_PARK or city.zones[i] & 15)
+			residential += int(city.zones[i] & 15 in [1, 2])
+	return built >= 4 and civic or built >= 6 and residential >= 2
+
+
+func landscape() -> Dictionary:
+	if ai.day < int(plan.get("tree_due", 0)) or ai.developed < 350 or ai.surplus < 500 or city.funds() < ai.reserve() + 3500:
+		return {}
+	if ai.own.engine.power_usage_percent >= 92 or ai.watered * 10 < ai.developed * 9 or plan.has("site_scan") or plan.has("outpost"):
+		return {}
+	var total := city.buildings.size()
+	var cursor := clampi(int(plan.get("tree_walk", 0)), 0, total - 1)
+	var end := mini(total, cursor + 512)
+	plan.tree_due = ai.day + (300 if end == total else 10)
+	plan.tree_walk = end % total
+	for k in range(cursor, end):
+		var i := posmod(int(plan.origin) + k, total)
+		if city.buildings[i] or city.zones[i] & 15 or city.underground[i] or city.tile_flags[i] & Sc2TileFlags.WATER:
+			continue
+		if ai.owner and ai.world.owners[i] != ai.owner:
+			continue
+		var p: Vector2i = ai.point(i)
+		if p.x < 2 or p.y < 2 or p.x + 2 >= city.map_size or p.y + 2 >= city.map_size:
+			continue
+		if not (city.buildings[i - 1] or city.buildings[i + 1] or city.buildings[i - city.map_size] or city.buildings[i + city.map_size]):
+			continue
+		if not pocket(p):
+			continue
+		var order := plant(p, false)
+		if not order.is_empty():
+			plan.tree_walk = (k + 1) % total
+			plan.tree_due = ai.day + 150
+			return order
+	return {}
+
+
 func review() -> Dictionary:
 	if city.population() >= 60000 and city.population() < 120000 and city.funds() >= ai.reserve() + 45000:
 		var action := shore_spur()
@@ -235,6 +287,9 @@ func review() -> Dictionary:
 			return action
 		if city.funds() >= ai.reserve() + ai.Sites.expansion_fund():
 			return extend_shore()
+	var canopy := landscape()
+	if not canopy.is_empty():
+		return canopy
 	if ai.day < int(plan.get("land_due", 0)) or city.population() < 150000 or ai.surplus < 1200 or city.funds() < ai.reserve() + 4000:
 		return {}
 	var total := city.buildings.size()

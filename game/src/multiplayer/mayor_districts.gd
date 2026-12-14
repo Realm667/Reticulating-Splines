@@ -430,7 +430,8 @@ func fill(row: Array) -> Dictionary:
 	var service: int = ai.service_needed()
 	if service >= 0 and area.size.x >= 3 and area.size.y >= 3 and ai.clear_site(area.position, 3, 3):
 		var group := G.SERVICES if service < 3 else G.EDUCATION
-		if ai.Urban.new(ai).pressure(area.position, 3, group, service % 3) < ai.Urban.CROWDED:
+		var buffer: bool = ai.Urban.public_project(group, service % 3) and ai.Urban.incompatible(city, Rect2i(area.position, Vector2i(3, 3)))
+		if not buffer and ai.Urban.new(ai).pressure(area.position, 3, group, service % 3) < ai.Urban.CROWDED:
 			return ai.build(group, service % 3, area.position + Vector2i.ONE)
 	if row[USE] == G.RESIDENTIAL and ai.developed >= 90 and ai.surplus >= 150 and city.funds() >= ai.reserve() + 750:
 		var corner := area.end - Vector2i.ONE

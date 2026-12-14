@@ -110,6 +110,8 @@ func prepare(group: int, tool: int) -> Dictionary:
 				start = area.position + Vector2i(span.x if turn & 1 else 0, span.y if turn & 2 else 0)
 			if start.x < 0 or ai.tile(start) == int(plan.get("avoid_site", -1)):
 				continue
+		if ai.Urban.public_project(group, tool) and urban.incompatible(city, Rect2i(start, Vector2i.ONE * width)):
+			continue
 		if not construction_site(start, width):
 			continue
 		var centre := start + Vector2i.ONE * (width / 2)
@@ -158,7 +160,7 @@ func prepare(group: int, tool: int) -> Dictionary:
 			if strength >= 210:
 				continue
 		if group == G.RECREATION:
-			score += 4 * pollution
+			score += 3 * people - 3 * pollution + urban.greenway(start, width)
 		if score > best:
 			best = score
 			corner = start
@@ -409,7 +411,7 @@ func green_site(sites: RefCounted) -> Dictionary:
 		if plant == null or plant.tiles != 16:
 			continue
 		var p := Vector2i(plant.x, plant.y)
-		if p == ai.origin or local_value("XPLT", p) < 15 or not sites.live_edge(p, 3, true):
+		if ai.Urban.incompatible(city, Rect2i(p, Vector2i(4, 4))) or p == ai.origin or local_value("XPLT", p) < 15 or not sites.live_edge(p, 3, true):
 			continue
 		plan.green_walk = (id + 1) % count
 		var order := replace(p, G.RECREATION, CityToolIds.Recreation.BIG_PARK, G.POWER)

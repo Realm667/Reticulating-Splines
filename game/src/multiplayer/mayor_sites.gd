@@ -207,6 +207,12 @@ func locate(group: int, tool: int) -> Dictionary:
 		first += int(plan.get("district_shift", 0))
 	var best := Vector2i(-1, -1)
 	var quality := -1000000
+	var utility := group == G.POWER or (group == G.WATER and tool == CityToolIds.Water.PUMP)
+	var separate: bool = utility or ai.Urban.public_project(group, tool)
+	# Try the entire map once, then allow an imperfect site. Never
+	# delay emergency supply for a visual preference.
+	var urgent: bool = group == G.POWER and ai.own.engine.power_usage_percent >= 97 or group == G.WATER and ai.watered * 10 < ai.developed * 9
+	var relax: bool = urgent or plan.get("buffer_retry", -1) == key
 	var seen := {}
 	var level_site := Vector2i(-1, -1)
 	var link := Vector2i.ZERO
@@ -246,6 +252,8 @@ func locate(group: int, tool: int) -> Dictionary:
 						quality = -1000000
 						continue
 				if not ai.clear_site(p, width, width):
+					if separate and not relax and urban.incompatible(city, Rect2i(p, Vector2i.ONE * width), utility):
+						continue
 					if ai.clear_site(p, width, width, true):
 						# Rotate which of the uneven parcels gets the full
 						# terrain preview. Never stick to the first cliff.
@@ -266,6 +274,10 @@ func locate(group: int, tool: int) -> Dictionary:
 				if group == G.PORTS and not ai.Access.new(ai).accessible(p, width):
 					continue
 				var score := suitability(p, width, group, tool)
+				if separate and urban.incompatible(city, Rect2i(p, Vector2i.ONE * width), utility):
+					if not relax:
+						continue
+					score -= ai.Urban.CROWDED
 				if distributed:
 					var penalty: int = urban.pressure(p, width, group, tool)
 					if penalty >= ai.Urban.CROWDED:
@@ -307,6 +319,8 @@ func locate(group: int, tool: int) -> Dictionary:
 				plan.erase("coast_kind")
 			return grade
 	if stop == count:
+		if separate:
+			plan.buffer_retry = key
 		if distributed and (needs_water or group == G.POWER):
 			plan.dense_kind = key
 		if shore:
@@ -347,6 +361,8 @@ func suitability(p: Vector2i, width: int, group: int, tool: int) -> int:
 		return residents + roads - layers.local_value("XFIR", centre)
 	if group == G.SERVICES and tool == CityToolIds.Services.HOSPITAL:
 		return 6 * residents + 6 * roads + layers.local_value("XPOP", centre) - 2 * layers.local_value("XPLT", centre)
+	if group == G.EDUCATION:
+		return 4 * residents + 6 * roads + layers.local_value("XPOP", centre) - 2 * layers.local_value("XPLT", centre) - (city.traffic_density(p.x, p.y) / 8 if tool == CityToolIds.Education.SCHOOL else 0)
 	if group == G.WATER and tool == CityToolIds.Water.TREATMENT:
 		return layers.local_value("XPLT", centre) - residents * 6
 	if group == G.REWARDS and tool >= CityToolIds.Rewards.PLYMOUTH and tool < ExpandedRules.FIRST_TOOL:
@@ -371,6 +387,7 @@ func place(group: int, tool: int, p: Vector2i, width: int) -> Dictionary:
 			if not ai.purchase.is_empty():
 				plan.site_buy = ai.tile(p)
 				return ai.purchase
+		plan.erase("buffer_retry")
 		plan.bank_site = ai.tile(p)
 		plan.erase("site_scan")
 		return finish_bank()
@@ -391,6 +408,8 @@ func place(group: int, tool: int, p: Vector2i, width: int) -> Dictionary:
 		plan.site_buy = ai.tile(p)
 	elif action.get("kind") == "build":
 		plan.erase("site_scan")
+		if plan.get("buffer_retry", -1) == group * 256 + tool:
+			plan.erase("buffer_retry")
 		if group in [G.POWER, G.REWARDS, G.SERVICES, G.EDUCATION]:
 			plan.district_shift = (ai.tile(p) - int(plan.origin) + city.map_size * (city.map_size / 3)) % city.buildings.size()
 			if plan.get("dense_kind", -1) == group * 256 + tool:

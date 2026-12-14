@@ -326,7 +326,7 @@ func infill(sites: RefCounted) -> Dictionary:
 		var order := {}
 		if bus and (houses > 24 or stations) and BuildingSites.preview_valid(city, G.ROADS, H.BUS_DEPOT, p):
 			order = ai.build(G.ROADS, H.BUS_DEPOT, p)
-		elif play and houses >= 6 and BuildingSites.preview_valid(city, G.RECREATION, CityToolIds.Recreation.SMALL_PARK, p):
+		elif play and houses >= 6 and not ai.Urban.incompatible(city, Rect2i(p, Vector2i.ONE)) and BuildingSites.preview_valid(city, G.RECREATION, CityToolIds.Recreation.SMALL_PARK, p):
 			order = ai.build(G.RECREATION, CityToolIds.Recreation.SMALL_PARK, p)
 		if not order.is_empty():
 			plan.local_walk = i if order.kind == "land_buy" else (i + 1) % total
