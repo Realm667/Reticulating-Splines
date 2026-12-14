@@ -121,8 +121,8 @@ const float AUTUMN_DRY_GRASS = 0.16;
 
 vec3 autumn_ground_color(vec3 color, float dry_grass) {
 	float shade = dot(color, vec3(0.2126, 0.7152, 0.0722));
-	vec3 grass = mix(vec3(71.0, 88.0, 58.0), vec3(103.0, 120.0, 77.0), clamp((shade - 0.23) / 0.21, 0.0, 1.0));
-	grass = mix(grass, vec3(132.0, 150.0, 102.0), clamp((shade - 0.44) / 0.28, 0.0, 1.0));
+	vec3 grass = mix(vec3(80.0, 88.0, 55.0), vec3(113.0, 120.0, 70.0), clamp((shade - 0.23) / 0.21, 0.0, 1.0));
+	grass = mix(grass, vec3(140.0, 150.0, 94.0), clamp((shade - 0.44) / 0.28, 0.0, 1.0));
 	vec3 straw = vec3(166.0, 151.0, 99.0) * (0.62 + shade * 0.85);
 	return mix(grass, straw, dry_grass) / 255.0 + vec3((shade - clamp(shade, 0.23, 0.72)) * 0.34);
 }
