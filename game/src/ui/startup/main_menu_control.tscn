@@ -115,14 +115,14 @@ size_flags_horizontal = 3
 custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "About Reticulating Splines"
+text = "About"
 
 [node name="Feedback" type="Button" parent="Center/Panel/Content/Support"]
 custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 16
-text = "Feedback (GitHub)"
+text = "Feedback"
 
 [node name="Exit" type="Button" parent="Center/Panel/Content"]
 custom_minimum_size = Vector2(0, 42)

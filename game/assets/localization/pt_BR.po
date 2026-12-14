@@ -34370,6 +34370,10 @@ msgstr "Exigido pelo terreno vizinho. A água continua na borda compartilhada."
 msgid "Feedback (GitHub)"
 msgstr "Feedback (GitHub)"
 
+#. Main menu link to the public issue tracker.
+msgid "Feedback"
+msgstr "Feedback"
+
 #. Construction confirmation dialog.
 msgid "Neighbor Connection"
 msgstr "Conexão com cidade vizinha"

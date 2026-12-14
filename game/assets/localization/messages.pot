@@ -12887,6 +12887,10 @@ msgstr ""
 msgid "Feedback (GitHub)"
 msgstr ""
 
+#. Main menu link to the public issue tracker.
+msgid "Feedback"
+msgstr ""
+
 #. Construction confirmation dialog.
 msgid "Neighbor Connection"
 msgstr ""

@@ -43237,6 +43237,10 @@ msgstr "Option imposée par le terrain voisin. L’eau se prolonge sur le bord c
 msgid "Feedback (GitHub)"
 msgstr "Retours (GitHub)"
 
+#. Main menu link to the public issue tracker.
+msgid "Feedback"
+msgstr "Retours"
+
 #. Construction confirmation dialog.
 msgid "Neighbor Connection"
 msgstr "Liaison avec une ville voisine"

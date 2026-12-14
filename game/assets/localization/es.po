@@ -33007,6 +33007,10 @@ msgstr "El terreno vecino requiere esta opción. El agua continúa en el borde c
 msgid "Feedback (GitHub)"
 msgstr "Comentarios (GitHub)"
 
+#. Main menu link to the public issue tracker.
+msgid "Feedback"
+msgstr "Comentarios"
+
 #. Construction confirmation dialog.
 msgid "Neighbor Connection"
 msgstr "Conexión vecinal"

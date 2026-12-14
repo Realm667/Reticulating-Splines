@@ -233,7 +233,7 @@ msgid "ACRES"
 msgstr "에이커"
 
 msgid "About"
-msgstr "OpenSC2K란?"
+msgstr "게임 정보"
 
 msgid "About OpenSC2K"
 msgstr "OpenSC2K 정보"
@@ -12556,6 +12556,10 @@ msgstr "이웃 지형에 따라 결정됩니다. 물이 맞닿은 경계를 따�
 #. Opens the public issue tracker in the browser.
 msgid "Feedback (GitHub)"
 msgstr "의견 보내기 (GitHub)"
+
+#. Main menu link to the public issue tracker.
+msgid "Feedback"
+msgstr "의견 보내기"
 
 #. Construction confirmation dialog.
 msgid "Neighbor Connection"

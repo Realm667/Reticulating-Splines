@@ -31417,6 +31417,10 @@ msgstr "Vom Nachbargebiet vorgegeben. Das Wasser setzt sich am gemeinsamen Karte
 msgid "Feedback (GitHub)"
 msgstr "Feedback (GitHub)"
 
+#. Main menu link to the public issue tracker.
+msgid "Feedback"
+msgstr "Feedback"
+
 #. Construction confirmation dialog.
 msgid "Neighbor Connection"
 msgstr "Nachbarverbindung"
