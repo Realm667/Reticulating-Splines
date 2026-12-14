@@ -454,6 +454,7 @@ func neighbourhoods(source: CityState) -> void:
 	check(not Planner.valid(planner.plan, city.map_size), "reject incomplete main")
 	metropolitan_sites()
 	terminal_access()
+	passenger_reserve()
 	# A separate flat fixture tests the neighbour command in each
 	# orientation, independently of demand and terrain in the long runs.
 	var doc := EmptyCityTemplate.create(128)
@@ -688,6 +689,32 @@ func check_tracks(city: CityState) -> void:
 			if q in stations:
 				platforms[q] = true
 	check(tracks.is_empty() and platforms.size() == stations.size() / 2, "one line serving every station")
+
+
+func passenger_reserve() -> void:
+	const Planner = CoopSession.Mayors.Planner
+	var planner := Planner.new()
+	planner.city = CityState.from_document(EmptyCityTemplate.create(128))
+	planner.own = CoopWorld.new()
+	planner.own.engine = SimulationEngine.new(planner.city)
+	planner.level = 3
+	planner.plan = {"routes": []}
+	planner.surplus = 900
+	planner.day = 50000
+	var corridors := Planner.Corridors.new(planner)
+	for i in 40:
+		corridors.routes.append([planner.tile(Vector2i(i + 10, 25)), 1, 10, 3, 0, CityToolIds.Group.RESIDENTIAL, 0, 1, 0])
+	check(corridors.reserve_line(), "protect a passenger line before the last street sites fill up")
+	var until := int(planner.plan.get("train_until", 0))
+	check(until == planner.day + 10 * CityCalendar.DAYS_PER_YEAR, "bound savings for the rail project")
+	planner.own.engine.rail_passengers = 1
+	check(not corridors.reserve_line(), "respect existing rail usage")
+	planner.own.engine.rail_passengers = 0
+	corridors.routes[1][Planner.Corridors.TRAIN] = 1
+	check(not corridors.reserve_line(), "do not duplicate a rail investment")
+	corridors.routes[1][Planner.Corridors.TRAIN] = 0
+	planner.day = until
+	check(not corridors.reserve_line() and not corridors.reserve_line(), "release the streets after an unsuccessful search")
 
 
 func terminal_access() -> void:

@@ -1253,7 +1253,12 @@ func develop() -> Dictionary:
 		if plan.has("blocks") and not plan.blocks.is_empty() and plan.blocks.back()[Districts.FINISHED] and (developed >= 45 or plan.has("full")):
 			var extension := {}
 			if plan.has("route_scan") or plan.has("full") or plan.get("routes", []).size() < 5 + plan.blocks.size() / 8:
-				extension = Corridors.new(self).search(rush)
+				var corridors := Corridors.new(self)
+				if corridors.reserve_line():
+					if city.funds() < reserve() + 3000:
+						return {}
+					return corridors.search(rush, true)
+				extension = corridors.search(rush)
 			if not extension.is_empty() or plan.has("route_scan"):
 				return extension
 		if level == 1 and day / 75 % 4 == 3:

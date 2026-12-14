@@ -170,15 +170,59 @@ func connected(s: Strip) -> bool:
 	return city.is_powered(p.x, p.y) and not ai.road_at(p)
 
 
+# A cluster of freight depots on the boundary may not have a
+# passenger service. Look for an independent line while there is
+# still enough frontage for two stops, before the last blocks fill.
+func reserve_line() -> bool:
+	var capacity := maxi(MIN_LIMIT, city.buildings.size() / 240)
+	if routes.size() < capacity * 3 / 5 or routes.size() >= capacity or ai.own.engine.rail_passengers:
+		return false
+	if ai.day < int(plan.get("train_due", 0)) or ai.surplus < 300:
+		return false
+	for row: Array in routes:
+		if row[TRAIN]:
+			return false
+	var transit: RefCounted = ai.Transit.new(ai)
+	var i := city.buildings.find(B.RAIL_STATION)
+	while i >= 0:
+		if transit.has_road(ai.point(i)):
+			return false
+		i = city.buildings.find(B.RAIL_STATION, i + 1)
+	# Give the railway up to ten years to accumulate its budget
+	# and find a site. Resume ordinary expansion if no line fits.
+	if not plan.has("train_until"):
+		plan.train_until = ai.day + 10 * CityCalendar.DAYS_PER_YEAR
+	if ai.day < int(plan.train_until):
+		return true
+	plan.erase("train_until")
+	plan.train_due = ai.day + 10 * CityCalendar.DAYS_PER_YEAR
+	return false
+
+
 # Test only part of the street network per host step. Compare the height
 # of each prospective building lot with the connecting street, rewarding
 # long usable stretches that run around a hill instead of through it.
-func search(rush: bool) -> Dictionary:
+func search(rush: bool, passenger := false) -> Dictionary:
 	if routes.size() >= maxi(MIN_LIMIT, city.map_size * city.map_size / 240) or ai.day < int(plan.get("route_due", 0)):
 		return {}
-	var anchors := candidates()
-	var cursor := clampi(int(plan.get("route_scan", 0)), 0, anchors.size())
-	var stop := mini(cursor + 3, anchors.size())
+	var anchors: Array[Vector2i] = []
+	var cursor := int(plan.get("train_walk" if passenger else "route_scan", 0))
+	var next_band := 0
+	if passenger:
+		# Freight lines may have occupied the original junctions. Check
+		# the live street frontage a bounded strip at a time.
+		next_band = clampi(cursor, 0, city.buildings.size())
+		var limit := mini(next_band + 512, city.buildings.size())
+		while next_band < limit and anchors.size() < 12:
+			var p: Vector2i = ai.point(next_band)
+			next_band += 1
+			if ai.road_at(p):
+				anchors.append(p)
+		cursor = 0
+	else:
+		anchors = candidates()
+		cursor = clampi(cursor, 0, anchors.size())
+	var stop := anchors.size() if passenger else mini(cursor + 3, anchors.size())
 	var rail: bool = ToolAvailability.is_available(city, G.RAIL, R.RAIL_DEPOT) and city.funds() >= ai.reserve() + 3000
 	rail = rail and (ai.developed >= 60 or not plan.has("terrace"))
 	var has_line := false
@@ -203,6 +247,8 @@ func search(rush: bool) -> Dictionary:
 			for length: int in ([11, 9, 8, 6] if tracks else [10, 8, 6]):
 				s.length = length
 				s.train = tracks and length >= 9
+				if passenger and not s.train:
+					continue
 				s.bend = mini(length - 4, 3)
 				var slope := terrain_cost(s, height)
 				if slope < 0:
@@ -222,7 +268,8 @@ func search(rush: bool) -> Dictionary:
 		if prepare.is_empty():
 			continue
 		if prepare.get("kind") == "land_buy":
-			plan.route_scan = cursor
+			if not passenger:
+				plan.route_scan = cursor
 			return prepare
 		routes.append(best)
 		plan.routes = routes
@@ -230,6 +277,11 @@ func search(rush: bool) -> Dictionary:
 		plan.erase("route_scan")
 		plan.erase("full")
 		return construct() if prepare.has("ready") else prepare
+	if passenger:
+		plan.train_walk = next_band % city.buildings.size()
+		if not plan.train_walk:
+			plan.train_due = ai.day + 3 * CityCalendar.DAYS_PER_YEAR
+		return {}
 	if stop < anchors.size():
 		plan.route_scan = stop
 		plan.next = ai.day
