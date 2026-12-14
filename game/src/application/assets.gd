@@ -12,6 +12,7 @@ const PACK_NAMES := { "graphics": "Graphics", "sound": "Sound", "music": "Music"
 var app: CityApplication
 var text_resources: OriginalTextResources
 var original_import_prompt: OriginalImportPrompt
+var first_start_setup: FirstStartSetup
 var requested_import_categories := PackedStringArray()
 var _startup_load: GraphicsSourceLoad
 var building_variants := BuildingVariants.new()
@@ -28,7 +29,7 @@ func adopt_startup_load(worker: GraphicsSourceLoad) -> void:
 		app.tree_exiting.connect(_finish_startup_worker, CONNECT_ONE_SHOT)
 
 
-func initialize_runtime() -> void:
+func initialize_runtime(first_start := false) -> void:
 	if app.asset_state.runtime_initialized:
 		return
 
@@ -146,7 +147,8 @@ func initialize_runtime() -> void:
 		app.startup_progress.show_progress("Reticulating Splines", "Loading…", 1.0)
 		await app.get_tree().process_frame
 	app.interface.show_main_menu()
-	prompt_for_stale_packs.call_deferred()
+	if not first_start:
+		prompt_for_stale_packs.call_deferred()
 
 
 func _finish_startup_worker() -> void:
@@ -202,6 +204,29 @@ func show_reference_import_dialog(categories := PackedStringArray()) -> void:
 	original_import_prompt.popup_centered(Vector2i(500, 150))
 
 
+func show_first_start_setup() -> void:
+	first_start_setup = FirstStartSetup.new()
+	first_start_setup.play_ready = app.asset_state.assets_ready
+	first_start_setup.language = app.preferences.ui_language
+	first_start_setup.language_selected.connect(func(code: String) -> void:
+		app.preferences.ui_language = code
+		AppLocalization.select(code))
+	first_start_setup.activate_packs = activate_pack_sources
+	first_start_setup.finished.connect(func() -> void:
+		var error := _save_import_preferences()
+		if error == OK:
+			error = FirstStartSetup.set_pending(app.preferences.settings_path, false)
+		if error != OK:
+			push_warning("Cannot save the first-start setup: " + error_string(error))
+		first_start_setup.queue_free()
+		first_start_setup = null
+		app.interface.show_main_menu()
+		prompt_for_stale_packs.call_deferred()
+		app.updates.check_on_startup())
+	app.add_child(first_start_setup)
+	first_start_setup.open()
+
+
 func _on_reference_import_canceled() -> void:
 	if app.main_overlays.settings_dialog != null:
 		app.settings.open_import_settings()
@@ -214,7 +239,11 @@ func activate_imported_packs(result: Sc2MediaImportResult) -> void:
 		app.main_overlays.settings_dialog.rescan_packages()
 		app.reference_import_dialog.add_activation_notes(PackedStringArray([tr("Imported packages are available in Data. Your active sources are unchanged.")]))
 		return
+	var activation := activate_pack_sources(result)
+	app.reference_import_dialog.add_activation_notes(activation.notes)
 
+
+func activate_pack_sources(result: Sc2MediaImportResult) -> Dictionary:
 	var notes := PackedStringArray()
 	var active := PackedStringArray()
 
@@ -265,7 +294,7 @@ func activate_imported_packs(result: Sc2MediaImportResult) -> void:
 	app.main_overlays.settings_dialog.rescan_packages()
 	app.settings._refresh_settings_pack_names()
 	app.status_label.text = "Imported packs saved." if active.is_empty() else "Imported packs active: " + ", ".join(active) + "."
-	app.reference_import_dialog.add_activation_notes(notes)
+	return {"active": active, "notes": notes}
 
 
 func _save_import_preferences() -> Error:

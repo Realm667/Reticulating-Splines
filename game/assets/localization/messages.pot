@@ -13235,3 +13235,167 @@ msgstr ""
 #. Landscape appearance in the Expanded tab.
 msgid "Desert and dry steppe"
 msgstr ""
+
+#. First-launch setup.
+msgid "First launch"
+msgstr ""
+
+#. First-launch setup.
+msgid "Source"
+msgstr ""
+
+#. First-launch setup.
+msgid "Result"
+msgstr ""
+
+#. First-launch setup.
+msgid "Welcome to your city"
+msgstr ""
+
+#. First-launch setup.
+msgid "How would you like to start Reticulating Splines?"
+msgstr ""
+
+#. First-launch setup.
+msgid "Play now"
+msgstr ""
+
+#. First-launch setup.
+msgid "Go to the main menu with the included RS packs."
+msgstr ""
+
+#. First-launch setup.
+msgid "Import SimCity 2000"
+msgstr ""
+
+#. First-launch setup.
+msgid "Use packs from your own game installation."
+msgstr ""
+
+#. First-launch setup.
+msgid "The included game packs could not be loaded."
+msgstr ""
+
+#. First-launch setup.
+msgid "You can also import game files later under Settings → Data."
+msgstr ""
+
+#. First-launch setup.
+msgid "Choose another source"
+msgstr ""
+
+#. First-launch setup.
+msgid "Choose installed or extracted SimCity 2000 game files."
+msgstr ""
+
+#. First-launch setup.
+msgid "Checking game files…"
+msgstr ""
+
+#. First-launch setup.
+msgid "Choose a game folder or file"
+msgstr ""
+
+#. First-launch setup.
+msgid "Drop a game folder or file here"
+msgstr ""
+
+#. First-launch setup.
+msgid "Source detected"
+msgstr ""
+
+#. First-launch setup.
+msgid "The game files are ready to import."
+msgstr ""
+
+#. First-launch setup.
+msgid "Packs to import"
+msgstr ""
+
+#. First-launch setup.
+msgid "Imported packs are activated. You can switch packs later in Settings → Data."
+msgstr ""
+
+#. First-launch setup.
+msgid "Back"
+msgstr ""
+
+#. First-launch setup.
+msgid "Importing game packs"
+msgstr ""
+
+#. First-launch setup.
+msgid "The game files are being prepared for Reticulating Splines."
+msgstr ""
+
+#. First-launch setup.
+msgid "Preparing…"
+msgstr ""
+
+#. First-launch setup.
+msgid "Waiting"
+msgstr ""
+
+#. First-launch setup.
+msgid "Import partially complete"
+msgstr ""
+
+#. First-launch setup.
+msgid "Import complete."
+msgstr ""
+
+#. First-launch setup.
+msgid "Available packs are ready to use. Check the details for any missing files."
+msgstr ""
+
+#. First-launch setup.
+msgid "Your imported packs are ready to use."
+msgstr ""
+
+#. First-launch setup.
+msgid "Imported and active"
+msgstr ""
+
+#. First-launch setup.
+msgid "Saved but not activated"
+msgstr ""
+
+#. First-launch setup.
+msgid "Current source kept"
+msgstr ""
+
+#. First-launch setup.
+msgid "Details"
+msgstr ""
+
+#. First-launch setup.
+msgid "To main menu"
+msgstr ""
+
+#. First-launch setup.
+msgid "Play with RS packs"
+msgstr ""
+
+#. First-launch setup.
+msgid "The import could not start. Try again."
+msgstr ""
+
+#. First-launch setup.
+msgid "Checked"
+msgstr ""
+
+#. First-launch setup.
+msgid "Choose an installed game folder or extracted files from SimCity 2000."
+msgstr ""
+
+#. First-launch setup.
+msgid "The selected source could not be imported."
+msgstr ""
+
+#. First-launch setup.
+msgid "Activating imported packs…"
+msgstr ""
+
+#. First-launch setup.
+msgid "Change"
+msgstr ""

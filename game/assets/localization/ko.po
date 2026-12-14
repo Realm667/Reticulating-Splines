@@ -12905,3 +12905,167 @@ msgstr "업데이트 프로그램을 시작할 수 없습니다. 다시 시도�
 #. Landscape appearance in the Expanded tab.
 msgid "Desert and dry steppe"
 msgstr "사막과 건조 스텝"
+
+#. First-launch setup.
+msgid "First launch"
+msgstr "첫 실행"
+
+#. First-launch setup.
+msgid "Source"
+msgstr "원본"
+
+#. First-launch setup.
+msgid "Result"
+msgstr "결과"
+
+#. First-launch setup.
+msgid "Welcome to your city"
+msgstr "당신의 도시에 오신 것을 환영합니다"
+
+#. First-launch setup.
+msgid "How would you like to start Reticulating Splines?"
+msgstr "Reticulating Splines를 어떻게 시작하시겠습니까?"
+
+#. First-launch setup.
+msgid "Play now"
+msgstr "바로 플레이"
+
+#. First-launch setup.
+msgid "Go to the main menu with the included RS packs."
+msgstr "기본 RS 팩으로 메인 메뉴를 엽니다."
+
+#. First-launch setup.
+msgid "Import SimCity 2000"
+msgstr "SimCity 2000 가져오기"
+
+#. First-launch setup.
+msgid "Use packs from your own game installation."
+msgstr "설치한 원본 게임의 팩을 사용합니다."
+
+#. First-launch setup.
+msgid "The included game packs could not be loaded."
+msgstr "기본 게임 팩을 불러올 수 없습니다."
+
+#. First-launch setup.
+msgid "You can also import game files later under Settings → Data."
+msgstr "나중에 설정 → 데이터에서도 게임 파일을 가져올 수 있습니다."
+
+#. First-launch setup.
+msgid "Choose another source"
+msgstr "다른 원본 선택"
+
+#. First-launch setup.
+msgid "Choose installed or extracted SimCity 2000 game files."
+msgstr "설치했거나 압축을 푼 SimCity 2000 게임 파일을 선택하세요."
+
+#. First-launch setup.
+msgid "Checking game files…"
+msgstr "게임 파일 확인 중…"
+
+#. First-launch setup.
+msgid "Choose a game folder or file"
+msgstr "게임 폴더 또는 파일 선택"
+
+#. First-launch setup.
+msgid "Drop a game folder or file here"
+msgstr "게임 폴더나 파일을 여기에 놓으세요"
+
+#. First-launch setup.
+msgid "Source detected"
+msgstr "원본 확인 완료"
+
+#. First-launch setup.
+msgid "The game files are ready to import."
+msgstr "게임 파일을 가져올 준비가 되었습니다."
+
+#. First-launch setup.
+msgid "Packs to import"
+msgstr "가져올 팩"
+
+#. First-launch setup.
+msgid "Imported packs are activated. You can switch packs later in Settings → Data."
+msgstr "가져온 팩은 활성화됩니다. 나중에 설정 → 데이터에서 변경할 수 있습니다."
+
+#. First-launch setup.
+msgid "Back"
+msgstr "뒤로"
+
+#. First-launch setup.
+msgid "Importing game packs"
+msgstr "게임 팩을 가져오는 중"
+
+#. First-launch setup.
+msgid "The game files are being prepared for Reticulating Splines."
+msgstr "Reticulating Splines에서 사용할 게임 파일을 준비하고 있습니다."
+
+#. First-launch setup.
+msgid "Preparing…"
+msgstr "준비 중…"
+
+#. First-launch setup.
+msgid "Waiting"
+msgstr "대기 중"
+
+#. First-launch setup.
+msgid "Import partially complete"
+msgstr "일부 팩 가져오기 완료"
+
+#. First-launch setup.
+msgid "Import complete."
+msgstr "가져오기가 완료되었습니다."
+
+#. First-launch setup.
+msgid "Available packs are ready to use. Check the details for any missing files."
+msgstr "사용할 수 있는 팩이 준비되었습니다. 누락된 파일은 세부 정보에서 확인하세요."
+
+#. First-launch setup.
+msgid "Your imported packs are ready to use."
+msgstr "가져온 팩을 사용할 수 있습니다."
+
+#. First-launch setup.
+msgid "Imported and active"
+msgstr "가져옴 · 활성화됨"
+
+#. First-launch setup.
+msgid "Saved but not activated"
+msgstr "저장됨 · 비활성"
+
+#. First-launch setup.
+msgid "Current source kept"
+msgstr "현재 원본 유지"
+
+#. First-launch setup.
+msgid "Details"
+msgstr "세부 정보"
+
+#. First-launch setup.
+msgid "To main menu"
+msgstr "메인 메뉴로"
+
+#. First-launch setup.
+msgid "Play with RS packs"
+msgstr "RS 팩으로 플레이"
+
+#. First-launch setup.
+msgid "The import could not start. Try again."
+msgstr "가져오기를 시작할 수 없습니다. 다시 시도하세요."
+
+#. First-launch setup.
+msgid "Checked"
+msgstr "확인 완료"
+
+#. First-launch setup.
+msgid "Choose an installed game folder or extracted files from SimCity 2000."
+msgstr "설치된 SimCity 2000 폴더나 압축을 푼 파일을 선택하세요."
+
+#. First-launch setup.
+msgid "The selected source could not be imported."
+msgstr "선택한 원본을 가져올 수 없습니다."
+
+#. First-launch setup.
+msgid "Activating imported packs…"
+msgstr "가져온 팩 활성화 중…"
+
+#. First-launch setup.
+msgid "Change"
+msgstr "변경"

@@ -38,16 +38,23 @@ Existing selections may continue to point to their legacy folders.
 
 ## Original import
 
-A new exported installation asks once whether to import SimCity 2000 data.
-Existing preferences or original imports identify an existing installation and
-do not trigger the first-start question. The same question is available later
-through Import Original Assets in Settings → Data.
+A new exported installation opens the first-start setup. **Play now** opens
+the main menu with the included Reticulating Splines packs. **Import SimCity
+2000** scans an installed folder or game file, then imports and activates
+the graphics, sounds, music, and game data it can read. The result lists
+which categories became active. A failed category keeps its current source.
+
+Existing profiles proceed to the main menu. An interrupted first-start setup
+reopens until the player continues to the main menu. Package selections can
+be changed later in Settings → Data.
+
+Manual imports from Settings → Data offer three choices.
 
 - **No:** leave sources unchanged; a new installation uses its RS defaults.
 - **Yes:** import only. The new packages appear in Data, without activation.
 - **Yes, and activate:** import and activate each successfully imported category.
 
-Both choices use the existing category importer. It extracts the supported
+The setup and manual imports use the same category importer. It extracts the supported
 graphics/audio and runtime resources, text/newspaper data, city/scenario and
 SCURK content; it does not copy an original installation or retain executables.
 Imports use new, staged version folders under `pack/sc2000`, preserving previous

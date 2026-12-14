@@ -123,7 +123,10 @@ var remote_api: ApplicationRemoteApi = ApplicationRemoteApi.new(self)
 
 func _ready() -> void:
 	get_window().title = "Reticulating Splines"
-	var first_start := OriginalImportPrompt.first_start(preferences.settings_path, AppPaths.root())
+	var interactive_export := OS.has_feature("template") and DisplayServer.get_name() != "headless"
+	var first_start := interactive_export and FirstStartSetup.should_open(preferences.settings_path, AppPaths.root())
+	if first_start and FirstStartSetup.set_pending(preferences.settings_path, true) != OK:
+		push_warning("Cannot remember the first-start setup")
 	effects_audio.disaster_effects = disaster_effects
 	# the window samples embedded dialogs with nearest filtering. keep the
 	# earlier linear default for the application contents
@@ -155,14 +158,15 @@ func _ready() -> void:
 	scripting.mods.load_all(preferences.mods_folder if not preferences.mods_folder.is_empty() else ModCatalog.default_folder(), preferences.settings_path)
 	get_window().size_changed.connect(_on_window_size_changed)
 	assets.build_reference_import_dialogs()
-	await assets.initialize_runtime()
-	if OS.has_feature("template") and DisplayServer.get_name() != "headless":
+	await assets.initialize_runtime(first_start)
+	if interactive_export:
 		var folder_error := PackLibrary.ensure_folders()
 		if folder_error != OK:
 			push_warning("Cannot create package folders: " + error_string(folder_error))
 		if first_start:
-			assets.show_reference_import_dialog.call_deferred()
-	updates.check_on_startup()
+			assets.show_first_start_setup.call_deferred()
+	if not first_start:
+		updates.check_on_startup()
 	activity = SingleplayerActivity.new()
 	activity.app = self
 	add_child(activity)

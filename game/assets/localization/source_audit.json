@@ -19,6 +19,7 @@
     "game/src/assets/pack_library.gd",
     "game/src/ui/settings/pack_source_selector.gd",
     "game/src/ui/settings/original_import_prompt.gd",
+    "game/src/ui/startup/first_start_setup.gd",
     "game/src/ui/startup/startup_loading.gd",
     "game/src/ui/settings/controls_binding_list.gd",
     "game/src/ui/shared/city_open_dialog.gd",

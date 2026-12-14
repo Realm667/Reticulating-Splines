@@ -10,6 +10,15 @@ static func import_assets(
 	packs_root: String,
 	categories: PackedStringArray = PackedStringArray(CATEGORIES),
 ) -> Sc2MediaImportResult:
+	return import_source(Sc2ImportSource.scan(path), packs_root, categories)
+
+
+static func import_source(
+	source: Sc2ImportSource,
+	packs_root: String,
+	categories: PackedStringArray = PackedStringArray(CATEGORIES),
+	on_category := Callable(),
+) -> Sc2MediaImportResult:
 	var result := Sc2MediaImportResult.new()
 
 	if categories.is_empty():
@@ -21,7 +30,6 @@ static func import_assets(
 			result.error = "Unknown asset type: " + category
 			return result
 
-	var source := Sc2ImportSource.scan(path)
 	result.platform = source.platform
 	result.warnings = source.warnings.duplicate()
 	result.notes = source.notes.duplicate()
@@ -53,6 +61,8 @@ static func import_assets(
 	for category in CATEGORIES:
 		if category not in categories:
 			continue
+		if on_category.is_valid():
+			on_category.call(category)
 
 		if category == "graphics":
 			var graphics := Sc2ImportGraphics.export_pack(source, stage.path_join(category), label)
