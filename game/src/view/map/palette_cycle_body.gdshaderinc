@@ -309,7 +309,11 @@ const vec3 BIOME_MOSS[7] = {
 };
 const float BIOME_EXPOSURE[7] = {0.46, 0.37, 0.25, 0.37, 0.38, 0.52, 0.32};
 
-vec3 biome_land(vec3 base, vec4 material_mask, out float stone_cover) {
+float autumn_patch_dryness(float field) {
+	return mix(AUTUMN_DRY_GRASS, 0.04 + 0.70 * smoothstep(0.49, 0.81, field), min(1.0, nature_terrain_strength * 1.7));
+}
+
+vec3 biome_land(vec3 base, vec4 material_mask, out float stone_cover, inout float autumn_dry_grass) {
 	stone_cover = 0.0;
 	if (material_mask.a <= 0.0 || (material_mask.g < 0.38 && material_mask.r < 0.5)) { return base; }
 	int palette = environment_biome - 1;
@@ -331,6 +335,9 @@ vec3 biome_land(vec3 base, vec4 material_mask, out float stone_cover) {
 			vec3 patch = ground_patch(nature_grid);
 			vec3 grain = texture(nature_ground, (floor(nature_grid * 16.0) + 0.5) / 32.0).rgb;
 			float field = dot(patch, vec3(0.65, 0.35, 0.0)) + (grain.r - 0.5) * 0.09;
+			if (environment_seasons.z > 0.0) {
+				autumn_dry_grass = autumn_patch_dryness(field);
+			}
 			float limit = BIOME_EXPOSURE[palette] + slope * 0.16;
 			float exposed = lawn ? 0.0 : 1.0 - smoothstep(limit - 0.04, limit + 0.04, field);
 			vec3 meadow = mix(turf, moss, smoothstep(0.45, 0.68, field));
@@ -349,6 +356,7 @@ vec3 biome_land(vec3 base, vec4 material_mask, out float stone_cover) {
 void fragment() {
 	bool sediment_slope = false;
 	float stone_cover = 0.0;
+	float autumn_dry_grass = AUTUMN_DRY_GRASS;
 #ifdef USE_PAGED_ATLAS
 	vec2 pixel_size = vec2(1.0 / region_atlas_edge);
 #else
@@ -404,7 +412,7 @@ void fragment() {
 			COLOR.rgb = artwork_color(COLOR.rgb);
 		}
 		if (environment_biome != 0 && !dark_underground && hazard_draw < 0.5 && fullbright_draw < 0.5 && !indexed_power_warning) {
-			COLOR.rgb = biome_land(COLOR.rgb, natural_mask, stone_cover);
+			COLOR.rgb = biome_land(COLOR.rgb, natural_mask, stone_cover, autumn_dry_grass);
 		} else if (enhanced_tree && !dark_underground) {
 			// Restore the selected artwork's dark greens after indexed palette
 			// lookup, which otherwise makes the imported greens unnaturally vivid.
@@ -423,6 +431,9 @@ void fragment() {
 			vec3 grain = texture(nature_ground, (floor(nature_grid * 16.0) + 0.5) / 32.0).rgb;
 			float field = patch.r + (grain.r - 0.5) * 0.035;
 			float dry = smoothstep(0.56, 0.70, field);
+			if (environment_seasons.z > 0.0) {
+				autumn_dry_grass = autumn_patch_dryness(field);
+			}
 			float earth = smoothstep(0.73, 0.85, field);
 			vec3 meadow = mix(vec3(0.32, 0.42, 0.23), vec3(0.43, 0.50, 0.28), smoothstep(0.22, 0.68, patch.g));
 			vec3 ground = mix(meadow, vec3(0.55, 0.49, 0.32), dry);
@@ -482,7 +493,7 @@ void fragment() {
 				}
 			}
 			COLOR.rgb = sediment_slope ? environment_ambient(cloud_shadow(COLOR.rgb, cloud_ground_grid))
-				: environment_color_emission(cloud_shadow(COLOR.rgb, cloud_ground_grid), UV, building_emission, stone_cover);
+				: environment_color_emission(cloud_shadow(COLOR.rgb, cloud_ground_grid), UV, building_emission, stone_cover, autumn_dry_grass);
 		}
 	} else if (artwork_kind > 2.5 && artwork_kind < 3.5) {
 		// an antialiased line along the edge of a tile
@@ -561,7 +572,9 @@ void fragment() {
 			// Authored waterfall frames use ANIMATION_TAG, not WATERFALL_TAG.
 			// Identify water from the shared mask so every frame gets grading.
 			vec4 natural_mask = environment_has_seasons ? environment_season_sample(center * pixel_size) : vec4(0.0);
-			if (environment_biome != 0) { COLOR.rgb = biome_land(COLOR.rgb, natural_mask, stone_cover); }
+			if (environment_biome != 0) {
+				COLOR.rgb = biome_land(COLOR.rgb, natural_mask, stone_cover, autumn_dry_grass);
+			}
 			sediment_slope = map_edge_slope(natural_mask.b, terrain_elevation);
 			if (sediment_slope) { natural_mask.b = 0.4; }
 			COLOR.a *= map_edge_coverage(natural_mask.b, terrain_elevation);
@@ -576,7 +589,7 @@ void fragment() {
 				}
 			}
 			COLOR.rgb = sediment_slope ? environment_ambient(cloud_shadow(COLOR.rgb, cloud_ground_grid))
-				: environment_color_emission(cloud_shadow(COLOR.rgb, cloud_ground_grid), center * pixel_size, building_emission, stone_cover);
+				: environment_color_emission(cloud_shadow(COLOR.rgb, cloud_ground_grid), center * pixel_size, building_emission, stone_cover, autumn_dry_grass);
 		}
 
 		if (power_warning > 0.5 && artwork_frames.x < 1.5 && palette_cycle_enabled) {

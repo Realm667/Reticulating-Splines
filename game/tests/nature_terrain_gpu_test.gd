@@ -154,6 +154,7 @@ func _check_biomes(viewport: SubViewport, material: ShaderMaterial, mask: Image,
 	material.set_shader_parameter("environment_emission", ImageTexture.create_from_image(emission))
 	material.set_shader_parameter("environment_has_emission", true)
 	var samples := {}
+	var autumn_samples := {}
 	for kind in range(1, CityBiome.Kind.size()):
 		var volcanic := kind == CityBiome.Kind.VOLCANIC
 		material.set_shader_parameter("nature_ground", exposed_texture if volcanic else CityNatureArtwork.ground_texture())
@@ -179,11 +180,15 @@ func _check_biomes(viewport: SubViewport, material: ShaderMaterial, mask: Image,
 			var result := viewport.get_texture().get_image()
 			var seasonal_ground := result.get_pixel(160, 32) if volcanic else result.get_pixel(80, 80)
 			phases[seasonal_ground.to_rgba32()] = true
+			if i == 2:
+				autumn_samples[seasonal_ground.to_rgba32()] = true
 			assert(result.get_pixel(210, 32) == day.get_pixel(210, 32))
 			if i == 2 and volcanic:
 				for x in [16, 80]:
 					assert(result.get_pixel(x, 80) == day.get_pixel(x, 80), "Autumn tinted volcanic basalt")
-				assert(result.get_pixel(160, 32).r > day.get_pixel(160, 32).r, "Lawn lost its autumn tint")
+				var lawn := result.get_pixel(160, 32)
+				assert(_color_distance(lawn, day.get_pixel(160, 32)) >= 0.02 and lawn.g > lawn.b,
+					"Lawn lost its grassy autumn tint")
 			if i == 0 and kind == CityBiome.Kind.STEPPE:
 				var summer_green := day.get_pixel(80, 80).g
 				assert(seasonal_ground.g > summer_green and seasonal_ground.g < summer_green * 1.07,
@@ -200,6 +205,7 @@ func _check_biomes(viewport: SubViewport, material: ShaderMaterial, mask: Image,
 		assert(night.get_pixel(80, 80).get_luminance() < day.get_pixel(80, 80).get_luminance())
 		assert(night.get_pixel(248, 8).r > 0.85, "Biome changed window emission")
 	assert(samples.size() == CityBiome.Kind.size() - 1)
+	assert(autumn_samples.size() == samples.size(), "Autumn collapsed different biomes into the same ground color")
 
 
 func _color_distance(a: Color, b: Color) -> float:
@@ -307,13 +313,22 @@ func _check_tiled_ground() -> void:
 			tile.material = material.duplicate()
 			tiles.add_child(tile)
 	await process_frame
-	await RenderingServer.frame_post_draw
-	var expected := viewport.get_texture().get_image()
-	whole.hide()
-	tiles.show()
-	for frame in 2:
+	for season in [Vector4(0, 1, 0, 0), Vector4(0, 0, 1, 0)]:
+		material.set_shader_parameter("environment_enabled", true)
+		material.set_shader_parameter("environment_seasons", season)
+		for tile: Sprite2D in tiles.get_children():
+			var tile_material := tile.material as ShaderMaterial
+			tile_material.set_shader_parameter("environment_enabled", true)
+			tile_material.set_shader_parameter("environment_seasons", season)
+		whole.show()
+		tiles.hide()
 		await RenderingServer.frame_post_draw
-		assert(viewport.get_texture().get_image().get_data() == expected.get_data(),
-			"Independent ground regions must not introduce rectangular brightness boundaries")
+		var expected := viewport.get_texture().get_image()
+		whole.hide()
+		tiles.show()
+		for frame in 2:
+			await RenderingServer.frame_post_draw
+			assert(viewport.get_texture().get_image().get_data() == expected.get_data(),
+				"Independent ground regions must not introduce rectangular brightness boundaries")
 	viewport.queue_free()
 	await process_frame

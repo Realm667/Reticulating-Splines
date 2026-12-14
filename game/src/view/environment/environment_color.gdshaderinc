@@ -116,16 +116,18 @@ vec3 nature_foliage_color(vec3 base, float strength) {
 	return mix(base, vec3(0.40, 0.50, 0.26), strength);
 }
 
-// Autumn ground, from dark olive through ochre to pale olive. Keep the
-// underlying slope and texture contrast beyond the three reference tones.
-vec3 autumn_ground_color(vec3 color) {
+// Autumn grass keeps a subdued green canopy with local dry straw.
+const float AUTUMN_DRY_GRASS = 0.16;
+
+vec3 autumn_ground_color(vec3 color, float dry_grass) {
 	float shade = dot(color, vec3(0.2126, 0.7152, 0.0722));
-	vec3 ground = mix(vec3(88.0, 88.0, 36.0), vec3(126.0, 102.0, 43.0), clamp((shade - 0.24) / 0.20, 0.0, 1.0));
-	ground = mix(ground, vec3(120.0, 120.0, 64.0), clamp((shade - 0.44) / 0.28, 0.0, 1.0));
-	return ground / 255.0 + vec3((shade - clamp(shade, 0.24, 0.72)) * 0.34);
+	vec3 grass = mix(vec3(71.0, 88.0, 58.0), vec3(103.0, 120.0, 77.0), clamp((shade - 0.23) / 0.21, 0.0, 1.0));
+	grass = mix(grass, vec3(132.0, 150.0, 102.0), clamp((shade - 0.44) / 0.28, 0.0, 1.0));
+	vec3 straw = vec3(166.0, 151.0, 99.0) * (0.62 + shade * 0.85);
+	return mix(grass, straw, dry_grass) / 255.0 + vec3((shade - clamp(shade, 0.23, 0.72)) * 0.34);
 }
 
-vec3 season_color(vec3 base, vec2 uv, float stone_cover) {
+vec3 season_color(vec3 base, vec2 uv, float stone_cover, float dry_grass) {
 	if (!environment_has_seasons) { return base; }
 	vec4 mask = environment_season_sample(uv);
 	float amount = clamp((mask.r + mask.g) * mask.a, 0.0, 1.0);
@@ -145,7 +147,8 @@ vec3 season_color(vec3 base, vec2 uv, float stone_cover) {
 		}
 		vec3 fall = evergreen ? c * vec3(1.12, 0.98, 0.88) : mix(c, vec3(0.80, 0.53, 0.23) * (tone + 0.43), dry ? 0.50 : 0.65);
 		if (environment_seasons.z > 0.0 && mask.r <= 0.5) {
-			fall = mix(c, autumn_ground_color(c), dry ? 0.50 : 0.65);
+			float straw = dry ? mix(dry_grass, 1.0, 0.18) : dry_grass;
+			fall = mix(c, autumn_ground_color(c, straw), dry ? 0.50 : 0.65);
 		}
 		if (environment_biome == BIOME_VOLCANIC) {
 			// Flat basalt shares the grass mask. Fade out autumn color at its edges.
@@ -165,7 +168,7 @@ vec3 season_color(vec3 base, vec2 uv, float stone_cover) {
 	vec3 autumn_foliage = mix(vec3(0.86, 0.42, 0.12), vec3(0.71, 0.57, 0.18), base.g) * (0.35 + shade);
 	vec3 autumn = autumn_foliage;
 	if (environment_seasons.z > 0.0 && mask.r < 1.0) {
-		vec3 ground = autumn_ground_color(environment_lut_linear_canvas ? lut_srgb(base) : base);
+		vec3 ground = autumn_ground_color(environment_lut_linear_canvas ? lut_srgb(base) : base, dry_grass);
 		if (environment_lut_linear_canvas) { ground = lut_linear(ground); }
 		autumn = mix(ground, autumn_foliage, mask.r);
 	}
@@ -226,7 +229,7 @@ vec3 environment_ambient(vec3 base) {
 	return environment_ambient_weather(base, 1.0);
 }
 
-vec3 environment_color_emission(vec3 base, vec2 uv, float emission_amount, float stone_cover) {
+vec3 environment_color_emission(vec3 base, vec2 uv, float emission_amount, float stone_cover, float dry_grass) {
 	if (!environment_enabled) { return base; }
 	vec4 emission = environment_has_emission ? environment_emission_sample(uv) : vec4(0.0);
 	float light = clamp(environment_night * emission_amount, 0.0, 1.0);
@@ -234,11 +237,11 @@ vec3 environment_color_emission(vec3 base, vec2 uv, float emission_amount, float
 	// Keep the underlying lit surface free of weather dimming as well; otherwise
 	// partial-strength windows and floodlights darken through the mix below.
 	float weather_amount = emission.a > 0.0 ? 1.0 - light : 1.0;
-	vec3 color = environment_ambient_weather(season_color(base, uv, stone_cover), weather_amount);
+	vec3 color = environment_ambient_weather(season_color(base, uv, stone_cover, dry_grass), weather_amount);
 	color = mix(color, emission.rgb, emission.a * light);
 	return color;
 }
 
 vec3 environment_color(vec3 base, vec2 uv) {
-	return environment_color_emission(base, uv, 1.0, 0.0);
+	return environment_color_emission(base, uv, 1.0, 0.0, AUTUMN_DRY_GRASS);
 }
