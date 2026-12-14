@@ -1180,9 +1180,33 @@ func regional() -> Dictionary:
 	return {}
 
 
+# A single click exits south. At the end of a quay the native road tool
+# may therefore ask for a bridge beyond the intended dry tile. Drag back
+# onto an existing street instead, without changing the shoreline.
+func coastal_end(p: Vector2i) -> Vector2i:
+	if tile(p) < 0 or tile(p + Vector2i.DOWN) < 0 or not city.is_water(p.x, p.y + 1):
+		return p
+	var preview := NetworkCommand.apply(CityState.copy_for_edit(city), G.ROADS, 0, p, p, -1, 0)
+	if not preview.bridge_selection_required:
+		return p
+	for axis: Vector2i in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]:
+		var q := p + axis
+		if not road_at(q) or (owner != 0 and world.owners[tile(q)] != owner):
+			continue
+		var copy := CityState.copy_for_edit(city)
+		var trial := NetworkCommand.apply(copy, G.ROADS, 0, p, q, -1, 0)
+		if trial.ok and not trial.bridge_built and not trial.stopped_early and trial.cost > 0 and p in trial.dry_points:
+			return q
+	return Vector2i(-1, -1)
+
+
 func build(group: int, tool: int, start: Vector2i, finish := Vector2i(-1, -1)) -> Dictionary:
 	if finish.x < 0:
 		finish = start
+	if group == G.ROADS and tool == CityToolIds.Roads.ROAD and start == finish:
+		finish = coastal_end(start)
+		if finish.x < 0:
+			return {}
 	var catalog := ToolCatalog.tool(group, tool)
 	if catalog == null or not ToolAvailability.is_available(city, group, tool):
 		return {}

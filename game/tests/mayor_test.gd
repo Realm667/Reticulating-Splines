@@ -179,6 +179,21 @@ func input_response(source: CityState) -> void:
 	check(not land.safe_water(coast), "retain fresh water")
 	check(not planner.clear_site(Vector2i(12, 13), 1, 1, true, true), "retain fresh water in earthworks")
 
+	# A click on a dry bank can still open the bridge picker one tile
+	# beyond it. The planned street must stop at the bank in this case.
+	var end := Vector2i(16, 15)
+	for y in range(16, 19):
+		city.set_terrain_id(16, y, 53 if y == 16 else 52 if y == 18 else 65)
+		city.set_tile_flag(16, y, Sc2TileFlags.WATER, true)
+	city.set_building_id(16, 14, CoopSession.Mayors.Planner.B.ROAD_STRAIGHT_1)
+	var click := NetworkCommand.apply(CityState.copy_for_edit(city), G.ROADS, 0, end, end, -1, 0)
+	check(click.bridge_selection_required, "bridge offered beyond bank")
+	var street := planner.build(G.ROADS, 0, end)
+	check(street.get("finish") == [16, 14] and street.get("dragged", false), "drag inland at shore")
+	check(city.building_id(16, 15) == 0, "dry run leaves bank intact")
+	var result := NetworkCommand.apply(city, G.ROADS, 0, end, end + Vector2i.UP, -1, 0)
+	check(result.ok and not result.bridge_built and planner.road_at(end) and city.is_water(16, 16), "shore remains open")
+
 
 func metropolitan_limits() -> void:
 	for size in [128, 256]:
