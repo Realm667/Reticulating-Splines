@@ -32,7 +32,7 @@ func reserve_pass() -> bool:
 			plan.pass_until = ai.day + 9000
 	if ai.day >= int(plan.get("pass_until", 0)):
 		return false
-	return city.funds() < ai.reserve() + 18000
+	return city.funds() < ai.reserve() + (14000 if plan.has("terrace") else 18000)
 
 
 func annual_return(lots: int) -> int:
@@ -45,7 +45,7 @@ func annual_return(lots: int) -> int:
 
 
 func search() -> Dictionary:
-	if ai.day < int(plan.get("valley_due", 0)) or ai.surplus < 240 or city.funds() < ai.reserve() + 17000:
+	if ai.day < int(plan.get("valley_due", 0)) or ai.surplus < 240 or city.funds() < ai.reserve() + (13500 if plan.has("terrace") else 17000):
 		return {}
 	if plan.streets.size() >= maxi(48, city.buildings.size() / 32):
 		return {}
@@ -202,7 +202,44 @@ func route(map: CityState, road: Vector2i, gate: Vector2i) -> Dictionary:
 	return {}
 
 
+# Look for a short extension to a live line before committing to a
+# separate generator and its recurring replacement cost. The new
+# street's standard crossbar supplies the other side of the road.
+func feeder(p: Vector2i) -> Dictionary:
+	if not plan.has("terrace") or ai.own.engine.power_usage_percent > 80:
+		return {}
+	var cheapest := ToolCatalog.tool(G.POWER, CityToolIds.Power.GAS).cost
+	var order := {}
+	for dir: Vector2i in DIR:
+		var end := p + Vector2i(5 if dir.x > 0 else (1 if dir.y > 0 else 0), 4)
+		for distance in range(1, 25):
+			var q := end + dir * distance
+			var i: int = ai.tile(q)
+			if i < 0 or ai.owner and ai.world.owners[i] != ai.owner:
+				break
+			if not city.tile_flags[i] & Sc2TileFlags.POWERED:
+				if city.zones[i] & 15 or city.is_water(q.x, q.y) or city.buildings[i] >= B.DEVELOPED_FIRST:
+					break
+				continue
+			var start := q - dir
+			var copy := CityState.copy_for_edit(city)
+			var line := NetworkCommand.apply(copy, G.POWER, 0, start, end, -1, 0)
+			if not line.ok or line.stopped_early or line.cost <= 0 or line.cost >= cheapest:
+				break
+			if not PowerPhase.run(copy, SimRandom.new(1)).ok or not copy.is_powered(end.x, end.y):
+				break
+			if line.cost + 1500 + ai.reserve() > city.funds():
+				break
+			cheapest = line.cost
+			order = ai.build(G.POWER, 0, start, end)
+			if order.get("kind") == "build":
+				order.limit = cheapest
+			break
+	return order
+
+
 func cancel() -> Dictionary:
+	plan.erase("feeder_attempt")
 	plan.erase("express")
 	plan.erase("outpost")
 	plan.erase("outpost_until")
@@ -239,13 +276,30 @@ func resume() -> Dictionary:
 			if not ai.clear_site(q, 1, 1):
 				return cancel()
 			return ai.build(G.ROADS, H.ROAD, q)
-	if ai.Sites.plant_tool(city.building_id(p.x, p.y)) < 0:
+	var linked := false
+	if plan.has("feeder_attempt"):
+		var copy := CityState.copy_for_edit(city)
+		if PowerPhase.run(copy, SimRandom.new(1)).ok:
+			for dx in [0, 1, 5]:
+				linked = linked or copy.is_powered(p.x + dx, p.y + 4)
+	elif ai.Sites.plant_tool(city.building_id(p.x, p.y)) < 0 and ai.clear_site(p, 4, 4):
+		var cable := feeder(p)
+		if not cable.is_empty():
+			plan.feeder_attempt = 1
+			return cable
+	if linked and ai.clear_site(p + Vector2i.RIGHT, 3, 4) and plan.has("blocks") and plan.blocks.size() < city.buildings.size() / 12:
+		var area := p + Vector2i.UP
+		plan.blocks.append([ai.tile(area), 5, 6, ai.tile(p + Vector2i(1, 4)), G.RESIDENTIAL, 1, 0, 2])
+	elif not linked and ai.Sites.plant_tool(city.building_id(p.x, p.y)) < 0:
 		if not ai.clear_site(p, 4, 4):
 			return cancel()
 		var tool := CityToolIds.Power.COAL
-		for candidate: int in [CityToolIds.Power.NUCLEAR, CityToolIds.Power.FUSION]:
-			if ToolAvailability.is_available(city, G.POWER, candidate) and ToolCatalog.tool(G.POWER, candidate).cost + ai.reserve() + 9000 <= city.funds():
-				tool = candidate
+		if plan.has("terrace") and ai.own.engine.power_usage_percent <= 80 and ToolAvailability.is_available(city, G.POWER, CityToolIds.Power.GAS):
+			tool = CityToolIds.Power.GAS
+		else:
+			for candidate: int in [CityToolIds.Power.NUCLEAR, CityToolIds.Power.FUSION]:
+				if ToolAvailability.is_available(city, G.POWER, candidate) and ToolCatalog.tool(G.POWER, candidate).cost + ai.reserve() + 9000 <= city.funds():
+					tool = candidate
 		return ai.build(G.POWER, tool, p + Vector2i.ONE)
 	if ai.tile(p) + 4 not in plan.streets:
 		plan.streets.append(ai.tile(p) + 4)
@@ -256,7 +310,7 @@ func resume() -> Dictionary:
 	plan.front = 0
 	plan.walk = 0
 	cancel()
-	plan.valley_due = ai.day + 6000
+	plan.valley_due = ai.day + (2400 if linked else (4500 if plan.has("terrace") else 6000))
 	return {}
 
 

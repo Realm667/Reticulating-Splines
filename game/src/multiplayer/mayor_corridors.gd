@@ -475,7 +475,7 @@ func construct() -> Dictionary:
 		while last < s.length and (not s.bank or last < s.length - 3) and s.lot(last + 1, 1) == s.lot(last, 1) + s.forward and ai.clear_site(s.lot(last + 1, 1), 1, 1):
 			last += 1
 		var end := s.lot(last, 2)
-		return ai.build(int(row[ZONE]), int(ai.level > 1), p.min(end), p.max(end))
+		return ai.build(int(row[ZONE]), int(ai.level > 1 or ai.developed >= 650 and plan.has("terrace")), p.min(end), p.max(end))
 	if s.bank:
 		for i in range(s.length - 3, s.length):
 			var pond := s.lot(i + 1, 2)
