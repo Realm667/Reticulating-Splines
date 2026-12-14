@@ -803,7 +803,7 @@ func terrace() -> Dictionary:
 	var attempt := clampi(int(plan.get("attempt", 0)), 0, 8)
 	var height := (20 if level == 3 else 16) - (4 if level == 3 else 2) * (attempt / 3)
 	var span := city.map_size - height - 3
-	var limit := 384 if level == 3 else 96 + 32 * level
+	var limit := 96 + 32 * level
 	plan.next = day
 	if span > 0 and cursor < limit:
 		for n in 8:
@@ -815,7 +815,7 @@ func terrace() -> Dictionary:
 				p = center + Vector2i((sample * 17 + sample / 5) % 31 - 19, (sample * 11 + sample / 7) % 31 - 15 - height / 2)
 			var score := grade_score(p, height)
 			if level == 3 and score < 100000:
-				score += valley_cost(p, height) - 3 * hinterland(p)
+				score += maxi(0, valley_cost(p, height) - 360) - 3 * hinterland(p)
 			elif owner and level == 1 and score < 100000:
 				# A cheap terrace with no further frontage cannot cover
 				# even its first generator replacement in a small town.
@@ -1410,6 +1410,8 @@ func complete(command: Dictionary, result: Dictionary) -> void:
 	if plan.has("rebuild") and command.get("group") in [G.REWARDS, G.SERVICES, G.EDUCATION, G.RECREATION, G.ROADS, G.INDUSTRIAL, G.RESIDENTIAL, G.COMMERCIAL]:
 		if command.group == G.REWARDS and command.tool in [5, 6, 7, 8]:
 			plan.reused = int(plan.get("reused", 0)) + 1
+			plan.erase("dense_kind")
+			plan.erase("group_retry")
 		plan.erase("rebuild")
 		plan.erase("retired_tower")
 		plan.erase("site_scan")

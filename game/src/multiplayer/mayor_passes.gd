@@ -75,7 +75,7 @@ static func axis(tile: int, shape: int) -> int:
 	return 0
 
 
-func route(id: int, frontage := PackedInt32Array()) -> PackedInt32Array:
+func route(id: int, frontage := PackedInt32Array(), purchase := false) -> PackedInt32Array:
 	var spur := not frontage.is_empty()
 	var queue := frontage if spur else groups[id].duplicate()
 	var parent := PackedInt32Array()
@@ -94,14 +94,14 @@ func route(id: int, frontage := PackedInt32Array()) -> PackedInt32Array:
 		var i := queue[next]
 		next += 1
 		var p: Vector2i = ai.point(i)
-		if ai.owner and ai.world.owners[i] != ai.owner:
+		if ai.owner and ai.world.owners[i] != ai.owner and (not purchase or not ai.available(i)):
 			continue
 		var mask := axis(buildings[i], terrain[i])
 		for d in 4:
 			if not mask & (1 << d):
 				continue
 			var j: int = ai.tile(p + DIR[d])
-			if j < 0 or parent[j] >= 0 or ai.owner and ai.world.owners[j] != ai.owner or j == avoid or flags[j] & Sc2TileFlags.WATER:
+			if j < 0 or parent[j] >= 0 or ai.owner and ai.world.owners[j] != ai.owner and (not purchase or not ai.available(j)) or j == avoid or flags[j] & Sc2TileFlags.WATER:
 				continue
 			if not axis(buildings[j], terrain[j]) & (1 << d):
 				continue
@@ -123,7 +123,7 @@ func route(id: int, frontage := PackedInt32Array()) -> PackedInt32Array:
 	return PackedInt32Array()
 
 
-func build(line: PackedInt32Array, spur := false) -> Dictionary:
+func build(line: PackedInt32Array, spur := false, purchase := false) -> Dictionary:
 	var last := line.size() - (1 if spur else 2)
 	if last < 1 or last > (32 if spur else 100):
 		return {}
@@ -143,7 +143,7 @@ func build(line: PackedInt32Array, spur := false) -> Dictionary:
 			plan.detour_tile = line[index + 1]
 			return {}
 		price += test.cost
-		if index == 0:
+		if index == 0 and not purchase:
 			first = ai.build(G.ROADS, H.ROAD, start, end)
 			if first.get("kind") != "build":
 				return {}
@@ -156,6 +156,20 @@ func build(line: PackedInt32Array, spur := false) -> Dictionary:
 		if not ports(copy.buildings[line[k - 1]]) & (1 << d) or not ports(copy.buildings[line[k]]) & (1 << (d ^ 2)):
 			plan.detour_tile = line[mini(k, last)]
 			return {}
+	if purchase:
+		# Buy the whole continuous strip only after the actual road
+		# tools have verified every curve, slope and crossing. Replan
+		# from the new titles on the next host decision.
+		var gap := PackedInt32Array()
+		for i in line:
+			if ai.world.owners[i] != ai.owner:
+				gap.append(i)
+		if gap.is_empty() or gap.size() > 40 or price + gap.size() * ai.world.land_price > ai.surplus:
+			return {}
+		var anchor: Vector2i = ai.point(line[0])
+		if not ai.acquire(anchor, Vector2i.ONE, price + 4000, false, gap):
+			return {}
+		return ai.purchase
 	return first
 
 
@@ -180,7 +194,10 @@ func connect_towns() -> Dictionary:
 	if ids.size() == 1:
 		return {}
 	var turn := posmod(int(plan.get("town_turn", 0)), ids.size() - 1)
-	var order := build(route(ids[turn + 1]))
+	var id: int = ids[turn + 1]
+	var order := build(route(id))
+	if order.is_empty() and ai.owner and groups[id].size() >= 12 and city.population() >= 200000:
+		order = build(route(id, PackedInt32Array(), true), false, true)
 	if not order.is_empty():
 		plan.join_towns_due = ai.day + 15
 	else:

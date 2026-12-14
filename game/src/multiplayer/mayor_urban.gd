@@ -372,6 +372,23 @@ func central_site(tool: int, sites: RefCounted) -> Dictionary:
 
 # Reassess coverage in a rotating sample of lived-in neighbourhoods.
 # Never infer that a sparse new district is served from a citywide mean.
+func fire_coverage() -> bool:
+	if ai.day >= int(plan.get("fire_survey", 0)) and not plan.get("blocks", []).is_empty():
+		var seen := 0
+		var reached := 0
+		var rows: Array = plan.blocks
+		for k in mini(48, rows.size()):
+			var row: Array = rows[(ai.day / 30 + k * 17) % rows.size()]
+			if row[4] != G.RESIDENTIAL:
+				continue
+			var p: Vector2i = ai.point(int(row[0])) + Vector2i(int(row[1]) / 2, int(row[2]) / 2)
+			seen += 1
+			reached += int(layers.local_value("XFIR", p) > 0)
+		plan.fire_survey = ai.day + 150
+		plan.fire_reach = reached * 100 / maxi(1, seen)
+	return int(plan.get("fire_reach", 0)) >= 90
+
+
 func police_need(normal: int, complaints: int) -> int:
 	if ai.day >= int(plan.get("patrol_survey", 0)) and plan.has("blocks") and not plan.blocks.is_empty():
 		var seen := 0

@@ -398,6 +398,9 @@ func locate(group: int, tool: int) -> Dictionary:
 	var bank := Vector2i.ZERO
 	var options := 0
 	var retry: bool = shore and int(plan.get("coast_kind", -1)) == key
+	# Try isolated towers first, then pairs and triples. Only after
+	# both searches may growth join larger groups on a confined map.
+	var allow_group := not needs_water or int(plan.get("group_retry", -1)) == key
 	for index in range(cursor, stop):
 		var i := posmod(first + index, count)
 		if not (city.tile_flags[i] & Sc2TileFlags.POWERED):
@@ -455,6 +458,8 @@ func locate(group: int, tool: int) -> Dictionary:
 					score -= ai.Urban.CROWDED
 				if distributed:
 					var penalty: int = urban.pressure(p, width, group, tool)
+					if not allow_group and penalty >= 3 * ai.Urban.CROWDED:
+						continue
 					if penalty >= ai.Urban.CROWDED:
 						if group in [G.SERVICES, G.EDUCATION]:
 							continue
@@ -474,7 +479,7 @@ func locate(group: int, tool: int) -> Dictionary:
 			plan.erase("coast_kind")
 			return action
 	if level_site.x >= 0 and distributed and urban.pressure(level_site, width, group, tool) >= ai.Urban.CROWDED:
-		if group in [G.SERVICES, G.EDUCATION] or plan.get("dense_kind", -1) != key:
+		if group in [G.SERVICES, G.EDUCATION] or plan.get("dense_kind", -1) != key or not allow_group and urban.pressure(level_site, width, group, tool) >= 3 * ai.Urban.CROWDED:
 			level_site = Vector2i(-1, -1)
 	if level_site.x >= 0 and (group != G.PORTS or ai.Access.new(ai).accessible(level_site, width)) and ai.day >= int(plan.get("grade_after", 0)):
 		var grade: Dictionary = ai.grade(level_site, width, link, width)
@@ -483,8 +488,10 @@ func locate(group: int, tool: int) -> Dictionary:
 				plan.site_buy = ai.tile(level_site)
 			plan.site_scan = cursor
 			return grade
-	if coast.x >= 0 and needs_water and plan.get("dense_kind", -1) != key and urban.pressure(coast, width, group, tool) >= ai.Urban.CROWDED:
-		coast = Vector2i(-1, -1)
+	if coast.x >= 0 and needs_water:
+		var pressure: int = urban.pressure(coast, width, group, tool)
+		if pressure >= ai.Urban.CROWDED and (plan.get("dense_kind", -1) != key or not allow_group and pressure >= 3 * ai.Urban.CROWDED):
+			coast = Vector2i(-1, -1)
 	if coast.x >= 0 and ai.day >= int(plan.get("grade_after", 0)):
 		var price := ToolCatalog.tool(group, tool).cost
 		var grade: Dictionary = ai.grade(coast, width, bank, width, true, price, width * width)
@@ -499,6 +506,8 @@ func locate(group: int, tool: int) -> Dictionary:
 		if separate:
 			plan.buffer_retry = key
 		if distributed and (needs_water or group == G.POWER):
+			if needs_water and plan.get("dense_kind", -1) == key:
+				plan.group_retry = key
 			plan.dense_kind = key
 		if shore:
 			plan.coast_kind = key
@@ -536,6 +545,8 @@ func suitability(p: Vector2i, width: int, group: int, tool: int) -> int:
 		return 3 * layers.local_value("XCRM", centre) - layers.local_value("XPLC", centre) + residents + roads
 	if group == G.SERVICES and tool == CityToolIds.Services.FIRE_STATION:
 		return residents + roads - layers.local_value("XFIR", centre)
+	if group == G.SERVICES and tool == CityToolIds.Services.PRISON:
+		return mini(roads, 5) * 24 - 12 * residents - layers.local_value("XVAL", centre)
 	if group == G.SERVICES and tool == CityToolIds.Services.HOSPITAL:
 		return 6 * residents + 6 * roads + layers.local_value("XPOP", centre) - 2 * layers.local_value("XPLT", centre)
 	if group == G.EDUCATION:
@@ -593,6 +604,7 @@ func place(group: int, tool: int, p: Vector2i, width: int) -> Dictionary:
 				if group == G.REWARDS and tool in [5, 6, 7, 8] and ai.Urban.new(ai).pressure(p, width, group, tool) >= ai.Urban.CROWDED:
 					plan.close_sites = int(plan.get("close_sites", 0)) + 1
 				plan.erase("dense_kind")
+				plan.erase("group_retry")
 	return action
 
 
@@ -661,6 +673,19 @@ func space_program() -> bool:
 	return city.funds() >= ai.reserve() + 500000 and ai.surplus >= 15000
 
 
+# The annual prison census releases a quarter of the inmates. At
+# steady admissions four cohorts remain. Above 79 percent occupancy
+# station coverage loses the prison bonus across the entire city.
+func custody_needed(complaints: int) -> bool:
+	var count := tiles(B.PRISON) / 16
+	if count == 0:
+		return city.population() < 1500000 and complaints > 12
+	if complaints < 12 or city.population() < 900000 or city.document.misc_u32(Sc2MiscLayout.PRISON_BONUS):
+		return false
+	var arrests := city.document.misc_u32(Sc2MiscLayout.OLD_ARRESTS)
+	return count < 3 and arrests * 4 > count * 7900
+
+
 func investment() -> Vector2i:
 	var residents := workers(1)
 	var amenities := tiles(B.BIG_PARK) / 3 + tiles(B.STADIUM) + tiles(B.ZOO) + tiles(B.MARINA) + 10
@@ -692,8 +717,14 @@ func investment() -> Vector2i:
 		if can_consolidate():
 			return Vector2i(G.POWER, P.FUSION)
 	if mature() and normal >= 10000:
+		if city.population() >= 900000 and ai.surplus >= 5000 and ai.day >= int(plan.get("prison_due", 0)) and tiles(B.PRISON):
+			var complaints := MayorApprovalPhase.complaint_weights(city)
+			if complaints.size() == 7 and custody_needed(complaints[2]) and spare_records() >= 2 + maxi(0, (4200000 - expected_population()) / 62000):
+				return Vector2i(G.SERVICES, CityToolIds.Services.PRISON)
 		if city.population() >= 500000 and ai.surplus >= 4000 and spare_records() > 10:
-			if ai.day >= int(plan.get("civic_due", 0)) and tiles(B.HOSPITAL) / 9 < maxi(1, normal / 6500):
+			var healthy := city.document.misc_u32(Sc2MiscLayout.WORKFORCE_LIFE_EXPECTANCY) >= 78
+			var patients := 9000 if healthy and city.microsim_count() < 400 else 6500
+			if ai.day >= int(plan.get("civic_due", 0)) and tiles(B.HOSPITAL) / 9 < maxi(1, normal / patients):
 				return Vector2i(G.SERVICES, CityToolIds.Services.HOSPITAL)
 			if ai.day >= int(plan.get("leisure_due", 0)) and city.funds() >= ai.reserve() + 12000:
 				if not tiles(B.ZOO):
@@ -708,7 +739,7 @@ func investment() -> Vector2i:
 			if city.document.misc_u32(Sc2MiscLayout.TREATMENT_SUFFICIENT) == 0 and tiles(B.WATER_TREATMENT) < maxi(4, ai.developed / 200) and spare_records() > 5:
 				return Vector2i(G.WATER, CityToolIds.Water.TREATMENT)
 			var issues := MayorApprovalPhase.complaint_weights(city)
-			if city.population() < 1500000 and ai.day >= int(plan.get("prison_due", 0)) and tiles(B.PRISON) == 0 and issues.size() == 7 and issues[2] > 12:
+			if ai.day >= int(plan.get("prison_due", 0)) and not tiles(B.PRISON) and issues.size() == 7 and custody_needed(issues[2]):
 				return Vector2i(G.SERVICES, CityToolIds.Services.PRISON)
 			var patrols := tiles(B.POLICE_STATION) / 9
 			var demand: int = ai.Urban.new(ai).police_need(normal, issues[2] if issues.size() == 7 else 0)
@@ -719,7 +750,8 @@ func investment() -> Vector2i:
 				demand = 0
 			if issues.size() == 7 and issues[2] > 10 and patrols < demand:
 				return Vector2i(G.SERVICES, CityToolIds.Services.POLICE_STATION)
-			if demand and tiles(B.FIRE_STATION) / 9 < normal / 6000:
+			var covered: bool = city.microsim_count() < 400 and ai.Urban.new(ai).fire_coverage()
+			if demand and tiles(B.FIRE_STATION) / 9 < normal / (9000 if covered else 6000):
 				return Vector2i(G.SERVICES, CityToolIds.Services.FIRE_STATION)
 		if plan.has("recovery") and expected_population() >= 4250000:
 			return Vector2i(-1, -1)
@@ -779,7 +811,7 @@ func invest() -> Dictionary:
 			choice = Vector2i(key / 256, key % 256)
 	if choice.x < 0:
 		return {}
-	if choice.x == G.SERVICES and spare_records() <= 4:
+	if choice.x == G.SERVICES and spare_records() <= (1 if choice.y == CityToolIds.Services.PRISON else 4):
 		plan.civic_due = ai.day + 600
 		return {}
 	if choice.x == G.REWARDS and choice.y in [5, 6, 7, 8] and spare_records() == 0:
@@ -823,6 +855,8 @@ func invest() -> Dictionary:
 		plan.invest_due = ai.day + 60
 		if choice.x == G.PORTS:
 			plan.air_due = ai.day + 1500
+		if choice.x == G.SERVICES and choice.y == CityToolIds.Services.PRISON:
+			plan.prison_due = ai.day + 5 * CityCalendar.DAYS_PER_YEAR
 	elif order.is_empty() and not plan.has("site_scan"):
 		plan.invest_due = ai.day + 90
 		if choice.x == G.PORTS:

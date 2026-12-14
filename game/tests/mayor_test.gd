@@ -703,6 +703,17 @@ func metropolitan_sites() -> void:
 	planner.developed = 3200
 	var metro := Planner.Metropolis.new(planner)
 	var urban := Planner.Urban.new(planner)
+	var sites := Planner.Sites.new(planner)
+	city.document.set_misc_u32(Sc2MiscLayout.TILE_COUNTS + B.PRISON * 4, 16)
+	city.document.set_misc_u32(Sc2MiscLayout.NORMAL_POPULATION, 110000)
+	city.document.set_misc_u32(Sc2MiscLayout.ARCOLOGY_POPULATION, 1200000)
+	city.document.set_misc_u32(Sc2MiscLayout.OLD_ARRESTS, 2500)
+	check(sites.custody_needed(18), "plan for sustained overcrowding")
+	city.document.set_misc_u32(Sc2MiscLayout.PRISON_BONUS, 1)
+	check(not sites.custody_needed(18), "retain adequate capacity")
+	city.document.set_misc_u32(Sc2MiscLayout.PRISON_BONUS, 0)
+	city.document.set_misc_u32(Sc2MiscLayout.OLD_ARRESTS, 800)
+	check(not sites.custody_needed(18), "avoid expansion for a passing spike")
 	var p := Vector2i(16, 16)
 	for x in range(16, 20):
 		for y in range(16, 20):

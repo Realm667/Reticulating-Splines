@@ -533,7 +533,9 @@ func upgrade() -> Dictionary:
 			return {}
 		if info.cost > city.funds() - ai.reserve() - 5000 or info.next_upkeep > ai.surplus * 100:
 			return {}
-		if record.tile_id == B.POLICE_STATION and (MayorApprovalPhase.complaint_weights(city)[2] < 8 or local_value("XPLC", p) >= 210):
+		# The station itself is normally saturated. Judge the streets
+		# on the edge of its reach before upgrading an existing site.
+		if record.tile_id == B.POLICE_STATION and (MayorApprovalPhase.complaint_weights(city)[2] < 8 or ai.Urban.new(ai).service_gain(p, CityToolIds.Services.POLICE_STATION) < 70):
 			return {}
 		var result := BuildingUpgrades.apply(CityState.copy_for_edit(city), p, info.identity, info.level)
 		if not result.ok:
