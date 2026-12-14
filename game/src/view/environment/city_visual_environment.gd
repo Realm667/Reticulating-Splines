@@ -23,6 +23,7 @@ var terrain_elevation := CityTerrainElevation.new()
 var edge_profile := CityEdgeProfile.new()
 var _options := {}
 var _city_id := 0
+var _calendar_season_offset := 0.0
 var weather: CityVisualWeather
 var clouds: CityVisualClouds
 var night_lighting: CityNightLighting
@@ -183,6 +184,32 @@ func _nature_projection(view_coordinates := false) -> Basis:
 	return CityVisualClouds.shader_basis(CityVisualClouds.source_to_grid(city.map_size, 0 if view_coordinates else city.compass_rotation()) * Transform2D.IDENTITY.scaled(Vector2.ONE * source_coordinate_scale) * canvas.affine_inverse())
 
 
+func _reset_city_environment(city_id: int) -> void:
+	app.map_view.layers.tree_fade.discard_other_city(city_id)
+	_city_id = city_id
+	phase = 0.5
+	season_phase = 1.0
+	_calendar_season_offset = 0.0
+	weather.reset()
+	profiles.reset()
+	clouds.reset()
+	night_lighting.reset()
+
+
+func randomize_city_start(city: CityState) -> void:
+	_reset_city_environment(city.document.get_instance_id())
+	season_phase = float(weather.random.randi_range(0, 3)) + 0.25
+	# Follow the pace of the city calendar from the visual starting season.
+	_calendar_season_offset = season_phase - _calendar_season(city)
+	var options := app.preferences.visual_enhancements
+	var opening_season := int(options.season_fixed) if options.season_mode == 2 else int(season_phase)
+	weather.start_city_front(city, opening_season)
+
+
+static func _calendar_season(city: CityState) -> float:
+	return float(city.age_in_days() % CityCalendar.DAYS_PER_YEAR) / CityCalendar.DAYS_PER_YEAR * 4.0 - 2.0 / 3.0
+
+
 func process(delta: float) -> void:
 	if app.map_view == null:
 		return
@@ -194,14 +221,7 @@ func process(delta: float) -> void:
 	# lighting or presentation clocks. Saved city settings remain unchanged.
 	var active := surface_active and not app.tool_state.landscape_editor
 	if city != null and city.document.get_instance_id() != _city_id:
-		app.map_view.layers.tree_fade.discard_other_city(city.document.get_instance_id())
-		_city_id = city.document.get_instance_id()
-		phase = 0.5
-		season_phase = 1.0
-		weather.reset()
-		profiles.reset()
-		clouds.reset()
-		night_lighting.reset()
+		_reset_city_environment(city.document.get_instance_id())
 	var saved_options := app.preferences.visual_enhancements
 	var remote := app.coop.active() and not app.coop.session.hosting
 	if remote and remote_weather.get("options") is Dictionary:
@@ -235,7 +255,7 @@ func process(delta: float) -> void:
 		season_phase = fposmod(season_phase + elapsed * factor * 4.0 / float(options.season_seconds), 4.0)
 	var season := season_phase
 	if options.season_mode == 0 and city != null:
-		season = fposmod(float(city.age_in_days() % CityCalendar.DAYS_PER_YEAR) / CityCalendar.DAYS_PER_YEAR * 4.0 - 2.0 / 3.0, 4.0)
+		season = fposmod(_calendar_season(city) + _calendar_season_offset, 4.0)
 	elif options.season_mode == 2:
 		season = float(options.season_fixed)
 	weather.remote_kind = int(remote_weather.get("kind", -1)) if remote else -1

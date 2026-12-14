@@ -17,7 +17,7 @@ func _init(application: CityApplication) -> void:
 
 func activate_document(
 	document: Sc2File, loaded_scenario: ScenarioState = null, status_text := "", loaded_from_file := false,
-	content_snapshot := PackedByteArray()
+	content_snapshot := PackedByteArray(), randomize_opening_atmosphere := false
 ) -> bool:
 	var loaded_city := CityModel.from_document(document)
 
@@ -172,6 +172,8 @@ func activate_document(
 	app.interface.refresh_details()
 	app.status_label.theme_type_variation = ""
 	app.status_label.text = status_text if not status_text.is_empty() else "City ready."
+	if randomize_opening_atmosphere and not terrain_draft and not app.coop.session.active:
+		app.visual_environment.randomize_city_start(loaded_city)
 	app.map_render.refresh_map()
 	app.debug_tools.on_city_activated()
 	if app.knowledge != null:

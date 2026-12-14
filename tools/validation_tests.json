@@ -411,6 +411,15 @@
     "lane": "product"
   },
   {
+    "id": "legacy_city_atmosphere_test",
+    "script": "tests/legacy_city_atmosphere_test.gd",
+    "domain": "rendering",
+    "lane": "product",
+    "requires": [
+      "ext/graphics/pack.json"
+    ]
+  },
+  {
     "id": "nature_landscape_test",
     "script": "tests/nature_landscape_test.gd",
     "domain": "rendering",

@@ -7,6 +7,8 @@ const LIGHT_RAIN_AMOUNT := 0.28
 const PARTICLES := preload("res://src/view/environment/weather_particles.gdshader")
 const TINTS := [Color.WHITE, Color(0.86, 0.9, 0.96), Color(0.7, 0.77, 0.86),
 	Color(0.59, 0.67, 0.79), Color(0.63, 0.7, 0.82), Color(0.93, 0.96, 1.0), Color(0.81, 0.87, 0.95)]
+const WARM_FRONTS: Array[Kind] = [Kind.SUNNY, Kind.SUNNY, Kind.LIGHT_RAIN, Kind.HEAVY_RAIN, Kind.RAIN_STORM, Kind.DRY_STORM]
+const WINTER_FRONTS: Array[Kind] = [Kind.SUNNY, Kind.SUNNY, Kind.LIGHT_SNOW, Kind.LIGHT_SNOW, Kind.HEAVY_SNOW]
 
 var app: CityApplication
 var random := RandomNumberGenerator.new()
@@ -36,6 +38,10 @@ var remote_clock := -1.0
 var _preview_signature: Array = []
 var hurricane_strength := 0.0
 var hurricane_clock := 0.0
+var uses_opening_front := false
+var _opening_end_day := -1
+var _opening_game_weather := -1
+var _opening_kind := Kind.SUNNY
 
 
 func _init(application: CityApplication) -> void:
@@ -75,35 +81,57 @@ func reset() -> void:
 	_preview_signature.clear()
 	hurricane_strength = 0.0
 	hurricane_clock = 0.0
+	uses_opening_front = false
+	_opening_end_day = -1
+
+
+func start_city_front(city: CityState, season: int) -> void:
+	var day := city.age_in_days()
+	# The simulated weather takes over when its trend changes or a new month begins.
+	_opening_end_day = day + CityCalendar.DAYS_PER_MONTH - day % CityCalendar.DAYS_PER_MONTH
+	_opening_game_weather = city.weather_type()
+	_opening_kind = _random_front(season)
+
+
+func _random_front(season: int) -> Kind:
+	var choices := WINTER_FRONTS if season == 3 else WARM_FRONTS
+	return choices[random.randi_range(0, choices.size() - 1)]
 
 
 func process(delta: float, phase_elapsed: float, active: bool, season: float, paused := false, motion_scale := 1.0) -> void:
 	var options := app.preferences.visual_enhancements
 	var enabled: bool = active and options.weather_enabled
+	uses_opening_front = false
 	if not remote_state.is_empty():
 		_process_remote(delta, enabled, paused, motion_scale)
 		return
 	var snow_allowed: bool = remote_kind >= 0 or options.weather_mode == 2 or int(fposmod(season, 4.0)) == 3
 	if enabled:
+		var city := app.document_state.city
+		var game_weather := city.weather_type()
+		if _opening_end_day >= 0 and (city.age_in_days() >= _opening_end_day or game_weather != _opening_game_weather):
+			_opening_end_day = -1
 		if options.weather_mode != last_mode:
 			last_mode = options.weather_mode
 			last_game_weather = -1
 			interval = float(options.weather_seconds)
+			if options.weather_mode == 1 and _opening_end_day >= 0:
+				selected_kind = _opening_kind
+				interval = 0.0
 		if remote_kind >= 0:
 			selected_kind = remote_kind as Kind
 		elif options.weather_mode == 0:
-			var game_weather := app.document_state.city.weather_type()
-			if game_weather != last_game_weather:
+			uses_opening_front = _opening_end_day >= 0
+			if uses_opening_front:
+				selected_kind = _opening_kind
+			elif game_weather != last_game_weather:
 				last_game_weather = game_weather
 				selected_kind = from_game(game_weather, random.randf() < 0.5)
 		elif options.weather_mode == 1:
 			interval += phase_elapsed if not paused else 0.0
 			if not paused and interval >= float(options.weather_seconds):
 				interval = fposmod(interval, float(options.weather_seconds))
-				var choices := [Kind.SUNNY, Kind.SUNNY, Kind.LIGHT_RAIN, Kind.HEAVY_RAIN, Kind.RAIN_STORM, Kind.DRY_STORM]
-				if int(season) == 3:
-					choices = [Kind.SUNNY, Kind.SUNNY, Kind.LIGHT_SNOW, Kind.LIGHT_SNOW, Kind.HEAVY_SNOW]
-				selected_kind = choices[random.randi_range(0, choices.size() - 1)]
+				selected_kind = _random_front(int(season))
 		else:
 			selected_kind = int(options.weather_fixed) as Kind
 		kind = selected_kind

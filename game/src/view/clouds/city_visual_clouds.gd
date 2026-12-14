@@ -114,7 +114,9 @@ func process(delta: float, phase_elapsed: float, motion_elapsed: float, active: 
 	var base_density := float(options.get("cloud_density", 0.4))
 	var fog_density := float(options.get("fog_density", 1.0))
 	var target_density := base_density
-	var game_weather := (city.weather_type() if options.weather_mode == 0 else -1) if options.weather_enabled else -2
+	var game_weather := -2
+	if options.weather_enabled:
+		game_weather = city.weather_type() if options.weather_mode == 0 and not app.visual_environment.weather.uses_opening_front else -1
 	var kind := weather_kind if options.weather_enabled else CityVisualWeather.Kind.SUNNY
 	# Keep the outgoing rain/snow front covered until its last visible drops.
 	if kind == CityVisualWeather.Kind.SUNNY and options.weather_enabled:

@@ -528,7 +528,8 @@ func _activate_read_city(read: ReadCity) -> void:
 	var document := read.document
 	if not read.classic_source.is_empty() and not _save_classic_import(read):
 		return
-	if not app.city_session.activate_document(document, read.scenario, read.status, true, read.snapshot):
+	var legacy_import := not document.is_sc2x() or not document.sc2x_converted_from.is_empty() or not read.classic_source.is_empty()
+	if not app.city_session.activate_document(document, read.scenario, read.status, true, read.snapshot, legacy_import):
 		return
 	if read.scenario != null:
 		app.reports.achievements.register_scenario(document, app.asset_state.reference_root.path_join("SCENARIO"))
