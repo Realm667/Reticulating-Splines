@@ -20,7 +20,7 @@ func _init(planner: RefCounted) -> void:
 
 # On a single-step slope the cheap directional brush may accomplish the
 # same job as levelling. Count the spill area as well as the brush area.
-func earthworks(start: Vector2i, path: Array[Vector2i], area: Rect2i) -> Dictionary:
+func earthworks(start: Vector2i, path: Array[Vector2i], area: Rect2i, shore := false) -> Dictionary:
 	var height := city.land_altitude(start.x, start.y)
 	var low := 0
 	var high := 0
@@ -51,7 +51,10 @@ func earthworks(start: Vector2i, path: Array[Vector2i], area: Rect2i) -> Diction
 		var changed := CoopWorld.changed_tiles(city.document, copy.document)
 		var pay := preview.cost
 		for i in changed:
-			if not ai.safe_to_grade(i) or ai.owner and not ai.available(i):
+			if ai.owner and not ai.available(i):
+				usable = false
+				break
+			if not ai.safe_to_grade(i) and (not shore or not safe_water(i)):
 				usable = false
 				break
 			if ai.owner and ai.world.owners[i] != ai.owner:
@@ -60,6 +63,19 @@ func earthworks(start: Vector2i, path: Array[Vector2i], area: Rect2i) -> Diction
 			expense = pay
 			best = {"method": method, "start": anchor, "cost": preview.cost, "changed": changed}
 	return best
+
+
+func safe_water(i: int) -> bool:
+	var p: Vector2i = ai.point(i)
+	if not city.is_water(p.x, p.y) or not city.tile_flags[i] & Sc2TileFlags.SALT_WATER:
+		return false
+	if city.buildings[i] or city.zones[i] & 15 or city.underground[i]:
+		return false
+	for x in range(maxi(0, p.x - 2), mini(city.map_size, p.x + 3)):
+		for y in range(maxi(0, p.y - 2), mini(city.map_size, p.y + 3)):
+			if city.building_id(x, y) in [B.CRANE, B.PIER, B.WATER_PUMP, B.DESALINIZATION, B.MARINA]:
+				return false
+	return true
 
 
 func review() -> Dictionary:

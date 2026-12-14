@@ -157,6 +157,14 @@ func input_response(source: CityState) -> void:
 	check(planner.pump_yield(p) == 10, "adjacent fresh water improves dry supply")
 	city.set_tile_flag(12, 13, Sc2TileFlags.SALT_WATER, true)
 	check(planner.pump_yield(p) == 0, "salt water needs desalination")
+	var land := CoopSession.Mayors.Planner.Land.new(planner)
+	var coast := city.index_of(12, 13)
+	check(not land.safe_water(coast), "protect pump intake")
+	city.set_building_id(p.x, p.y, 0)
+	check(land.safe_water(coast), "allow open salt shore preview")
+	city.set_tile_flag(12, 13, Sc2TileFlags.SALT_WATER, false)
+	check(not land.safe_water(coast), "retain fresh water")
+	check(not planner.clear_site(Vector2i(12, 13), 1, 1, true, true), "retain fresh water in earthworks")
 
 
 func metropolitan_limits() -> void:
@@ -185,6 +193,10 @@ func metropolitan_limits() -> void:
 		check(CoopSession.Mayors.Planner.valid(renewal, size), "campus can resume")
 		renewal.new_kind += 1
 		check(not CoopSession.Mayors.Planner.valid(renewal, size), "unknown campus rejected")
+		renewal.new_kind = 256 * CityToolIds.Group.INDUSTRIAL + 1
+		check(not CoopSession.Mayors.Planner.valid(renewal, size), "protect utility from rezoning")
+		renewal.previous = CityToolIds.Group.COMMERCIAL
+		check(CoopSession.Mayors.Planner.valid(JSON.parse_string(JSON.stringify(renewal)), size), "surplus shop conversion resumes")
 		renewal.new_kind = 0
 		check(not CoopSession.Mayors.Planner.valid(renewal, size), "unrelated demolition rejected")
 		var line := {"line_a": 5 * size + 8, "line_b": 5 * size + 22, "line_until": 42, "line_side": -1}

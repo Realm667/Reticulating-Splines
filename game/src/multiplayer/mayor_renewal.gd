@@ -166,7 +166,7 @@ func prepare(group: int, tool: int) -> Dictionary:
 
 func replace(p: Vector2i, group: int, tool: int, old: int) -> Dictionary:
 	var entry := ToolCatalog.tool(group, tool)
-	var width := 3 if group == G.INDUSTRIAL else entry.area
+	var width := 4 if old == G.POWER else (3 if group == G.INDUSTRIAL else entry.area)
 	var path: Array[Vector2i] = []
 	for x in range(p.x, p.x + width):
 		for y in range(p.y, p.y + width):
@@ -175,7 +175,7 @@ func replace(p: Vector2i, group: int, tool: int, old: int) -> Dictionary:
 	# Independent scratch generator for cosmetic rubble. No sampling
 	# of future city draws and no use of those draws for site selection.
 	var edit := DemolishCommand.apply_path(copy, G.BULLDOZER, 0, path, SimRandom.new(1))
-	var pointer := p + Vector2i.ONE * ((width - 1) / 2)
+	var pointer := p + Vector2i.ONE * ((entry.area - 1) / 2) if group != G.INDUSTRIAL else p
 	if not edit.ok or city.funds() < ai.reserve() + entry.cost + edit.cost + 1500:
 		return {}
 	if group == G.INDUSTRIAL:
@@ -319,6 +319,44 @@ func retire(tool: int) -> Dictionary:
 
 # Current prices in ordinance_snapshot are annualized in units of 75.
 # Do not lock in future spending based on an exceptional treasury balance.
+# If no more large facilities fit in the city's operating register,
+# reuse a redundant thermal footprint for a park. A park takes no
+# operating slot, so a later patrol or clinic can serve the district.
+func green_site(sites: RefCounted) -> Dictionary:
+	if city.population() < 4120000 or ai.day < int(plan.get("green_due", 0)):
+		return {}
+	if ai.surplus < 8000 or city.funds() < ai.reserve() + 40000 or ai.own.engine.power_usage_percent > 78:
+		return {}
+	plan.green_due = ai.day + 75
+	if sites.spare_records() > 5 or sites.tiles(B.FUSION_POWER) < 16:
+		return {}
+	var issues := MayorApprovalPhase.complaint_weights(city)
+	if issues.size() != 7 or issues[1] + issues[2] < 34:
+		return {}
+	var count := city.microsim_count()
+	for index in count:
+		var id := posmod(int(plan.get("green_walk", 0)) + index, count)
+		var record := city.microsim(id)
+		if record == null or record.tile_id not in [B.GAS_POWER, B.COAL_POWER, B.OIL_POWER] or record.stat_0 < 5:
+			continue
+		var plant := city.microsim_site(id)
+		if plant == null or plant.tiles != 16:
+			continue
+		var p := Vector2i(plant.x, plant.y)
+		if p == ai.origin or local_value("XPLT", p) < 15 or not sites.live_edge(p, 3, true):
+			continue
+		plan.green_walk = (id + 1) % count
+		var order := replace(p, G.RECREATION, CityToolIds.Recreation.BIG_PARK, G.POWER)
+		if order.get("group") == G.BULLDOZER:
+			plan.green_due = ai.day + 600
+			plan.supply_check = ai.day + 75
+			plan.supply_before = ai.own.engine.power_usage_percent
+			plan.smoke_before = local_value("XPLT", p)
+			plan.review_site = ai.tile(p)
+		return order
+	return {}
+
+
 func policy() -> Dictionary:
 	if ai.day < int(plan.get("policy_due", 0)):
 		return {}

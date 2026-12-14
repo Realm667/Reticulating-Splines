@@ -375,7 +375,7 @@ func free_strip(a: Vector2i, b: Vector2i) -> bool:
 	return ai.clear_site(a.min(b), absi(a.x - b.x) + 1, absi(a.y - b.y) + 1)
 
 
-func evaluate(area: Rect2i, allow_slope := false, needs_street := false) -> Vector2i:
+func evaluate(area: Rect2i, allow_slope := false, needs_street := false, shore := false) -> Vector2i:
 	var corners := rim(area)
 	var feed := -1
 	var shared := 0
@@ -396,7 +396,7 @@ func evaluate(area: Rect2i, allow_slope := false, needs_street := false) -> Vect
 				shared += 1
 				if ai.wire(city.buildings[id]) and p == a:
 					return Vector2i(-1, -1)
-			elif not ai.clear_site(p, 1, 1, allow_slope):
+			elif not ai.clear_site(p, 1, 1, allow_slope, shore):
 				return Vector2i(-1, -1)
 			var source := p + outward
 			if p != a and city.is_powered(source.x, source.y) and not ai.road_at(source) and ai.feed_possible(p):
@@ -545,6 +545,9 @@ func branch(rush: bool) -> Dictionary:
 	var width := 5 + (turn / 4)
 	var checked := 0
 	var cheapest := 300
+	var shore: bool = ai.developed > 3800 and city.funds() >= ai.reserve() + 45000 and ai.day >= int(plan.get("fill_due", 0))
+	var reclaim := false
+	var anchor := Vector2i.ZERO
 	var chosen := Rect2i()
 	var feed := -1
 	var grade := false
@@ -555,7 +558,7 @@ func branch(rush: bool) -> Dictionary:
 		var p: Vector2i = ai.point(i)
 		for dir: Vector2i in DIRECTIONS:
 			var start := p + dir
-			if not ai.clear_site(start, 1, 1, true) or not ai.feed_possible(start):
+			if not ai.clear_site(start, 1, 1, true, shore) or not ai.feed_possible(start):
 				continue
 			var axis := Vector2i(absi(dir.y), absi(dir.x))
 			for offset in range(1, width):
@@ -565,9 +568,9 @@ func branch(rush: bool) -> Dictionary:
 				if area.position.x < 2 or area.position.y < 2 or area.end.x + 1 >= city.map_size or area.end.y + 1 >= city.map_size:
 					continue
 				var inside := area.grow(-1)
-				if not ai.clear_site(inside.position, inside.size.x, inside.size.y, true):
+				if not ai.clear_site(inside.position, inside.size.x, inside.size.y, true, shore):
 					continue
-				var evaluation := evaluate(area, true)
+				var evaluation := evaluate(area, true, false, shore)
 				if evaluation.y < 0:
 					continue
 				var corners := rim(area)
@@ -603,15 +606,19 @@ func branch(rush: bool) -> Dictionary:
 				var height := city.land_altitude(p.x, p.y)
 				var work := 0
 				var slope := false
+				var sea := false
 				for x in range(area.position.x, area.end.x):
 					for y in range(area.position.y, area.end.y):
 						work += absi(city.land_altitude(x, y) - height)
 						slope = slope or city.terrain[x * city.map_size + y] != 0
+						sea = sea or city.is_water(x, y)
 				var cost := (work * 25 + 20 * (width + length) + 10 * inside.get_area()) / inside.get_area()
 				if not link.is_empty():
 					cost += 15 * int(link[2])
 				if cost < cheapest:
 					cut = link
+					reclaim = sea
+					anchor = p
 					cheapest = cost
 					feed = evaluation.y
 					chosen = area
@@ -628,7 +635,9 @@ func branch(rush: bool) -> Dictionary:
 		return {}
 	var order := {}
 	if grade:
-		order = ai.grade(chosen.position, chosen.size.y, ai.point(feed), chosen.size.x)
+		order = ai.grade(chosen.position, chosen.size.y, anchor if reclaim else ai.point(feed), chosen.size.x, reclaim)
+		if reclaim and order.get("kind") == "build":
+			plan.fill_due = ai.day + 200
 	elif ai.owner:
 		if not ai.acquire(chosen.position, chosen.size, 1200):
 			return {}

@@ -257,6 +257,10 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 				order = Transit.new(self).next()
 				if not order.is_empty():
 					return order
+			if city.population() >= 4120000:
+				order = Renewal.new(self).green_site(sites)
+				if not order.is_empty():
+					return order
 			if developed >= 2200:
 				order = Renewal.new(self).rebalance()
 				if not order.is_empty():
@@ -356,6 +360,10 @@ func finance(annual: bool) -> Dictionary:
 		plan.recovery_budget = day + 4500
 	var save := goal == "wealth" and behind
 	var tax := 12 if crisis and city.funds() < 700 else (9 if crisis else (9 + level if save else 7))
+	if not crisis and city.population() < 5000 and day >= 6000 and renewal > 0 and city.funds() < renewal + 1800:
+		# Cover the remaining instalments before a small town loses
+		# its only plant. A late bond can cost more than all taxes.
+		tax = 9 if city.funds() < renewal + 700 else 8
 	if not crisis and renewal > city.funds() and city.population() < 2000:
 		tax = 10
 	if behind and (goal == "population" or goal == "timed_score" and time_left >= 75) and not crisis and city.funds() > RESERVE[level] * 2:
@@ -458,7 +466,7 @@ func tile(p: Vector2i) -> int:
 	return city.index_of(p.x, p.y)
 
 
-func clear_site(p: Vector2i, width: int, height: int, allow_slope := false) -> bool:
+func clear_site(p: Vector2i, width: int, height: int, allow_slope := false, shore := false) -> bool:
 	if p.x < 1 or p.y < 1 or p.x + width >= city.map_size or p.y + height >= city.map_size:
 		return false
 	for x in range(p.x, p.x + width):
@@ -466,7 +474,7 @@ func clear_site(p: Vector2i, width: int, height: int, allow_slope := false) -> b
 			var i := x * city.map_size + y
 			if owner != 0 and not available(i):
 				return false
-			if (not allow_slope and city.terrain[i] != 0) or city.tile_flags[i] & Sc2TileFlags.WATER or city.buildings[i] >= B.SMALL_PARK or city.buildings[i] == B.RADIOACTIVE_WASTE or city.zones[i] & 15:
+			if (not allow_slope and city.terrain[i] != 0) or (city.tile_flags[i] & Sc2TileFlags.WATER and (not shore or not city.tile_flags[i] & Sc2TileFlags.SALT_WATER)) or city.buildings[i] >= B.SMALL_PARK or city.buildings[i] == B.RADIOACTIVE_WASTE or city.zones[i] & 15:
 				return false
 	return true
 
@@ -478,13 +486,13 @@ func available(index: int) -> bool:
 func shared_radius() -> int:
 	# Leave more than a single corridor for a large city. The founding
 	# parcel can reach inland via the same legal paid strip as the player.
-	if city.map_size >= 128 and level > 1:
+	if city.map_size >= 128:
 		# Only one seat may plan per host tick. In a crowded lobby,
 		# secure an adjacent lot before distant choices go stale.
 		if world.actors.size() > 2:
 			return 3 * level + 2
 		return 8 * level
-	return 3 * level
+	return maxi(5, 3 * level)
 
 
 func hinterland(p: Vector2i) -> int:
@@ -532,11 +540,11 @@ func locate_shared() -> bool:
 				score += 18 * level
 			# A cheap start at the edge can block the main road later.
 			# Value contiguous building land beyond both ends of the road.
-			for row in range(1, [0, 0, 5, 6][level] + 1):
+			for row in range(1, [0, 2, 5, 6][level] + 1):
 				if not clear_site(p - Vector2i(0, 4 * row), 8, 4):
 					break
 				score += 13 * level
-			if city.map_size >= 128 and level > 1:
+			if city.map_size >= 128 or level == 3:
 				score += hinterland(p) * level
 			score -= radius
 			if score > quality and acquire(p, Vector2i(8, 8), 5000, true):
@@ -689,6 +697,10 @@ func terrace() -> Dictionary:
 			if owner != 0:
 				p = center + Vector2i((sample * 17 + sample / 5) % 31 - 19, (sample * 11 + sample / 7) % 31 - 15 - height / 2)
 			var score := grade_score(p, height)
+			if owner and level == 1 and score < 100000:
+				# A cheap terrace with no further frontage cannot cover
+				# even its first generator replacement in a small town.
+				score -= 3 * hinterland(p)
 			if score < int(plan.get("slope", 100000)):
 				plan.slope = score
 				plan.terrace = tile(p)
@@ -741,7 +753,7 @@ func safe_to_grade(i: int) -> bool:
 	return city.buildings[i] < B.SMALL_PARK and (city.zones[i] & 15) == 0 and city.underground[i] == 0 and (city.tile_flags[i] & Sc2TileFlags.WATER) == 0
 
 
-func grade(p: Vector2i, height: int, link := Vector2i(-1, -1), width := 8) -> Dictionary:
+func grade(p: Vector2i, height: int, link := Vector2i(-1, -1), width := 8, shore := false) -> Dictionary:
 	var founding := link.x < 0
 	if p.x < 2 or p.y < 2 or p.x + width + 1 >= city.map_size or p.y + height + 1 >= city.map_size:
 		return {}
@@ -769,7 +781,7 @@ func grade(p: Vector2i, height: int, link := Vector2i(-1, -1), width := 8) -> Di
 				path.append(Vector2i(x, y))
 	if path.is_empty() or path.size() > 256:
 		return {}
-	var preview := Land.new(self).earthworks(start, path, Rect2i(p, Vector2i(width, height)))
+	var preview := Land.new(self).earthworks(start, path, Rect2i(p, Vector2i(width, height)), shore)
 	var investment := 6500 if founding else 1200
 	if preview.is_empty() or preview.cost + investment + reserve() > city.funds():
 		return {}
@@ -782,11 +794,27 @@ func grade(p: Vector2i, height: int, link := Vector2i(-1, -1), width := 8) -> Di
 		var lots := maxi(1, (width - 2) * (height - 2))
 		var return_per_lot := clampi(surplus * 100 / developed, 30, 200)
 		ceiling = maxi(ceiling, mini(city.funds() / 3, lots * return_per_lot * 3))
+	if shore:
+		var area := maxi(1, (width - 2) * (height - 2))
+		var hookup := 20 * (width + height) + area * 10 + 140
+		var land := (width + 2) * (height + 2) * int(world.land_price) if owner else 0
+		var quote: int = (preview.cost + hookup + land) * 12 / 10
+		# Existing services cover part of the additional frontage. Charge
+		# half the current overhead per occupied tile, plus a 20% overrun.
+		var report := BudgetReport.capture(city, BudgetPhase.funding_values(city), false)
+		var gross := report.estimated[0] + report.estimated[1] + report.estimated[2]
+		var annual := mini(gross, (gross + surplus) / 2) * area / maxi(developed, 1)
+		if quote > annual * 250 or quote > city.funds() / 8:
+			return {}
+		ceiling = maxi(ceiling, quote)
+		plan.fill_cost = quote
+		plan.fill_lots = area
+		plan.fill_return = annual
 	if not founding and preview.cost > ceiling:
 		return {}
 	var changed: PackedInt32Array = preview.changed
 	if owner != 0:
-		if not acquire(p - Vector2i.ONE, Vector2i(width + 2, height + 2), investment + preview.cost, founding, changed):
+		if not acquire(p - Vector2i.ONE, Vector2i(width + 2, height + 2), investment + preview.cost, founding or shore, changed):
 			return {}
 		if not purchase.is_empty():
 			return purchase
