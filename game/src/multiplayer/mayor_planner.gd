@@ -3,6 +3,8 @@ extends RefCounted
 ## each turn. The checkpoint stores sites and deadlines, never pending edits.
 @warning_ignore_start("integer_division")
 
+const Gateways = preload("res://src/multiplayer/mayor_gateways.gd")
+const Urban = preload("res://src/multiplayer/mayor_urban.gd")
 const Land = preload("res://src/multiplayer/mayor_land.gd")
 const Resources = preload("res://src/multiplayer/mayor_resources.gd")
 const Frontier = preload("res://src/multiplayer/mayor_frontier.gd")
@@ -83,6 +85,20 @@ static func valid(value: Variant, size: int) -> bool:
 			return false
 	if value.has("satellite") and (not CoopWorld.whole_number(value.satellite, 0, size * size - 1) or not value.get("streets") is Array or not value.streets.any(func(index: Variant) -> bool: return (index is float or index is int) and int(index) == int(value.satellite) + 4)):
 		return false
+	if value.has("main_from") != value.has("main_to"):
+		return false
+	if value.has("main_from"):
+		if not CoopWorld.whole_number(value.main_from, 0, size * size - 1) or not CoopWorld.whole_number(value.get("main_to"), 0, size * size - 1):
+			return false
+		if not value.has("blocks") or value.blocks.is_empty():
+			return false
+		var a := Vector2i(int(value.main_from) / size, int(value.main_from) % size)
+		var b := Vector2i(int(value.main_to) / size, int(value.main_to) % size)
+		var row: Array = value.blocks.back()
+		if row[Districts.USE] != G.WATER or row[Districts.FEED] != value.main_to or row[Districts.FINISHED]:
+			return false
+		if (a.x != b.x and a.y != b.y) or (a - b).length_squared() > 36:
+			return false
 	if value.has("spur"):
 		if not CoopWorld.whole_number(value.spur, 0, size * size - 1) or not CoopWorld.whole_number(value.get("tip"), 0, size * size - 1):
 			return false
@@ -202,6 +218,8 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 			return Access.new(self).close_gap(point(index), false)
 	if plan.has("outpost"):
 		return Frontier.new(self).resume()
+	if plan.has("main_from"):
+		return Urban.new(self).connect_intake()
 	if plan.has("passage"):
 		return Districts.new(self).complete_passage()
 	if plan.has("spur"):
@@ -510,8 +528,9 @@ func tile(p: Vector2i) -> int:
 	return city.index_of(p.x, p.y)
 
 
-func clear_site(p: Vector2i, width: int, height: int, allow_slope := false, shore := false) -> bool:
-	if p.x < 1 or p.y < 1 or p.x + width >= city.map_size or p.y + height >= city.map_size:
+func clear_site(p: Vector2i, width: int, height: int, allow_slope := false, shore := false, boundary := false) -> bool:
+	var inset := 0 if boundary else 1
+	if p.x < inset or p.y < inset or p.x + width > city.map_size - inset or p.y + height > city.map_size - inset:
 		return false
 	for x in range(p.x, p.x + width):
 		for y in range(p.y, p.y + height):

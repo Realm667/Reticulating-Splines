@@ -237,9 +237,17 @@ func grow(rush: bool) -> Dictionary:
 		if ai.owner != 0:
 			demand += clampi(ai.zones.x + ai.zones.y + ai.zones.z - ai.developed, 0, 15 * level)
 		if ai.reliable_water < demand and ai.developed >= 45:
+			if ai.developed >= 85:
+				var intake: Dictionary = ai.Urban.new(ai).intake()
+				if not intake.is_empty():
+					return intake
 			group = G.WATER
 		var dense := int(level == 3 or rush or ai.developed > 60 or (level == 2 and (group == G.COMMERCIAL or plan.has("terrace"))))
-		blocks.append([ai.tile(best.position), best.size.x, best.size.y, feed, group, dense, 0, 0])
+		ai.Urban.new(ai).district(best.grow(-1), group)
+		# A pump does not require road access. Reuse an existing street
+		# crossing when possible, but only install the utility feed here.
+		var frontage := int(group == G.WATER and ai.developed >= 85)
+		blocks.append([ai.tile(best.position), best.size.x, best.size.y, feed, group, dense, 0, frontage])
 		plan.blocks = blocks
 		plan.walk = 0
 		plan.front = 0
@@ -349,9 +357,12 @@ func outskirts(rush: bool) -> Dictionary:
 								return ai.purchase
 						var group: int = ai.zone_type(rush)
 						if ai.reliable_water < ai.developed + 60 and depth >= 2 and area.get_area() >= 6:
+							var intake: Dictionary = ai.Urban.new(ai).intake()
+							if not intake.is_empty():
+								return intake
 							group = G.WATER
 						blocks.append([ai.tile(area.position - Vector2i.ONE), area.size.x + 2, area.size.y + 2,
-							ai.tile(p), group, int(level > 1 or rush), 0, 1])
+							ai.tile(p), group, int(level > 1 or rush or ai.developed >= 650), 0, 1])
 						plan.erase("full")
 						return repair()
 				p += step
@@ -418,7 +429,13 @@ func fill(row: Array) -> Dictionary:
 		return waterworks(row, area)
 	var service: int = ai.service_needed()
 	if service >= 0 and area.size.x >= 3 and area.size.y >= 3 and ai.clear_site(area.position, 3, 3):
-		return ai.build(G.SERVICES if service < 3 else G.EDUCATION, service % 3, area.position + Vector2i.ONE)
+		var group := G.SERVICES if service < 3 else G.EDUCATION
+		if ai.Urban.new(ai).pressure(area.position, 3, group, service % 3) < ai.Urban.CROWDED:
+			return ai.build(group, service % 3, area.position + Vector2i.ONE)
+	if row[USE] == G.RESIDENTIAL and ai.developed >= 90 and ai.surplus >= 150 and city.funds() >= ai.reserve() + 750:
+		var corner := area.end - Vector2i.ONE
+		if ai.clear_site(corner, 1, 1) and ai.Urban.new(ai).park_value(corner) > 10:
+			return ai.build(G.RECREATION, CityToolIds.Recreation.SMALL_PARK, corner)
 	for x in range(area.position.x, area.end.x):
 		for y in range(area.position.y, area.end.y):
 			var p := Vector2i(x, y)
@@ -656,7 +673,7 @@ func branch(rush: bool) -> Dictionary:
 			plan.branch_turn = turn
 			plan.branch_due = ai.day
 		return order
-	blocks.append([ai.tile(chosen.position), chosen.size.x, chosen.size.y, feed, ai.zone_type(rush), int(level > 1 or rush), 0, 0])
+	blocks.append([ai.tile(chosen.position), chosen.size.x, chosen.size.y, feed, ai.zone_type(rush), int(level > 1 or rush or ai.developed >= 650), 0, 0])
 	plan.erase("full")
 	plan.erase("hub_scan")
 	plan.walk = 0
@@ -853,7 +870,7 @@ func gap(rush: bool) -> Dictionary:
 			plan.gap_walk = cursor
 			plan.gap_due = ai.day
 			return ai.purchase
-	var row := [ai.tile(best.position - Vector2i.ONE), best.size.x + 2, best.size.y + 2, feed, group, int(level > 1 or rush), 0, 2]
+	var row := [ai.tile(best.position - Vector2i.ONE), best.size.x + 2, best.size.y + 2, feed, group, int(level > 1 or rush or ai.developed >= 650), 0, 2]
 	var action := fill(row)
 	if action.get("kind") == "build":
 		blocks.append(row)

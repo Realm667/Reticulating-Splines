@@ -193,6 +193,11 @@ func locate(group: int, tool: int) -> Dictionary:
 			plan.erase("expo")
 	var stop := mini(count, cursor + SLICE)
 	var first: int = int(plan.origin) - 5 * city.map_size
+	var urban: RefCounted = ai.Urban.new(ai)
+	var distributed: bool = needs_water or group == G.SERVICES or group == G.EDUCATION or (group == G.POWER and ai.Urban.plant_limit(tool) > 0)
+	if distributed:
+		# Change the starting district after each successful project.
+		first += int(plan.get("district_shift", 0))
 	var best := Vector2i(-1, -1)
 	var quality := -1000000
 	var seen := {}
@@ -254,6 +259,18 @@ func locate(group: int, tool: int) -> Dictionary:
 				if group == G.PORTS and not ai.Access.new(ai).accessible(p, width):
 					continue
 				var score := suitability(p, width, group, tool)
+				if distributed:
+					var penalty: int = urban.pressure(p, width, group, tool)
+					if penalty >= ai.Urban.CROWDED:
+						if group in [G.SERVICES, G.EDUCATION]:
+							continue
+						if plan.get("dense_kind", -1) != key and (group != G.POWER or ai.own.engine.power_usage_percent < 97):
+							continue
+					score -= penalty
+					if needs_water:
+						score += urban.centre_score(p)
+					elif group == G.SERVICES:
+						score += urban.service_gain(p + Vector2i.ONE, tool)
 				if score > quality:
 					quality = score
 					best = p
@@ -262,6 +279,9 @@ func locate(group: int, tool: int) -> Dictionary:
 		if not action.is_empty():
 			plan.erase("coast_kind")
 			return action
+	if level_site.x >= 0 and distributed and urban.pressure(level_site, width, group, tool) >= ai.Urban.CROWDED:
+		if group in [G.SERVICES, G.EDUCATION] or plan.get("dense_kind", -1) != key:
+			level_site = Vector2i(-1, -1)
 	if level_site.x >= 0 and (group != G.PORTS or ai.Access.new(ai).accessible(level_site, width)) and ai.day >= int(plan.get("grade_after", 0)):
 		var grade: Dictionary = ai.grade(level_site, width, link, width)
 		if not grade.is_empty():
@@ -280,6 +300,8 @@ func locate(group: int, tool: int) -> Dictionary:
 				plan.erase("coast_kind")
 			return grade
 	if stop == count:
+		if distributed and (needs_water or group == G.POWER):
+			plan.dense_kind = key
 		if shore:
 			plan.coast_kind = key
 		plan.slope_turn = (turn + 1) % 40
@@ -323,7 +345,11 @@ func suitability(p: Vector2i, width: int, group: int, tool: int) -> int:
 	if group == G.REWARDS and tool >= CityToolIds.Rewards.PLYMOUTH and tool < ExpandedRules.FIRST_TOOL:
 		return roads * 30 + layers.local_value("XPLC", centre) - layers.local_value("XPLT", centre) - layers.local_value("XCRM", centre)
 	if group == G.PORTS:
-		return roads * 4 - residents * 6
+		var yard: bool = ai.clear_site(p, 10, 10)
+		var room := 300 if yard else (150 if ai.clear_site(p, 8, 8) else 0)
+		return roads * 4 - residents * 6 + room
+	if group == G.RECREATION and tool == CityToolIds.Recreation.BIG_PARK:
+		return ai.Urban.new(ai).greenway(p, width) + residents * 3 + roads
 	if group == G.POWER:
 		return -residents * 12 - roads
 	return residents + roads * 2 - city.traffic_density(p.x, p.y) / 8
@@ -358,6 +384,10 @@ func place(group: int, tool: int, p: Vector2i, width: int) -> Dictionary:
 		plan.site_buy = ai.tile(p)
 	elif action.get("kind") == "build":
 		plan.erase("site_scan")
+		if group in [G.POWER, G.REWARDS, G.SERVICES, G.EDUCATION]:
+			plan.district_shift = (ai.tile(p) - int(plan.origin) + city.map_size * (city.map_size / 3)) % city.buildings.size()
+			if plan.get("dense_kind", -1) == group * 256 + tool:
+				plan.erase("dense_kind")
 	return action
 
 
@@ -476,7 +506,7 @@ func investment() -> Vector2i:
 			if city.population() < 1500000 and ai.day >= int(plan.get("prison_due", 0)) and tiles(B.PRISON) == 0 and issues.size() == 7 and issues[2] > 12:
 				return Vector2i(G.SERVICES, CityToolIds.Services.PRISON)
 			var patrols := tiles(B.POLICE_STATION) / 9
-			var demand := normal / 3000 + mini(100, city.population() / 52000 + maxi(0, int(plan.get("safety_trend", 0))))
+			var demand: int = ai.Urban.new(ai).police_need(normal, issues[2] if issues.size() == 7 else 0)
 			var spares := spare_records()
 			if city.microsim_count() >= 400 and ai.level == 3 and not plan.has("recovery") and ExpandedRules.enabled(city.document):
 				demand = mini(demand, 105)
@@ -555,6 +585,10 @@ func invest() -> Dictionary:
 		if choice.x == G.PORTS and ai.surplus > 0 and city.funds() >= ai.reserve():
 			ai.reason = "wait"
 		return {}
+	if choice.x == G.REWARDS and choice.y in [5, 6, 7, 8]:
+		var centre: Dictionary = ai.Urban.new(ai).central_site(choice.y, self)
+		if not centre.is_empty():
+			return centre
 	if choice.x == G.REWARDS and choice.y >= 5 and choice.y <= 8 and tiles(B.FUSION_POWER) > 0:
 		var rebuild: Dictionary = ai.Renewal.new(ai).retire(choice.y)
 		if not rebuild.is_empty():
@@ -752,6 +786,10 @@ func water_reserve() -> Dictionary:
 		var source: Dictionary = ai.Resources.new(ai).coastal(false)
 		if not source.is_empty():
 			return source
+	if not scanning and plan.get("blocks", []).size() < maxi(64, city.buildings.size() / 12):
+		var intake: Dictionary = ai.Urban.new(ai).intake()
+		if not intake.is_empty():
+			return intake
 	var order := locate(G.WATER, CityToolIds.Water.PUMP)
 	if order.is_empty() and not plan.has("site_scan"):
 		plan.bank_due = ai.day + 300

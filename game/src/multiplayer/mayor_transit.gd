@@ -291,10 +291,10 @@ func freeway(a: Vector2i, b: Vector2i, side: int) -> Dictionary:
 # Use gaps in the street frontage for local service. A park goes near
 # uncovered homes. Bus sites also need a live grid and a usable street.
 func infill(sites: RefCounted) -> Dictionary:
-	if ai.day < int(plan.get("local_due", 0)) or city.population() < 150000 or city.funds() < ai.reserve() + 4000:
+	if ai.day < int(plan.get("local_due", 0)) or city.population() < 6000 or city.funds() < ai.reserve() + 2000:
 		return {}
 	var parks: bool = sites.tiles(B.SMALL_PARK) < mini(120, ai.zones.x / 16)
-	var buses: bool = sites.tiles(B.BUS_DEPOT) / 4 < mini(70, ai.zones.x / 40) and ToolAvailability.is_available(city, G.ROADS, H.BUS_DEPOT)
+	var buses: bool = city.population() >= 150000 and sites.tiles(B.BUS_DEPOT) / 4 < mini(70, ai.zones.x / 40) and ToolAvailability.is_available(city, G.ROADS, H.BUS_DEPOT)
 	if not parks and not buses:
 		plan.local_due = ai.day + 1500
 		return {}

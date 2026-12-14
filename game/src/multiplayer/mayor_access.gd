@@ -29,6 +29,16 @@ func check(sites: RefCounted) -> Dictionary:
 		var dock := port()
 		if not dock.is_empty():
 			return dock
+	var gateway: RefCounted = ai.Gateways.new(ai)
+	var project: Dictionary = gateway.enlarge(sites)
+	if not project.is_empty():
+		return project
+	project = gateway.outlets(sites)
+	if not project.is_empty():
+		return project
+	project = gateway.edge_lots()
+	if not project.is_empty():
+		return project
 	if ai.day >= int(plan.get("access_due", 0)) and (sites.tiles(B.RUNWAY) or sites.tiles(B.CRANE) or ai.developed >= 600):
 		return approach()
 	return {}
@@ -374,7 +384,7 @@ func quay(p: Vector2i, dir: Vector2i) -> Dictionary:
 		return ai.build(G.ROADS, 0, road[0], road[1])
 	if a != p:
 		return ai.build(G.POWER, 0, b, a)
-	return ai.build(G.PORTS, P.SEAPORT, p)
+	return ai.Gateways.new(ai).berth(p, dir)
 
 
 func port_road(map: CityState, p: Vector2i, sea: Vector2i) -> Array:

@@ -82,6 +82,7 @@ func prepare(group: int, tool: int) -> Dictionary:
 	var corner := Vector2i(-1, -1)
 	var old := 0
 	var districts := D.new(ai)
+	var urban: RefCounted = ai.Urban.new(ai)
 	for index in range(cursor, end):
 		var row: Array = blocks[index]
 		if row[D.USE] == G.WATER or not row[D.FINISHED]:
@@ -120,6 +121,15 @@ func prepare(group: int, tool: int) -> Dictionary:
 		# Prefer low-value, underused or polluting sites. Keep dense
 		# employment and housing next to the busiest transit corridors.
 		var score := 1100 - value - 2 * people + pollution - city.traffic_density(centre.x, centre.y)
+		if group in [G.SERVICES, G.EDUCATION]:
+			var pressure: int = urban.pressure(start, width, group, tool)
+			if pressure >= ai.Urban.CROWDED:
+				continue
+			score -= pressure
+			if group == G.SERVICES:
+				score += urban.service_gain(centre, tool)
+		elif group == G.REWARDS and tool in [5, 6, 7, 8]:
+			score += urban.centre_score(start) - urban.pressure(start, width, group, tool) / 5
 		if group == G.INDUSTRIAL:
 			var commercial := true
 			for x in range(start.x, start.x + width):
@@ -464,7 +474,7 @@ func policy() -> Dictionary:
 # One site per inspection. Use the actual extension rules, including
 # construction in progress, and retain the old service during the work.
 func upgrade() -> Dictionary:
-	if city.population() < 2200000 or not ExpandedRules.enabled(city.document) or ai.day < int(plan.get("upgrade_due", 0)):
+	if city.population() < 750000 or not ExpandedRules.enabled(city.document) or ai.day < int(plan.get("upgrade_due", 0)):
 		return {}
 	plan.upgrade_due = ai.day + 25
 	if ai.surplus < 4000 or city.funds() < ai.reserve() + 10000:
@@ -501,7 +511,7 @@ func upgrade() -> Dictionary:
 			return {}
 		if info.cost > city.funds() - ai.reserve() - 5000 or info.next_upkeep > ai.surplus * 100:
 			return {}
-		if record.tile_id == B.POLICE_STATION and MayorApprovalPhase.complaint_weights(city)[2] < 8:
+		if record.tile_id == B.POLICE_STATION and (MayorApprovalPhase.complaint_weights(city)[2] < 8 or local_value("XPLC", p) >= 210):
 			return {}
 		var result := BuildingUpgrades.apply(CityState.copy_for_edit(city), p, info.identity, info.level)
 		if not result.ok:

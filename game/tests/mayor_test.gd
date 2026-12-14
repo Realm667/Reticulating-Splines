@@ -89,6 +89,7 @@ func run() -> void:
 	check(last >= days and own.error.is_empty(), "advancement " + own.error)
 	if args.is_empty():
 		input_response(own.city)
+		neighbourhoods(own.city)
 		plant_search(own.city)
 		isolated_plant(own.city)
 	session.stop()
@@ -330,6 +331,60 @@ func input_response(source: CityState) -> void:
 	check(city.building_id(16, 15) == 0, "dry run leaves bank intact")
 	var result := NetworkCommand.apply(city, G.ROADS, 0, end, end + Vector2i.UP, -1, 0)
 	check(result.ok and not result.bridge_built and planner.road_at(end) and city.is_water(16, 16), "shore remains open")
+
+
+func neighbourhoods(source: CityState) -> void:
+	const Planner = CoopSession.Mayors.Planner
+	const G = CityToolIds.Group
+	const P = CityToolIds.Power
+	const B = Planner.B
+	var planner := Planner.new()
+	planner.city = CityState.copy_for_edit(source)
+	planner.level = 2
+	planner.plan = {"blocks": [], "origin": planner.city.index_of(16, 16), "streets": [planner.city.index_of(16, 20)]}
+	var city := planner.city
+	city.set_funds(20000)
+	var urban := Planner.Urban.new(planner)
+	var access := Planner.Gateways.new(planner)
+	for x in range(0, 40):
+		for y in range(10, 34):
+			city.set_building_id(x, y, 0)
+			city.set_zone_id(x, y, 0)
+			city.set_terrain_id(x, y, 0)
+			city.set_tile_flag(x, y, Sc2TileFlags.WATER, false)
+	var p := Vector2i(16, 16)
+	check(urban.centre_score(p) > urban.centre_score(Vector2i(1, 16)), "prefer a central tower site")
+	var central := urban.centre_score(p)
+	city.set_building_id(21, 17, B.RAIL_STATION)
+	check(urban.centre_score(p) > central, "prefer a station near the tower")
+	city.set_building_id(21, 17, B.SMALL_PARK)
+	for y in range(13, 20):
+		city.set_zone_id(20, y, 1)
+	check(urban.park_value(p) < 0, "avoid duplicate pocket parks")
+	city.set_building_id(21, 17, 0)
+	check(urban.park_value(p) >= 7, "find homes without a park")
+	city.set_building_id(15, 16, B.POLICE_STATION)
+	check(urban.pressure(p, 3, G.SERVICES, CityToolIds.Services.POLICE_STATION) >= urban.CROWDED, "separate police sites")
+	check(urban.pressure(p, 3, G.SERVICES, CityToolIds.Services.FIRE_STATION) == 0, "allow a combined emergency centre")
+	for x in range(4, 16):
+		for y in range(16, 20):
+			city.set_building_id(x, y, B.GAS_POWER)
+	check(urban.pressure(p, 4, G.POWER, P.GAS) >= urban.CROWDED, "detect a row of three gas plants")
+	check(urban.pressure(p, 4, G.POWER, P.WIND) == 0 and urban.plant_limit(P.HYDRO) == 0, "allow wind farms and dams")
+	check(Planner.Gateways.target(true, 0) == 36 and Planner.Gateways.target(true, 1000000) == 100, "airport growth")
+	check(Planner.Gateways.target(false, 0) == 16 and Planner.Gateways.target(false, 100000) == 32, "port growth")
+	var quay := access.berth(Vector2i(28, 17), Vector2i.UP)
+	check(quay.get("start") == [23, 17] and quay.get("finish") == [28, 20], "reserve a working wharf")
+	check(planner.clear_site(Vector2i(0, 12), 1, 3, false, false, true), "allow boundary lots")
+	check(not planner.clear_site(Vector2i(-1, 12), 1, 3, false, false, true), "stay inside boundary")
+	planner.plan.main_from = city.index_of(28, 22)
+	planner.plan.main_to = city.index_of(28, 25)
+	planner.plan.blocks.append([city.index_of(25, 25), 7, 5, planner.plan.main_to, G.WATER, 1, 0, 1])
+	check(Planner.valid(JSON.parse_string(JSON.stringify(planner.plan)), city.map_size), "restore pump main")
+	planner.plan.main_from += city.map_size
+	check(not Planner.valid(planner.plan, city.map_size), "reject diagonal main")
+	planner.plan.erase("main_from")
+	check(not Planner.valid(planner.plan, city.map_size), "reject incomplete main")
 
 
 func metropolitan_limits() -> void:
