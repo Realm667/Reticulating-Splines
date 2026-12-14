@@ -84,9 +84,30 @@ func open(document: Sc2File) -> bool:
 
 
 func advance(delta: float) -> void:
+	advance_city(delta)
+
+
+# A region and a shared map also track edits to this municipality.
+# Compute the structural delta once and apply the two revision numbers
+# separately. The simulation and all pending interactions run as usual.
+func advance_city(delta: float) -> PackedInt32Array:
 	if controller.speed == GameSpeedController.Speed.PAUSED:
-		return
-	var before := city.document.duplicate_document(true)
+		return PackedInt32Array()
+	var before := structural_copy(city.document)
+	var previous := revision
+	var policy := policy_revision
+	var issue := error
+	var updated := advance_tick(delta)
+	if not updated and previous == revision and policy == policy_revision and issue == error:
+		return PackedInt32Array()
+	var changes := structural_changes(before, city.document)
+	if updated:
+		for tile in changes:
+			tile_versions[tile] = revision
+	return changes
+
+
+func advance_tick(delta: float) -> bool:
 	var previous_age := city.age_in_days()
 	# Continue annual accounting using existing funding while the mayor edits.
 	# This does not enable Auto-Budget or change the single-player controller.
@@ -95,7 +116,7 @@ func advance(delta: float) -> void:
 		capture_newspaper(settled)
 		if not settled.ok:
 			error = settled.error
-			return
+			return false
 		policy_revision += 1
 		revision += 1
 	if engine.pending_interaction == "military_proposal":
@@ -112,7 +133,7 @@ func advance(delta: float) -> void:
 		capture_newspaper(completed)
 		if not completed.ok:
 			error = completed.error
-			return
+			return false
 		revision += 1
 		policy_revision += 1
 	elif engine.pending_interaction == "military_notice":
@@ -120,7 +141,7 @@ func advance(delta: float) -> void:
 		capture_newspaper(completed)
 		if not completed.ok:
 			error = completed.error
-			return
+			return false
 		revision += 1
 		policy_revision += 1
 	controller.terminal_blocked = false
@@ -128,8 +149,7 @@ func advance(delta: float) -> void:
 	# barrier must also apply here, before advance_time can run the next one.
 	if day_barrier >= 0 and city.age_in_days() >= day_barrier and engine.active_disaster_type == 0:
 		undo_document = null
-		mark_changes(before, city.document)
-		return
+		return true
 	var pending := engine.pending_interaction
 	var blocked := controller.interaction_blocked
 	var result := controller.advance_time(minf(delta, 0.25) * 1000.0, Time.get_ticks_msec())
@@ -138,13 +158,14 @@ func advance(delta: float) -> void:
 	if not result.ok:
 		error = result.error
 		controller.set_speed(GameSpeedController.Speed.PAUSED)
-	if result.base_ticks > 0 or not result.day_results.is_empty() or not result.launch_results.is_empty() or not grown.is_empty():
+	var updated := result.base_ticks > 0 or not result.day_results.is_empty() or not result.launch_results.is_empty() or not grown.is_empty()
+	if updated:
 		revision += 1
 		undo_document = null
 		prune_dispatch()
-		mark_changes(before, city.document)
 	if pending != engine.pending_interaction or blocked != controller.interaction_blocked:
 		policy_revision += 1
+	return updated
 
 
 func capture_newspaper(result: SimulationTickResult) -> void:
@@ -472,9 +493,25 @@ func mark_changes(before: Sc2File, after: Sc2File) -> void:
 
 
 static func changed_tiles(before: Sc2File, after: Sc2File) -> PackedInt32Array:
+	var payloads: Dictionary[String, PackedByteArray] = {}
+	for id: String in STRUCTURAL:
+		payloads[id] = before.find_chunk(id).decoded_payload
+	return structural_changes(payloads, after)
+
+
+# Keep a private copy of the six mutable map layers. Labels, metadata,
+# budget history and the other save chunks do not affect tile versions.
+static func structural_copy(document: Sc2File) -> Dictionary[String, PackedByteArray]:
+	var payloads: Dictionary[String, PackedByteArray] = {}
+	for id: String in STRUCTURAL:
+		payloads[id] = document.find_chunk(id).decoded_payload.duplicate()
+	return payloads
+
+
+static func structural_changes(before: Dictionary[String, PackedByteArray], after: Sc2File) -> PackedInt32Array:
 	var changed: Dictionary[int, bool] = {}
 	for id: String in STRUCTURAL:
-		var old := before.find_chunk(id).decoded_payload
+		var old := before[id]
 		var current := after.find_chunk(id).decoded_payload
 		if old == current:
 			continue
@@ -486,7 +523,7 @@ static func changed_tiles(before: Sc2File, after: Sc2File) -> PackedInt32Array:
 			for index in range(block, end):
 				if old[index] != current[index]:
 					# SC2X overlays store the low and high bytes in separate planes.
-					var tile: int = index % (before.map_size * before.map_size) if id == "XTXT" else index / stride
+					var tile: int = index % (after.map_size * after.map_size) if id == "XTXT" else index / stride
 					changed[tile] = true
 	return PackedInt32Array(changed.keys())
 

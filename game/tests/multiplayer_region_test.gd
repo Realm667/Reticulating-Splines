@@ -20,6 +20,7 @@ func run() -> void:
 	var world := RegionWorld.new()
 	check(world.open(Sc2xDocument.create_empty(32, "Region test").document), "open region")
 	check(world.add_player(a).is_empty() and world.add_player(b).is_empty(), "independent region cities")
+	structural_snapshot(world.municipalities[a].city.document)
 	var build := {"kind": "build", "group": 9, "tool": 0, "start": [5, 5], "finish": [5, 5], "path": [[5, 5]], "dragged": false}
 	check(command(world, a, build.duplicate(true)).ok, "region does not require land purchase")
 	check(world.municipalities[b].city.zones[5 * 32 + 5] == 0, "building does not leak into neighbour")
@@ -63,6 +64,29 @@ func run() -> void:
 	land_allowance()
 	print("Multiplayer region checks: %d failures" % failures)
 	quit(1 if failures else 0)
+
+func structural_snapshot(source: Sc2File) -> void:
+	var doc := source.duplicate_document(true)
+	var before := CoopWorld.structural_copy(doc)
+	doc.set_misc_u32(Sc2MiscLayout.BONDS, 1)
+	check(CoopWorld.structural_changes(before, doc).is_empty(), "budget changes do not invalidate lots")
+	var cells := doc.map_size * doc.map_size
+	var overlays := doc.find_chunk("XTXT")
+	overlays.decoded_payload.resize(cells * 2)
+	before = CoopWorld.structural_copy(doc)
+	var ordinary := doc.duplicate_document(true)
+	doc.find_chunk("ALTM").decoded_payload[23] ^= 1
+	doc.find_chunk("XTER").decoded_payload[11] ^= 1
+	doc.find_chunk("XBLD").decoded_payload[101] ^= 1
+	doc.find_chunk("XZON").decoded_payload[301] ^= 1
+	doc.find_chunk("XUND").decoded_payload[599] ^= 1
+	overlays.decoded_payload[670] ^= 1
+	overlays.decoded_payload[cells + 811] ^= 1
+	var changes := CoopWorld.structural_changes(before, doc)
+	check(changes == PackedInt32Array([11, 101, 301, 599, 670, 811]), "each structural tile once, including high overlays")
+	check(changes == CoopWorld.changed_tiles(ordinary, doc), "same changes as a full document copy")
+	check(CoopWorld.structural_changes(before, ordinary).is_empty(), "preserve pre-tick data")
+
 
 func land_allowance() -> void:
 	var world := SharedWorld.new()

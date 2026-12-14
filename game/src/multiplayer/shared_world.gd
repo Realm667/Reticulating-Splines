@@ -121,11 +121,10 @@ func advance(delta: float) -> void:
 		var before := child.revision
 		var before_policy := child.policy_revision
 		var before_error := child.error
-		var before_document := child.city.document.duplicate_document(true)
 		child.tree_growth_enabled = false # Grow the composed physical map once below.
-		child.advance(delta)
+		var changes := child.advance_city(delta)
 		if child.revision != before:
-			for tile: int in changed_tiles(before_document, child.city.document):
+			for tile: int in changes:
 				tile_versions[tile] = revision + 1
 		# Decisions and errors must invalidate the shared snapshot even when the
 		# simulation produced no map edit during this advance.

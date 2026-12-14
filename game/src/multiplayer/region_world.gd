@@ -287,14 +287,13 @@ func advance(delta: float) -> void:
 		var previous := child.revision
 		var previous_policy := child.policy_revision
 		var previous_error := child.error
-		var before := child.city.document.duplicate_document(true)
 		child.tree_growth_enabled = tree_growth_enabled
 		var old_target := child.controller.pause_at_day
 		var old_speed := child.controller.speed
 		if barrier >= 0:
 			child.day_barrier = barrier
 			child.controller.pause_at_day = mini(old_target, barrier) if old_target >= 0 else barrier
-		child.advance(delta)
+		var changes := child.advance_city(delta)
 		if barrier >= 0:
 			child.day_barrier = -1
 			# Only undo our own temporary stop. A genuine simulation error or an
@@ -304,7 +303,7 @@ func advance(delta: float) -> void:
 			child.controller.pause_at_day = old_target
 		if child.revision != previous or child.policy_revision != previous_policy or child.error != previous_error:
 			revision += 1
-			mark_changed(actor, before)
+			mark_region_tiles(actor, changes)
 	city = municipalities[host_actor].city
 	engine = municipalities[host_actor].engine
 	controller = municipalities[host_actor].controller
@@ -329,8 +328,12 @@ func minimum_day() -> int:
 	return day
 
 func mark_changed(actor: String, before: Sc2File) -> void:
+	mark_region_tiles(actor, changed_tiles(before, municipalities[actor].city.document))
+
+
+func mark_region_tiles(actor: String, changes: PackedInt32Array) -> void:
 	var versions: PackedInt64Array = region_versions[actor]
-	for tile: int in changed_tiles(before, municipalities[actor].city.document):
+	for tile: int in changes:
 		versions[tile] = revision
 	region_versions[actor] = versions
 
