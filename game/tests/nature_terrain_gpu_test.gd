@@ -110,8 +110,10 @@ func _run() -> void:
 	var autumn_pine := seasons[2].get_pixel(32, 32)
 	var autumn_oak := seasons[2].get_pixel(96, 32)
 	var autumn_birch := seasons[2].get_pixel(160, 32)
+	var autumn_ground := seasons[2].get_pixel(128, 80)
 	assert(autumn_pine.g > autumn_pine.r, "Evergreen became autumn foliage")
 	assert(autumn_oak.r > autumn_oak.g and autumn_birch.g > autumn_oak.g, "Broadleaf autumn species lost their colors")
+	assert(autumn_ground.g >= autumn_ground.r * 0.80, "Autumn soil shifted from olive and ochre to red-brown")
 	assert(seasons[3].get_pixel(128, 80).get_luminance() > summer.get_pixel(128, 80).get_luminance(), "Winter ground did not receive snow shading")
 	# Reference pixels captured before the foliage contrast correction. Snow
 	# and autumn broadleaves must retain their approved colors, while spring

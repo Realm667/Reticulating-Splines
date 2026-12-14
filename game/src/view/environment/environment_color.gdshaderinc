@@ -116,6 +116,15 @@ vec3 nature_foliage_color(vec3 base, float strength) {
 	return mix(base, vec3(0.40, 0.50, 0.26), strength);
 }
 
+// Autumn ground, from dark olive through ochre to pale olive. Keep the
+// underlying slope and texture contrast beyond the three reference tones.
+vec3 autumn_ground_color(vec3 color) {
+	float shade = dot(color, vec3(0.2126, 0.7152, 0.0722));
+	vec3 ground = mix(vec3(88.0, 88.0, 36.0), vec3(126.0, 102.0, 43.0), clamp((shade - 0.24) / 0.20, 0.0, 1.0));
+	ground = mix(ground, vec3(120.0, 120.0, 64.0), clamp((shade - 0.44) / 0.28, 0.0, 1.0));
+	return ground / 255.0 + vec3((shade - clamp(shade, 0.24, 0.72)) * 0.34);
+}
+
 vec3 season_color(vec3 base, vec2 uv, float stone_cover) {
 	if (!environment_has_seasons) { return base; }
 	vec4 mask = environment_season_sample(uv);
@@ -135,6 +144,9 @@ vec3 season_color(vec3 base, vec2 uv, float stone_cover) {
 			fresh = mix(c, fresh, 0.35);
 		}
 		vec3 fall = evergreen ? c * vec3(1.12, 0.98, 0.88) : mix(c, vec3(0.80, 0.53, 0.23) * (tone + 0.43), dry ? 0.50 : 0.65);
+		if (environment_seasons.z > 0.0 && mask.r <= 0.5) {
+			fall = mix(c, autumn_ground_color(c), dry ? 0.50 : 0.65);
+		}
 		if (environment_biome == BIOME_VOLCANIC) {
 			// Flat basalt shares the grass mask. Fade out autumn color at its edges.
 			fall = mix(fall, c, smoothstep(0.2, 0.8, stone_cover));
@@ -150,7 +162,13 @@ vec3 season_color(vec3 base, vec2 uv, float stone_cover) {
 	}
 	float shade = dot(base, vec3(0.2126, 0.7152, 0.0722));
 	vec3 spring = mix(vec3(0.49, 0.59, 0.29), vec3(0.34, 0.72, 0.16), mask.r) * (0.35 + shade);
-	vec3 autumn = mix(vec3(0.65, 0.43, 0.23), mix(vec3(0.86, 0.42, 0.12), vec3(0.71, 0.57, 0.18), base.g), mask.r) * (0.35 + shade);
+	vec3 autumn_foliage = mix(vec3(0.86, 0.42, 0.12), vec3(0.71, 0.57, 0.18), base.g) * (0.35 + shade);
+	vec3 autumn = autumn_foliage;
+	if (environment_seasons.z > 0.0 && mask.r < 1.0) {
+		vec3 ground = autumn_ground_color(environment_lut_linear_canvas ? lut_srgb(base) : base);
+		if (environment_lut_linear_canvas) { ground = lut_linear(ground); }
+		autumn = mix(ground, autumn_foliage, mask.r);
+	}
 	vec3 winter = vec3(0.86, 0.92, 0.97) * (0.56 + shade * 0.55);
 	vec3 summer = base;
 	// Authored nature foliage stores species in green below the ground range.
