@@ -27,6 +27,7 @@ var day: int
 var origin: Vector2i
 var goal: String
 var behind := false
+var wealth_gap := 0
 var time_left := 0
 var surplus := 0
 var renewal := 0
@@ -156,6 +157,8 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 		time_left = maxi(0, session.goal.duration_days - session.goal.elapsed_days)
 	if goal != "endless":
 		var score := session.goal.world_value(world, actor, session.loans)
+		if goal == "wealth":
+			wealth_gap = maxi(0, session.goal.target - score)
 		for other: String in world.actors:
 			if other != actor and session.members[other].get("ranked", true) and session.goal.world_value(world, other, session.loans) > score:
 				behind = true
@@ -228,6 +231,11 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 		if day >= int(plan.recovery_budget):
 			plan.erase("recovery_budget")
 		elif own.engine.power_usage_percent >= 85 and city.funds() < reserve() + 4500:
+			return {}
+	if bank_surplus(city.population()) and not plan.has("line_a"):
+		var active_route: bool = plan.has("routes") and not plan.routes.is_empty() and not plan.routes.back()[Corridors.DONE]
+		var active_block: bool = plan.has("blocks") and not plan.blocks.is_empty() and not plan.blocks.back()[Districts.FINISHED]
+		if not active_route and not active_block:
 			return {}
 	if developed > 75 and plan.has("blocks") and not plan.blocks.is_empty() and plan.blocks.back()[Districts.FINISHED]:
 		if not plan.has("routes") or plan.routes.is_empty() or plan.routes.back()[Corridors.DONE]:
@@ -335,6 +343,17 @@ func replacement_fund() -> int:
 	return saving
 
 
+# Running an expensive surplus on a handful of homes can freeze a
+# wealth race forever. Establish a tax base first. Weigh new projects
+# against years to the actual target, allowing for plant replacement.
+func bank_surplus(population: int) -> bool:
+	if goal != "wealth" or surplus <= 0:
+		return false
+	if wealth_gap == 0:
+		return true
+	return population >= 3000 and wealth_gap + renewal <= surplus * (12 + 6 * level)
+
+
 func finance(annual: bool) -> Dictionary:
 	var rates := BudgetPhase.funding_values(city)
 	var report := BudgetReport.capture(city, rates, false)
@@ -358,8 +377,8 @@ func finance(annual: bool) -> Dictionary:
 	# committing additional lots against that transient low demand.
 	if city.funds() < 700 and city.document.misc_u32(Sc2MiscLayout.NORMAL_POPULATION) > 25000:
 		plan.recovery_budget = day + 4500
-	var save := goal == "wealth" and behind
-	var tax := 12 if crisis and city.funds() < 700 else (9 if crisis else (9 + level if save else 7))
+	var save := bank_surplus(city.population())
+	var tax := 12 if crisis and city.funds() < 700 else (9 if crisis else (6 + level if save else 7))
 	if not crisis and city.population() < 5000 and day >= 6000 and renewal > 0 and city.funds() < renewal + 1800:
 		# Cover the remaining instalments before a small town loses
 		# its only plant. A late bond can cost more than all taxes.
@@ -1053,8 +1072,6 @@ func develop() -> Dictionary:
 	if total >= 18 and developed * 100 < total * (55 - level * 11):
 		return {}
 	if goal == "timed_score" and time_left <= 25 and total >= 36:
-		return {}
-	if goal == "wealth" and behind and total >= 36 and surplus < 50 * level:
 		return {}
 	if plan.has("compact"):
 		var hub := point(int(plan.get("satellite", plan.origin)))

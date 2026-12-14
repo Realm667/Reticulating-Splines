@@ -93,6 +93,19 @@ func run() -> void:
 	session.free()
 	if args.is_empty():
 		metropolitan_limits()
+		var treasury := CoopSession.Mayors.Planner.new()
+		treasury.goal = "wealth"
+		treasury.level = 3
+		treasury.wealth_gap = 13000
+		treasury.surplus = 500
+		check(not treasury.bank_surplus(300), "wealth needs a working tax base")
+		check(treasury.bank_surplus(6000), "retain earnings within reach of the wealth target")
+		treasury.renewal = 4000
+		check(not treasury.bank_surplus(6000), "account for imminent replacement")
+		treasury.wealth_gap = 0
+		check(treasury.bank_surplus(6000), "protect the lead")
+		treasury.goal = "endless"
+		check(not treasury.bank_surplus(6000), "resume development after the race")
 		mountain_case()
 		transport_case()
 	quit(int(failures > 0))
