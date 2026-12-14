@@ -249,6 +249,38 @@ func pocket(p: Vector2i) -> bool:
 	return built >= 4 and civic or built >= 6 and residential >= 2
 
 
+# Extend an existing stand along a built frontage, shore or slope.
+# A site must have a reason to be green beyond being next to a tree.
+# That keeps the strip from spreading into undeveloped countryside.
+func green_strip(p: Vector2i) -> bool:
+	var edge := false
+	var trees := 0
+	var frontage := 0
+	var civic := false
+	var homes := 0
+	for x in range(p.x - 1, p.x + 2):
+		for y in range(p.y - 1, p.y + 2):
+			var i := city.index_of(x, y)
+			if i < 0:
+				return false
+			var id := city.buildings[i]
+			if id >= B.POWER_LINE_FIRST and id <= B.POWER_LINE_CROSSROADS:
+				return false
+			if id >= B.TREES_1 and id <= B.TREES_7:
+				if x == p.x or y == p.y:
+					trees += 1
+			elif city.tile_flags[i] & Sc2TileFlags.WATER:
+				edge = true
+			elif id >= B.SMALL_PARK:
+				frontage += 1
+				civic = civic or ai.Urban.public_space(id)
+				if city.zones[i] & 15 in [1, 2]:
+					homes += 1
+	if not trees and not civic:
+		return false
+	return frontage >= 2 and (civic or homes >= 2 or edge or city.terrain[ai.tile(p)] != 0)
+
+
 func landscape() -> Dictionary:
 	if ai.day < int(plan.get("tree_due", 0)) or ai.developed < 350 or ai.surplus < 500 or city.funds() < ai.reserve() + 3500:
 		return {}
@@ -257,6 +289,7 @@ func landscape() -> Dictionary:
 	var total := city.buildings.size()
 	var cursor := clampi(int(plan.get("tree_walk", 0)), 0, total - 1)
 	var end := mini(total, cursor + 512)
+	var extend: bool = ai.surplus >= 5000 and city.funds() >= ai.reserve() + ai.Sites.expansion_fund() and ai.powered >= ai.developed and ai.watered >= ai.developed
 	plan.tree_due = ai.day + (300 if end == total else 10)
 	plan.tree_walk = end % total
 	for k in range(cursor, end):
@@ -270,7 +303,7 @@ func landscape() -> Dictionary:
 			continue
 		if not (city.buildings[i - 1] or city.buildings[i + 1] or city.buildings[i - city.map_size] or city.buildings[i + city.map_size]):
 			continue
-		if not pocket(p):
+		if not pocket(p) and (not extend or not green_strip(p)):
 			continue
 		var order := plant(p, false)
 		if not order.is_empty():
