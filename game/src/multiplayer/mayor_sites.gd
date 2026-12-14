@@ -483,6 +483,8 @@ func locate(group: int, tool: int) -> Dictionary:
 				plan.site_buy = ai.tile(level_site)
 			plan.site_scan = cursor
 			return grade
+	if coast.x >= 0 and needs_water and plan.get("dense_kind", -1) != key and urban.pressure(coast, width, group, tool) >= ai.Urban.CROWDED:
+		coast = Vector2i(-1, -1)
 	if coast.x >= 0 and ai.day >= int(plan.get("grade_after", 0)):
 		var price := ToolCatalog.tool(group, tool).cost
 		var grade: Dictionary = ai.grade(coast, width, bank, width, true, price, width * width)
@@ -588,6 +590,8 @@ func place(group: int, tool: int, p: Vector2i, width: int) -> Dictionary:
 		if group in [G.POWER, G.REWARDS, G.SERVICES, G.EDUCATION]:
 			plan.district_shift = (ai.tile(p) - int(plan.origin) + city.map_size * (city.map_size / 3)) % city.buildings.size()
 			if plan.get("dense_kind", -1) == group * 256 + tool:
+				if group == G.REWARDS and tool in [5, 6, 7, 8] and ai.Urban.new(ai).pressure(p, width, group, tool) >= ai.Urban.CROWDED:
+					plan.close_sites = int(plan.get("close_sites", 0)) + 1
 				plan.erase("dense_kind")
 	return action
 
@@ -787,6 +791,10 @@ func invest() -> Dictionary:
 			ai.reason = "wait"
 		return {}
 	if choice.x == G.REWARDS and choice.y in [5, 6, 7, 8]:
+		var crowded: bool = plan.get("dense_kind", -1) == choice.x * 256 + choice.y
+		var project: Dictionary = ai.Metropolis.new(ai).redevelop(choice.y, self, crowded)
+		if not project.is_empty():
+			return project
 		var centre: Dictionary = ai.Urban.new(ai).central_site(choice.y, self)
 		if not centre.is_empty():
 			return centre
@@ -943,6 +951,21 @@ func arcology() -> int:
 			score += 2400
 		if city.population() >= 600000 and (count > 0 or city.population() >= 1400000):
 			score += int(capacity[i]) / 40
+		if city.population() >= 900000 and not plan.has("recovery"):
+			# Retain a mix when the capacity advantage is small. A launch
+			# programme has its own explicit commissioning decision.
+			var total := 0
+			for kind in 4:
+				total += tiles(B.PLYMOUTH_ARCOLOGY + kind) / 16
+			# Small registers must also hold clinics and police.
+			# Avoid replacing their slots with polluting, lower capacity
+			# housing. Compare pollution per resident as space runs out.
+			var scarce: bool = city.microsim_count() < 400 and (spare_records() < 150 or ai.developed > 3500)
+			var diversity := 180 if scarce else 650
+			score -= diversity * count / maxi(1, total)
+			if scarce:
+				var smoke: int = [25, 10, 12, 15][i]
+				score -= smoke * 800000 / int(capacity[i])
 		if score > best:
 			chosen = tool
 			best = score
@@ -1077,6 +1100,9 @@ func pool(dry: CityState, shortage: int, isolated := false, across := false) -> 
 func finish_bank() -> Dictionary:
 	var p: Vector2i = ai.point(clampi(int(plan.bank_site), 0, city.buildings.size() - 1))
 	var q := p + Vector2i.ONE
+	var next := Vector2i(-1, -1)
+	var pond := Vector2i(-1, -1)
+	var rank := -1
 	if city.index_of(p.x + 2, p.y + 2) >= 0:
 		for dx in 3:
 			for dy in 3:
@@ -1084,10 +1110,23 @@ func finish_bank() -> Dictionary:
 				if not ai.clear_site(site, 1, 1):
 					continue
 				if site == q or site == q + Vector2i.DOWN:
-					if ai.tile(site) != plan.get("skip_pond", -1):
-						return ai.build(G.LANDSCAPE, CityToolIds.Landscape.WATER, site)
-				else:
-					return ai.build(G.WATER, CityToolIds.Water.PUMP, site)
+					if ai.tile(site) != plan.get("skip_pond", -1) and ai.pond_allowed(site):
+						pond = site
+					continue
+				var score := 0
+				for dir: Vector2i in RegionRules.DIRECTIONS:
+					var edge := site + dir
+					if city.is_powered(edge.x, edge.y):
+						score += 4
+					elif city.building_id(edge.x, edge.y) == B.WATER_PUMP and Rect2i(p, Vector2i(3, 3)).has_point(edge):
+						score += 1
+				if score > rank:
+					rank = score
+					next = site
+	if pond.x >= 0:
+		return ai.build(G.LANDSCAPE, CityToolIds.Landscape.WATER, pond)
+	if next.x >= 0:
+		return ai.build(G.WATER, CityToolIds.Water.PUMP, next)
 	plan.erase("bank_site")
 	plan.bank_due = ai.day + 35
 	return {}

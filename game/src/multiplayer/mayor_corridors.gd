@@ -479,7 +479,7 @@ func construct() -> Dictionary:
 	if s.bank:
 		for i in range(s.length - 3, s.length):
 			var pond := s.lot(i + 1, 2)
-			if ai.clear_site(pond, 1, 1):
+			if ai.clear_site(pond, 1, 1) and ai.pond_allowed(pond):
 				return ai.build(G.LANDSCAPE, CityToolIds.Landscape.WATER, pond)
 	row[DONE] = 1
 	plan.route_due = ai.day + 600 - ai.level * 70

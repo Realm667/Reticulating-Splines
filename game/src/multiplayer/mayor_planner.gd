@@ -3,6 +3,7 @@ extends RefCounted
 ## each turn. The checkpoint stores sites and deadlines, never pending edits.
 @warning_ignore_start("integer_division")
 
+const Metropolis = preload("res://src/multiplayer/mayor_metropolis.gd")
 const Passes = preload("res://src/multiplayer/mayor_passes.gd")
 const Gateways = preload("res://src/multiplayer/mayor_gateways.gd")
 const Urban = preload("res://src/multiplayer/mayor_urban.gd")
@@ -124,7 +125,7 @@ static func valid(value: Variant, size: int) -> bool:
 			if choice % 256 != CityToolIds.Roads.BUS_DEPOT:
 				return false
 		elif choice / 256 in [G.RESIDENTIAL, G.COMMERCIAL]:
-			if choice % 256 != 1 or int(value.get("previous", 0)) != G.POWER:
+			if choice % 256 != 1 or int(value.get("previous", 0)) not in [G.POWER, G.REWARDS]:
 				return false
 		elif choice / 256 == G.INDUSTRIAL:
 			if choice % 256 != 1 or int(value.get("previous", 0)) != G.COMMERCIAL:
@@ -140,7 +141,12 @@ static func valid(value: Variant, size: int) -> bool:
 				return false
 		elif choice / 256 != G.REWARDS or choice % 256 < CityToolIds.Rewards.PLYMOUTH or choice % 256 > 16:
 			return false
-		if int(value.get("previous", 0)) not in [G.POWER, G.RESIDENTIAL, G.INDUSTRIAL, G.COMMERCIAL]:
+		if int(value.get("previous", 0)) == G.REWARDS:
+			if choice / 256 not in [G.RESIDENTIAL, G.COMMERCIAL]:
+				return false
+			if not CoopWorld.whole_number(value.get("retired_tower"), B.ARCOLOGY_FIRST, B.ARCOLOGY_LAST):
+				return false
+		if int(value.get("previous", 0)) not in [G.POWER, G.REWARDS, G.RESIDENTIAL, G.INDUSTRIAL, G.COMMERCIAL]:
 			return false
 	for field in ["best", "aux", "terrace", "fallback"]:
 		if value.has(field) and not CoopWorld.whole_number(value[field], -1 if field in ["best", "fallback"] else 0, size * size - 1):
@@ -323,6 +329,14 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 				if not order.is_empty():
 					return order
 			if developed >= 2200:
+				if city.population() >= 4400000:
+					order = Metropolis.new(self).thin(sites)
+					if not order.is_empty():
+						return order
+				if city.population() >= 60000 and day >= int(plan.get("outlook", 0)):
+					order = Metropolis.new(self).reserve_power(sites)
+					if not order.is_empty():
+						return order
 				order = Renewal.new(self).reclaim(sites)
 				if not order.is_empty():
 					return order
@@ -348,6 +362,9 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 			if not order.is_empty() or reason == "wait":
 				return order
 			if sites.mature() and city.document.misc_u32(Sc2MiscLayout.NORMAL_POPULATION) > 90000:
+				var infill := Metropolis.new(self).neighbourhood(sites)
+				if not infill.is_empty():
+					return infill
 				# Reserve the remaining large sites. Revisit maintenance and
 				# capital spending every month while saving for the next project.
 				plan.next = day + 25
@@ -786,7 +803,7 @@ func terrace() -> Dictionary:
 	var attempt := clampi(int(plan.get("attempt", 0)), 0, 8)
 	var height := (20 if level == 3 else 16) - (4 if level == 3 else 2) * (attempt / 3)
 	var span := city.map_size - height - 3
-	var limit := 96 + 32 * level
+	var limit := 384 if level == 3 else 96 + 32 * level
 	plan.next = day
 	if span > 0 and cursor < limit:
 		for n in 8:
@@ -797,7 +814,9 @@ func terrace() -> Dictionary:
 			if owner != 0:
 				p = center + Vector2i((sample * 17 + sample / 5) % 31 - 19, (sample * 11 + sample / 7) % 31 - 15 - height / 2)
 			var score := grade_score(p, height)
-			if owner and level == 1 and score < 100000:
+			if level == 3 and score < 100000:
+				score += valley_cost(p, height) - 3 * hinterland(p)
+			elif owner and level == 1 and score < 100000:
 				# A cheap terrace with no further frontage cannot cover
 				# even its first generator replacement in a small town.
 				score -= 3 * hinterland(p)
@@ -835,6 +854,25 @@ func terrace() -> Dictionary:
 		plan.best = plan.get("fallback", -1)
 		plan.quality = -1
 	return {}
+
+
+# Estimate the price of reaching a second and third neighbourhood.
+# A flat shelf on an isolated summit often has the cheapest foundation
+# but few crossings at a grade suitable for streets and utilities.
+func valley_cost(p: Vector2i, height: int) -> int:
+	var start := p + Vector2i(4, height / 2)
+	var altitude := city.land_altitude(start.x, start.y)
+	var cost := 0
+	for x in range(-4, 5):
+		for y in range(-4, 5):
+			var q := start + Vector2i(x, y) * 7
+			var i := tile(q)
+			if i < 0 or city.is_water(q.x, q.y) or owner and not available(i):
+				cost += 15
+				continue
+			cost += mini(12, 2 * absi(city.land_altitude(q.x, q.y) - altitude))
+			cost += 3 * int(city.terrain[i] != 0)
+	return cost
 
 
 func grade_score(p: Vector2i, height: int) -> int:
@@ -1101,6 +1139,24 @@ func pump_yield(pump: Vector2i) -> int:
 	return amount
 
 
+# A pond can change the bank of an adjacent lake. The host checks
+# the whole edit, so an owned target alone is not enough in Shared.
+func pond_allowed(p: Vector2i) -> bool:
+	if not owner:
+		return true
+	if tile(p) == int(plan.get("skip_pond", -1)):
+		return false
+	var copy := CityState.copy_for_edit(city)
+	var cells: Array[Vector2i] = [p]
+	var preview := LandscapeCommand.apply_path(copy, G.LANDSCAPE, CityToolIds.Landscape.WATER, cells, SimRandom.new(1))
+	if not preview.ok:
+		return false
+	for i in CoopWorld.changed_tiles(city.document, copy.document):
+		if i != tile(p) and world.owners[i] != owner:
+			return false
+	return true
+
+
 func reservoirs() -> Dictionary:
 	var sites: Array[Vector2i] = []
 	for index: Variant in plan.streets:
@@ -1123,7 +1179,7 @@ func reservoirs() -> Dictionary:
 					var q := site + Vector2i(dx, dy)
 					if city.is_water(q.x, q.y) and world.owners[tile(q)] != owner:
 						safe = false
-			if not safe:
+			if not safe or not pond_allowed(site):
 				continue
 		var order := build(G.LANDSCAPE, CityToolIds.Landscape.WATER, site)
 		if not order.is_empty():
@@ -1208,6 +1264,13 @@ func develop() -> Dictionary:
 func service_needed() -> int:
 	if surplus < 100 or city.funds() < reserve() + 1000:
 		return -1
+	# A second department can consume the whole annual surplus of a
+	# small land buyer. Keep earning enough for the next renewal even
+	# after its annual funding, including simultaneous replacements.
+	if owner and city.population() < 5000 and goal == "endless":
+		var upkeep := ToolCatalog.tool(G.POWER, CityToolIds.Power.COAL).cost / 50
+		if surplus < 100 + upkeep and city.funds() < reserve() + 5000:
+			return -1
 	var ids := [B.FIRE_STATION, B.POLICE_STATION, B.SCHOOL, B.HOSPITAL]
 	for i in ids.size():
 		var count := city.document.misc_u32(Sc2MiscLayout.TILE_COUNTS + int(ids[i]) * 4) / 9
@@ -1345,7 +1408,10 @@ func complete(command: Dictionary, result: Dictionary) -> void:
 		plan.next = day + 50 * int(plan.failures)
 		return
 	if plan.has("rebuild") and command.get("group") in [G.REWARDS, G.SERVICES, G.EDUCATION, G.RECREATION, G.ROADS, G.INDUSTRIAL, G.RESIDENTIAL, G.COMMERCIAL]:
+		if command.group == G.REWARDS and command.tool in [5, 6, 7, 8]:
+			plan.reused = int(plan.get("reused", 0)) + 1
 		plan.erase("rebuild")
+		plan.erase("retired_tower")
 		plan.erase("site_scan")
 		plan.erase("site_buy")
 		plan.renew_due = day + 75

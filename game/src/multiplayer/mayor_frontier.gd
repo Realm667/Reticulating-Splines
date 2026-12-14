@@ -92,11 +92,15 @@ func search() -> Dictionary:
 				continue
 			examined += 1
 			var cost := grade + 10 * span + 45 * steep + cut * 8 + water * 25
+			if ai.level == 3:
+				# Reserve the next two streets in the comparison. A cheap
+				# isolated crossing can require another generator soon.
+				cost -= 4 * hinterland(p)
 			if cost < value:
 				best = ai.tile(p)
 				target = i
 				value = cost
-		if examined >= 4:
+		if examined >= (10 if ai.level == 3 else 4):
 			end = i + 1
 			break
 	plan.valley_walk = end % total
@@ -351,7 +355,7 @@ func rail_valley() -> Dictionary:
 				source = point
 				town = p
 			checks += 1
-		if checks >= 6:
+		if checks >= (12 if ai.level == 3 else 6):
 			stop = i + 1
 			break
 	plan.express_walk = stop % total

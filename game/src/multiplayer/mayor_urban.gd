@@ -136,6 +136,12 @@ func pressure(p: Vector2i, width: int, group: int, tool: int) -> int:
 			if maxi(dx, 0) + maxi(dy, 0) == 1:
 				contacts.append(x * city.map_size + y)
 	var cost := nearby * (12 if plant or arc else 30)
+	if arc and not contacts.is_empty():
+		# A second pass may allow a pair. Count all types, including
+		# contacts that would merge two previously separate groups.
+		if linked_plants(contacts, 48, true):
+			return cost + 3 * CROWDED
+		return cost + CROWDED
 	if not contacts.is_empty() and (not plant or limit == 1 or linked_plants(contacts, width * width * limit)):
 		cost += CROWDED
 	return cost
@@ -143,7 +149,7 @@ func pressure(p: Vector2i, width: int, group: int, tool: int) -> int:
 
 # A row of three plants may reach beyond the local sample. Follow only
 # touching tiles and stop as soon as the preferred group size is met.
-func linked_plants(queue: Array[int], threshold: int) -> bool:
+func linked_plants(queue: Array[int], threshold: int, towers := false) -> bool:
 	var id := city.buildings[queue[0]]
 	var seen := {}
 	for i in queue:
@@ -154,7 +160,10 @@ func linked_plants(queue: Array[int], threshold: int) -> bool:
 		next += 1
 		for step: Vector2i in RegionRules.DIRECTIONS:
 			var j: int = ai.tile(p + step)
-			if j >= 0 and not seen.has(j) and city.buildings[j] == id:
+			if j < 0 or seen.has(j):
+				continue
+			var neighbour := city.buildings[j]
+			if neighbour == id or towers and neighbour >= B.ARCOLOGY_FIRST and neighbour <= B.ARCOLOGY_LAST:
 				seen[j] = true
 				queue.append(j)
 	return queue.size() >= threshold

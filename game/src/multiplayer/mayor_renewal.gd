@@ -178,10 +178,15 @@ func prepare(group: int, tool: int) -> Dictionary:
 
 func replace(p: Vector2i, group: int, tool: int, old: int) -> Dictionary:
 	var entry := ToolCatalog.tool(group, tool)
-	var width := 4 if old == G.POWER else (3 if group == G.INDUSTRIAL else entry.area)
+	var width := 4 if old in [G.POWER, G.REWARDS] else (3 if group == G.INDUSTRIAL else entry.area)
 	var path: Array[Vector2i] = []
+	var former := city.building_id(p.x, p.y)
+	if old == G.REWARDS and (former < B.ARCOLOGY_FIRST or former > B.ARCOLOGY_LAST):
+		return {}
 	for x in range(p.x, p.x + width):
 		for y in range(p.y, p.y + width):
+			if old == G.REWARDS and city.building_id(x, y) != former:
+				return {}
 			path.append(Vector2i(x, y))
 	var copy := CityState.copy_for_edit(city)
 	# Independent scratch generator for cosmetic rubble. No sampling
@@ -204,7 +209,7 @@ func replace(p: Vector2i, group: int, tool: int, old: int) -> Dictionary:
 			# A multi-tile RCI building can straddle the cleared site.
 			# Leave the neighbouring zones intact for redevelopment.
 			var zone := city.zones[i] & 15
-			if old == G.POWER or zone < 1 or zone > 6 or copy.zones[i] & 15 != zone:
+			if old in [G.POWER, G.REWARDS] or zone < 1 or zone > 6 or copy.zones[i] & 15 != zone:
 				return {}
 	var power := PowerPhase.run(copy, SimRandom.new(1))
 	var water := WaterPhase.run(copy)
@@ -229,12 +234,14 @@ func replace(p: Vector2i, group: int, tool: int, old: int) -> Dictionary:
 	for x in range(maxi(0, p.x - 3), mini(city.map_size, p.x + width + 3)):
 		for y in range(maxi(0, p.y - 3), mini(city.map_size, p.y + width + 3)):
 			var i := city.index_of(x, y)
-			if old == G.POWER and group in [G.RESIDENTIAL, G.COMMERCIAL] and flags[i] & Sc2TileFlags.WATERED and not after[i] & Sc2TileFlags.WATERED and not bounds.has_point(Vector2i(x, y)):
+			if old in [G.POWER, G.REWARDS] and group in [G.RESIDENTIAL, G.COMMERCIAL] and flags[i] & Sc2TileFlags.WATERED and not after[i] & Sc2TileFlags.WATERED and not bounds.has_point(Vector2i(x, y)):
 				return {}
 			if flags[i] & Sc2TileFlags.POWERED and not after[i] & Sc2TileFlags.POWERED and not bounds.has_point(Vector2i(x, y)):
 				if copy.buildings[i] != city.buildings[i]:
 					continue
 				return bypass(copy, Vector2i(x, y), bounds)
+	if group == G.REWARDS and tool in [5, 6, 7, 8] and not ai.Metropolis.new(ai).commissioning(copy, p, tool):
+		return {}
 	var order: Dictionary = ai.build(G.BULLDOZER, 0, p, p + Vector2i.ONE * (width - 1))
 	if order.get("kind") != "build":
 		return {}
@@ -242,6 +249,8 @@ func replace(p: Vector2i, group: int, tool: int, old: int) -> Dictionary:
 	order.limit = edit.cost
 	plan.rebuild = ai.tile(p)
 	plan.new_kind = group * 256 + tool
+	if old == G.REWARDS:
+		plan.retired_tower = former
 	plan.previous = old
 	plan.rebuild_due = ai.day + 60
 	return order
@@ -260,6 +269,7 @@ func resume() -> Dictionary:
 	elif ai.day < int(plan.rebuild_due) and BuildingSites.preview_valid(city, group, tool, pointer):
 		return ai.build(group, tool, pointer)
 	plan.erase("rebuild")
+	plan.erase("retired_tower")
 	plan.renew_due = ai.day + CityCalendar.DAYS_PER_YEAR
 	if old in [G.RESIDENTIAL, G.INDUSTRIAL, G.COMMERCIAL] and city.zones[ai.tile(p)] & 15 == 0:
 		if city.building_id(p.x, p.y) < B.SMALL_PARK:
@@ -303,7 +313,7 @@ func conversion(site: Vector2i, age: int, tool: int) -> Dictionary:
 # Replace thermal plants only after a new plant is on line. A candidate which
 # disconnects any other consumer is ineligible even with ample total MW.
 func retire(tool: int) -> Dictionary:
-	if plan.has("supply_check") or ai.day < int(plan.get("retire_due", 0)) or ai.own.engine.power_usage_percent > 75:
+	if ai.day < int(plan.get("verify", 0)) + 30 or plan.has("supply_check") or ai.day < int(plan.get("retire_due", 0)) or ai.own.engine.power_usage_percent > 75:
 		return {}
 	plan.retire_due = ai.day + 150
 	var age := 9

@@ -130,6 +130,49 @@ func repair() -> Dictionary:
 	return {}
 
 
+# Street intervals of four to six tiles are common along shores.
+# On a slope test the longer frontage along the contour first. Keep
+# the short alternative for a narrow saddle or a turn in the coast.
+func depths(base: Rect2i, direction: Vector2i) -> Array:
+	if ai.developed <= 240:
+		return [5 + (base.position.x + base.position.y) % 4, 5]
+	var centre := base.get_center()
+	var near := centre + direction * 5
+	var far := centre + direction * 9
+	if ai.tile(far) < 0:
+		return [5, 6]
+	if city.is_water(far.x, far.y) or city.is_water(near.x, near.y):
+		return [6, 5, 7]
+	var rise := absi(city.land_altitude(far.x, far.y) - city.land_altitude(centre.x, centre.y))
+	if rise >= 2:
+		return [5, 4, 6]
+	if rise or city.terrain[ai.tile(near)]:
+		return [7, 5]
+	return [8, 7, 5]
+
+
+func extension_value(area: Rect2i, inside: Rect2i) -> int:
+	var usable := 0
+	var cost := 0
+	var centre := area.get_center()
+	var height := city.land_altitude(centre.x, centre.y)
+	for axis: Vector2i in DIRECTIONS:
+		for distance in [5, 7, 9]:
+			var p := centre + axis * int(distance)
+			var i: int = ai.tile(p)
+			if i < 0 or city.is_water(p.x, p.y) or ai.owner and not ai.available(i):
+				break
+			if ai.road_at(p):
+				usable += 2
+				break
+			if city.buildings[i] >= ai.B.POWER_LINE_FIRST or city.zones[i] & 15:
+				break
+			cost += absi(height - city.land_altitude(p.x, p.y))
+			usable += 1
+	var land: int = ai.world.land_price if ai.owner else 0
+	return maxi(0, 2 * usable - cost - land * area.get_area() / (10 * inside.get_area()))
+
+
 func grow(rush: bool) -> Dictionary:
 	if not blocks.is_empty() and not int(blocks.back()[FINISHED]):
 		return fill(blocks.back())
@@ -184,7 +227,7 @@ func grow(rush: bool) -> Dictionary:
 			continue
 		var base := rect(row)
 		for direction: Vector2i in DIRECTIONS:
-			for depth in [8 if ai.developed > 240 else 5 + (base.position.x + base.position.y) % 4, 5]:
+			for depth in depths(base, direction):
 				var size := Vector2i(base.size.x, depth) if direction.x == 0 else Vector2i(depth, base.size.y)
 				var offset := direction * ((base.size if direction.x + direction.y > 0 else size) - Vector2i.ONE)
 				candidates.append(Rect2i(base.position + offset, size))
@@ -224,13 +267,18 @@ func grow(rush: bool) -> Dictionary:
 	var score := 0
 	var best := Rect2i()
 	var feed := -1
-	var stop := mini(cursor + 16, candidates.size())
+	var stop := mini(cursor + (32 if level == 3 else 16), candidates.size())
 	for i in range(cursor, stop):
 		var area := candidates[i]
 		var inside := area.grow(-1)
 		if not ai.clear_site(inside.position, inside.size.x, inside.size.y):
 			continue
 		var assessment := evaluate(area, false, i >= regular)
+		if assessment.y >= 0 and level == 3 and ai.developed >= 80:
+			# Estimate the return on a second row before committing to
+			# streets and land. The present frontage is still sufficient
+			# when there is no developable land behind it.
+			assessment.x += extension_value(area, inside)
 		if assessment.x > score:
 			score = assessment.x
 			feed = assessment.y
@@ -476,12 +524,18 @@ func waterworks(row: Array, area: Rect2i) -> Dictionary:
 	var length := mini(5, area.size.x if along.x else area.size.y)
 	start += along * maxi(0, (inside.x - start.x if along.x else inside.y - start.y) - length + 1)
 	var depth := area.size.y if along.x else area.size.x
+	# Start at the feeder and keep each new pump connected to it.
+	# Across the reservoir only the first column conducts power.
+	var entry := absi(inside.x - start.x) + absi(inside.y - start.y)
 	for r in mini(3, depth):
-		for step in length:
+		for n in length:
+			var step := (entry - n if n <= entry else n) if r == 0 else n
 			var p := start + along * step + across * r
 			if not ai.clear_site(p, 1, 1):
 				continue
 			if r == 1 and (step > 0 or depth < 3):
+				if not ai.pond_allowed(p):
+					continue
 				return ai.build(G.LANDSCAPE, CityToolIds.Landscape.WATER, p)
 			return ai.build(G.WATER, CityToolIds.Water.PUMP, p)
 	if depth >= 5 and ai.developed >= 1500:
@@ -812,7 +866,7 @@ func steep_foundation() -> bool:
 	return false
 
 
-func gap(rush: bool) -> Dictionary:
+func gap(rush: bool, target := -1) -> Dictionary:
 	var budget := infill_budget()
 	if not budget or ai.day < int(plan.get("gap_due", 0)) or city.funds() < ai.reserve() + budget:
 		return {}
@@ -823,7 +877,7 @@ func gap(rush: bool) -> Dictionary:
 	var feed := -1
 	var rank := -100000
 	var tested := 0
-	var group: int = ai.zone_type(rush)
+	var group: int = target if target >= 0 else ai.zone_type(rush)
 	var layers: RefCounted = ai.Renewal.new(ai)
 	for i in range(cursor, stop):
 		if not city.tile_flags[i] & Sc2TileFlags.POWERED or not city.tile_flags[i] & Sc2TileFlags.WATERED:

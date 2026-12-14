@@ -452,6 +452,7 @@ func neighbourhoods(source: CityState) -> void:
 	check(not Planner.valid(planner.plan, city.map_size), "reject diagonal main")
 	planner.plan.erase("main_from")
 	check(not Planner.valid(planner.plan, city.map_size), "reject incomplete main")
+	metropolitan_sites()
 	# A separate flat fixture tests the neighbour command in each
 	# orientation, independently of demand and terrain in the long runs.
 	var doc := EmptyCityTemplate.create(128)
@@ -686,3 +687,55 @@ func check_tracks(city: CityState) -> void:
 			if q in stations:
 				platforms[q] = true
 	check(tracks.is_empty() and platforms.size() == stations.size() / 2, "one line serving every station")
+
+
+func metropolitan_sites() -> void:
+	const Planner = CoopSession.Mayors.Planner
+	const G = CityToolIds.Group
+	const B = Planner.B
+	var planner := Planner.new()
+	planner.city = CityState.from_document(EmptyCityTemplate.create(128))
+	var city := planner.city
+	city.set_funds(500000)
+	planner.level = 3
+	planner.plan = {}
+	planner.zones = Vector3i(2200, 1000, 1100)
+	planner.developed = 3200
+	var metro := Planner.Metropolis.new(planner)
+	var urban := Planner.Urban.new(planner)
+	var p := Vector2i(16, 16)
+	for x in range(16, 20):
+		for y in range(16, 20):
+			city.set_zone_id(x, y, 4)
+			city.set_building_id(x, y, B.ABANDONED_1X1_FIRST)
+	var idle := metro.parcel(p, Vector3i.ZERO)
+	check(idle == Vector2i(0, G.COMMERCIAL), "prefer vacant shops for renewal")
+	city.set_building_id(16, 16, B.COMMERCIAL_1X1_FIRST)
+	check(metro.parcel(p, Vector3i(0, 1800, 0)).x > idle.x, "protect active jobs in demand")
+	for id in [B.FIRST_ROAD, B.SCHOOL, B.SMALL_PARK, B.RADIOACTIVE_WASTE, B.LAUNCH_ARCOLOGY]:
+		city.set_building_id(16, 16, id)
+		check(metro.parcel(p, Vector3i.ZERO).y < 0, "protect infrastructure and restricted sites")
+	city.set_building_id(16, 16, 0)
+	city.set_tile_flag(16, 16, Sc2TileFlags.WATER, true)
+	check(metro.parcel(p, Vector3i.ZERO).y < 0, "exclude submerged renewal lots")
+	for x in range(4, 16):
+		for y in range(16, 20):
+			city.set_building_id(x, y, B.ARCOLOGY_FIRST + x / 4 - 1)
+	check(urban.pressure(p, 4, G.REWARDS, 5) >= 3 * urban.CROWDED, "trace a mixed group of three towers")
+	var renewal := {"rebuild": planner.tile(p), "new_kind": G.COMMERCIAL * 256 + 1, "previous": G.REWARDS, "rebuild_due": 100}
+	renewal.retired_tower = B.CITY_HALL
+	check(not Planner.valid(renewal, 128), "protect unique rewards from redevelopment")
+	renewal.retired_tower = B.FOREST_ARCOLOGY
+	check(Planner.valid(renewal, 128), "restore conversion of a tower to commerce")
+	renewal.new_kind = G.SERVICES * 256
+	check(not Planner.valid(renewal, 128), "reject an unrelated tower conversion")
+	var source := Vector2i(50, 50)
+	city.set_tile_flag(50, 50, Sc2TileFlags.POWERED, true)
+	var bank := [city.index_of(47, 50), 7, 5, planner.tile(source), G.WATER, 1, 0, 1]
+	var districts := Planner.Districts.new(planner)
+	var first := districts.waterworks(bank, Rect2i(48, 51, 5, 3))
+	check(first.get("start") == [50, 51], "connect the first pump to the feeder")
+	var road := Rect2i(46, 46, 8, 8)
+	city.set_tile_flag(59, 50, Sc2TileFlags.WATER, true)
+	check(districts.depths(road, Vector2i.RIGHT)[0] == 6, "shorten a street near water")
+	check(planner.valley_cost(Vector2i(46, 42), 16) < planner.valley_cost(Vector2i(1, 1), 16), "prefer space for future districts")
