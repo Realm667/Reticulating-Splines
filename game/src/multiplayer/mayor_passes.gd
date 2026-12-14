@@ -198,11 +198,48 @@ func connect_towns(outlying := false) -> Dictionary:
 	var order := build(route(id))
 	if order.is_empty() and ai.owner and groups[id].size() >= 12 and city.population() >= 200000:
 		order = build(route(id, PackedInt32Array(), true), false, true)
+	if order.is_empty() and outlying and groups[id].size() >= 100 and ai.surplus >= 5000:
+		order = reopen_road(id, ids[0])
+		if order.is_empty():
+			plan.join_towns_due = ai.day + 1500
 	if not order.is_empty():
 		plan.join_towns_due = ai.day + 15
 	else:
 		plan.town_turn = turn + 1
 	return order
+
+# Only after both surface routes fail, consider a short street through
+# ordinary development to reconnect a substantial satellite district.
+func reopen_road(id: int, main: int) -> Dictionary:
+	if id == main:
+		return {}
+	var options: Array[Vector3i] = []
+	for i in groups[id]:
+		var start: Vector2i = ai.point(i)
+		for d in 4:
+			for step in range(1, 8):
+				var j: int = ai.tile(start + DIR[d] * step)
+				if j < 0 or ai.owner and ai.world.owners[j] != ai.owner:
+					break
+				if labels[j] == main and step >= 3:
+					options.append(Vector3i(step, i, d))
+					break
+				var zone := city.zones[j] & 15
+				if not zone or zone > 6 or city.terrain[j] or city.underground[j] or city.tile_flags[j] & Sc2TileFlags.WATER:
+					break
+				if city.buildings[j] < B.DEVELOPED_FIRST or city.buildings[j] > B.DEVELOPED_3X3_LAST:
+					break
+	options.sort()
+	for k in mini(options.size(), 3):
+		var option := options[k]
+		var line: Array[Vector2i] = []
+		for step in range(1, option.x):
+			line.append(ai.point(option.y) + DIR[option.z] * step)
+		var order: Dictionary = ai.Access.new(ai).clear_road(line, true)
+		if not order.is_empty():
+			return order
+	return {}
+
 
 # Two existing approaches at the same elevation can justify a cut
 # across a fold of terrain. Price both ramps and all road work before

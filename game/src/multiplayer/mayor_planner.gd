@@ -117,7 +117,7 @@ static func valid(value: Variant, size: int) -> bool:
 			return false
 		var a := Vector2i(int(value.passage) / size, int(value.passage) % size)
 		var b := Vector2i(int(value.exit_tile) / size, int(value.exit_tile) % size)
-		if a == b or a.x != b.x and a.y != b.y or (a - b).length_squared() > 9:
+		if a == b or a.x != b.x and a.y != b.y or (a - b).length_squared() > 25:
 			return false
 	if value.has("rebuild"):
 		if not CoopWorld.whole_number(value.rebuild, 0, size * size - 1) or not value.has("rebuild_due"):

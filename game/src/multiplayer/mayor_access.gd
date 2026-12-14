@@ -312,13 +312,13 @@ func airfield_access(tower: Vector2i) -> Dictionary:
 						break
 					route.append(p)
 				if route.size() == length:
-					var action := terminal_road(route)
+					var action := clear_road(route)
 					if not action.is_empty():
 						return action
 	return {}
 
 
-func terminal_road(route: Array[Vector2i]) -> Dictionary:
+func clear_road(route: Array[Vector2i], through := false) -> Dictionary:
 	var copy := CityState.copy_for_edit(city)
 	var edit := DemolishCommand.apply_path(copy, G.BULLDOZER, 0, route, SimRandom.new(1))
 	if not edit.ok or not edit.cost:
@@ -331,9 +331,9 @@ func terminal_road(route: Array[Vector2i]) -> Dictionary:
 		if city.underground[i] != copy.underground[i] or (ai.point(i) not in route and copy.zones[i] & 15 != zone):
 			return {}
 		lost += 1
-	# Allow one small building to overhang the line. Leave bigger
-	# blocks in place and preserve both networks through the work.
-	if lost > 6:
+	# Allow small buildings to overhang the line. A through road
+	# can cross two small lots but must connect both existing ends.
+	if lost > (10 if through else 6):
 		return {}
 	var first: Vector2i = route.front()
 	var last: Vector2i = route.back()
@@ -342,7 +342,7 @@ func terminal_road(route: Array[Vector2i]) -> Dictionary:
 	var step := (last - first).sign()
 	var side := Vector2i(step.y, step.x)
 	var frontage := -1
-	for q: Vector2i in [last + side, last - side]:
+	for q: Vector2i in ([] if through else [last + side, last - side]):
 		var j: int = ai.tile(q)
 		if j < 0 or ai.owner and ai.world.owners[j] != ai.owner:
 			continue
@@ -365,6 +365,16 @@ func terminal_road(route: Array[Vector2i]) -> Dictionary:
 	var road := NetworkCommand.apply(copy, G.ROADS, 0, first, last, -1, 0)
 	if not road.ok or road.stopped_early or road.dry_points.is_empty() or road.dry_points.back() != last:
 		return {}
+	if through:
+		var direction := NetworkConstants.DIRECTIONS.find(step)
+		if direction < 0:
+			return {}
+		var at := first - step
+		for k in route.size() + 1:
+			var next := at + step
+			if not ai.Passes.ports(copy.building_id(at.x, at.y)) & (1 << direction) or not ai.Passes.ports(copy.building_id(next.x, next.y)) & (1 << (direction ^ 2)):
+				return {}
+			at = next
 	var price: int = edit.cost + road.cost
 	if frontage >= 0:
 		var extension := NetworkCommand.apply(copy, G.ROADS, 0, last, ai.point(frontage), -1, 0)

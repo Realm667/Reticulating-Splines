@@ -755,6 +755,24 @@ func terminal_access() -> void:
 	check(ai.plan.get("passage") == ai.tile(Vector2i(44, 40)) and ai.plan.get("exit_tile") == ai.tile(Vector2i(44, 41)), "resume the correct road after clearance")
 	check(city.building_id(44, 41) == B.LOWER_CLASS_HOMES_1X1_1 and city.funds() == 50000, "leave live lots and cash intact during planning")
 	check(not Planner.valid({"frontage": 128 * 128}, 128), "reject an off-map terminal frontage")
+	ai.plan = {}
+	for x in [65, 72]:
+		NetworkCommand.apply(city, CityToolIds.Group.ROADS, 0, Vector2i(x, 58), Vector2i(x, 68), -1, 0)
+	for x in range(66, 72):
+		city.set_building_id(x, 64, B.COMMERCIAL_1X1_FIRST)
+		city.set_zone_id(x, 64, 4)
+	var passes := Planner.Passes.new(ai)
+	passes.survey()
+	var west := passes.labels[ai.tile(Vector2i(65, 64))]
+	var east := passes.labels[ai.tile(Vector2i(72, 64))]
+	check(west != east and passes.reopen_road(west, west).is_empty(), "never cut across a connected district")
+	city.set_building_id(69, 64, B.SCHOOL)
+	check(passes.reopen_road(west, east).is_empty(), "protect a school between the two road networks")
+	city.set_building_id(69, 64, B.COMMERCIAL_1X1_FIRST)
+	var cut := passes.reopen_road(west, east)
+	check(cut.get("limit", 0) > 0 and cut.get("path", []).size() == 6 and Planner.valid(ai.plan, 128), "quote a short street through ordinary lots")
+	check(city.building_id(69, 64) == B.COMMERCIAL_1X1_FIRST, "quote the street on a copy")
+	check(not Planner.valid({"passage": 5, "exit_tile": 11}, 128), "reject an oversized street clearance")
 
 
 func metropolitan_sites() -> void:
