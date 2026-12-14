@@ -453,6 +453,7 @@ func neighbourhoods(source: CityState) -> void:
 	planner.plan.erase("main_from")
 	check(not Planner.valid(planner.plan, city.map_size), "reject incomplete main")
 	metropolitan_sites()
+	terminal_access()
 	# A separate flat fixture tests the neighbour command in each
 	# orientation, independently of demand and terrain in the long runs.
 	var doc := EmptyCityTemplate.create(128)
@@ -687,6 +688,35 @@ func check_tracks(city: CityState) -> void:
 			if q in stations:
 				platforms[q] = true
 	check(tracks.is_empty() and platforms.size() == stations.size() / 2, "one line serving every station")
+
+
+func terminal_access() -> void:
+	const Planner = CoopSession.Mayors.Planner
+	const B = Planner.B
+	var ai := Planner.new()
+	ai.city = CityState.from_document(EmptyCityTemplate.create(128))
+	var city := ai.city
+	ai.plan = {}
+	ai.level = 3
+	city.set_funds(50000)
+	var tower := Vector2i(44, 44)
+	city.set_building_id(44, 44, B.CONTROL_TOWER_1)
+	city.set_building_id(44, 39, B.ROAD_STRAIGHT_1)
+	for y in range(40, 42):
+		city.set_building_id(44, y, B.LOWER_CLASS_HOMES_1X1_1)
+		city.set_zone_id(44, y, 2)
+	var access := Planner.Access.new(ai)
+	city.set_building_id(44, 41, B.SMALL_PARK)
+	check(access.airfield_access(tower).is_empty(), "keep public lots along an airport approach")
+	city.set_building_id(44, 41, B.LOWER_CLASS_HOMES_1X1_1)
+	city.set_building_id(43, 40, B.CONTROL_TOWER_2)
+	check(access.airfield_access(tower).is_empty(), "keep housing when another terminal already has access")
+	city.set_building_id(43, 40, B.EMPTY)
+	var order := access.airfield_access(tower)
+	check(order.get("group") == CityToolIds.Group.BULLDOZER and order.get("limit", 0) > 0, "price clearance of a short airport approach")
+	check(ai.plan.get("passage") == ai.tile(Vector2i(44, 40)) and ai.plan.get("exit_tile") == ai.tile(Vector2i(44, 41)), "resume the correct road after clearance")
+	check(city.building_id(44, 41) == B.LOWER_CLASS_HOMES_1X1_1 and city.funds() == 50000, "leave live lots and cash intact during planning")
+	check(not Planner.valid({"frontage": 128 * 128}, 128), "reject an off-map terminal frontage")
 
 
 func metropolitan_sites() -> void:

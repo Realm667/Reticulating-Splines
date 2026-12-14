@@ -156,6 +156,8 @@ func approach() -> Dictionary:
 				action = detour(point, width)
 			if action.is_empty() and airport and ai.surplus >= 1500 and city.funds() >= ai.reserve() + 15000:
 				action = driveway(point, 1, true)
+				if action.is_empty() and kind in [B.CONTROL_TOWER_1, B.CONTROL_TOWER_2] and city.population() >= 4000000:
+					action = airfield_access(point)
 		if not action.is_empty():
 			if action.kind == "land_buy":
 				plan.access_walk = i
@@ -275,6 +277,116 @@ func driveway(p: Vector2i, width: int, apron := false) -> Dictionary:
 	if not test.ok or test.stopped_early or test.dry_points.is_empty() or test.dry_points.back() != end:
 		return {}
 	return ai.build(G.ROADS, 0, start, end)
+
+
+# Once a terminal is surrounded, a small piece of an ordinary block
+# can still give it a street entrance. Only displace existing lots if
+# none of the control towers has access and free routes have failed.
+func airfield_access(tower: Vector2i) -> Dictionary:
+	for id in [B.CONTROL_TOWER_1, B.CONTROL_TOWER_2]:
+		var i := city.buildings.find(id)
+		while i >= 0:
+			if accessible(ai.point(i), 1):
+				return {}
+			i = city.buildings.find(id, i + 1)
+	for length in range(2, 5):
+		for dir: Vector2i in DIR:
+			for shift in range(-2, 3):
+				var end := tower + dir * (3 - absi(shift)) + Vector2i(dir.y, dir.x) * shift
+				var street := end + dir * length
+				if not ai.road_at(street) or ai.wire(city.building_id(street.x, street.y)):
+					continue
+				if ai.owner and ai.world.owners[ai.tile(street)] != ai.owner:
+					continue
+				var route: Array[Vector2i] = []
+				for n in range(1, length + 1):
+					var p := street - dir * n
+					var j: int = ai.tile(p)
+					if j < 0 or ai.owner and ai.world.owners[j] != ai.owner:
+						break
+					var zone := city.zones[j] & 15
+					if not zone or zone > 6 or city.terrain[j] or city.underground[j] or city.is_water(p.x, p.y):
+						break
+					var b := city.buildings[j]
+					if b < B.DEVELOPED_FIRST or b > B.DEVELOPED_3X3_LAST:
+						break
+					route.append(p)
+				if route.size() == length:
+					var action := terminal_road(route)
+					if not action.is_empty():
+						return action
+	return {}
+
+
+func terminal_road(route: Array[Vector2i]) -> Dictionary:
+	var copy := CityState.copy_for_edit(city)
+	var edit := DemolishCommand.apply_path(copy, G.BULLDOZER, 0, route, SimRandom.new(1))
+	if not edit.ok or not edit.cost:
+		return {}
+	var lost := 0
+	for i in CoopWorld.changed_tiles(city.document, copy.document):
+		var zone := city.zones[i] & 15
+		if not zone or zone > 6 or ai.owner and ai.world.owners[i] != ai.owner:
+			return {}
+		if city.underground[i] != copy.underground[i] or (ai.point(i) not in route and copy.zones[i] & 15 != zone):
+			return {}
+		lost += 1
+	# Allow one small building to overhang the line. Leave bigger
+	# blocks in place and preserve both networks through the work.
+	if lost > 6:
+		return {}
+	var first: Vector2i = route.front()
+	var last: Vector2i = route.back()
+	# When the same clearance frees a second tile along the terminal,
+	# keep a short frontage for baggage and passenger traffic.
+	var step := (last - first).sign()
+	var side := Vector2i(step.y, step.x)
+	var frontage := -1
+	for q: Vector2i in [last + side, last - side]:
+		var j: int = ai.tile(q)
+		if j < 0 or ai.owner and ai.world.owners[j] != ai.owner:
+			continue
+		if city.buildings[j] < B.DEVELOPED_FIRST or copy.buildings[j] >= B.SMALL_PARK or city.underground[j]:
+			continue
+		var next: Vector2i = q + step
+		var k: int = ai.tile(next)
+		if k < 0 or city.zones[k] & 15 != 8:
+			continue
+		var extended := route.duplicate()
+		extended.append(q)
+		var trial := CityState.copy_for_edit(city)
+		var extra := DemolishCommand.apply_path(trial, G.BULLDOZER, 0, extended, SimRandom.new(1))
+		if extra.ok and trial.buildings[j] < B.SMALL_PARK:
+			route = extended
+			edit = extra
+			copy = trial
+			frontage = j
+			break
+	var road := NetworkCommand.apply(copy, G.ROADS, 0, first, last, -1, 0)
+	if not road.ok or road.stopped_early or road.dry_points.is_empty() or road.dry_points.back() != last:
+		return {}
+	var price: int = edit.cost + road.cost
+	if frontage >= 0:
+		var extension := NetworkCommand.apply(copy, G.ROADS, 0, last, ai.point(frontage), -1, 0)
+		if not extension.ok or extension.stopped_early:
+			return {}
+		price += extension.cost
+	if price + ai.reserve() > city.funds():
+		return {}
+	var grid := PowerPhase.run(copy, SimRandom.new(1))
+	var water := WaterPhase.run(copy)
+	if not grid.ok or not water.ok or grid.supplied_consumers < grid.consumers or water.watered_consumers < water.consumers:
+		return {}
+	var order: Dictionary = ai.build(G.BULLDOZER, 0, first, last)
+	if order.get("kind") != "build":
+		return {}
+	order.path = route.map(func(q: Vector2i) -> Array: return [q.x, q.y])
+	order.limit = edit.cost
+	plan.passage = ai.tile(first)
+	plan.exit_tile = ai.tile(last)
+	if frontage >= 0:
+		plan.frontage = frontage
+	return order
 
 
 func channel(map: CityState, p: Vector2i, dir: Vector2i) -> bool:

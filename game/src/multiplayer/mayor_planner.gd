@@ -110,6 +110,8 @@ static func valid(value: Variant, size: int) -> bool:
 		var end := Vector2i(int(value.tip) / size, int(value.tip) % size)
 		if (end - start).length_squared() not in [25, 49] or (start.x != end.x and start.y != end.y):
 			return false
+	if value.has("frontage") and not CoopWorld.whole_number(value.frontage, 0, size * size - 1):
+		return false
 	if value.has("passage"):
 		if not CoopWorld.whole_number(value.passage, 0, size * size - 1) or not CoopWorld.whole_number(value.get("exit_tile"), 0, size * size - 1):
 			return false
@@ -233,6 +235,17 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 		return Urban.new(self).connect_intake()
 	if plan.has("passage"):
 		return Districts.new(self).complete_passage()
+	if plan.has("frontage"):
+		var frontage := int(plan.frontage)
+		var stop := point(frontage)
+		plan.erase("frontage")
+		if city.buildings[frontage] < B.SMALL_PARK and not city.underground[frontage] and city.zones[frontage] & 15 <= 6 and (not owner or world.owners[frontage] == owner):
+			for dir: Vector2i in RegionRules.DIRECTIONS:
+				var entry := stop + dir
+				if road_at(entry) and (not owner or world.owners[tile(entry)] == owner):
+					var test := NetworkCommand.apply(CityState.copy_for_edit(city), G.ROADS, 0, entry, stop, -1, 0)
+					if test.ok and not test.stopped_early and stop in test.dry_points and test.cost + reserve() < city.funds():
+						return build(G.ROADS, CityToolIds.Roads.ROAD, entry, stop)
 	if plan.has("spur"):
 		return Land.new(self).finish_spur()
 	if plan.has("rebuild"):
