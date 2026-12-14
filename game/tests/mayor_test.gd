@@ -844,6 +844,18 @@ func metropolitan_sites() -> void:
 	var link := sites.span(city, city.index_of(40, 90), Sc2TileFlags.PIPED, Sc2TileFlags.WATERED, true)
 	check(link.get("start") == [41, 90] and link.get("finish") == [94, 90] and link.get("limit", 0) > 0, "fund a remote water crossing")
 	check(not city.is_piped(65, 90), "quote the remote crossing on a copy")
+	var clinic := CityState.copy_for_edit(city)
+	clinic.set_building_id(84, 90, B.HOSPITAL)
+	clinic.set_tile_flag(84, 90, Sc2TileFlags.PIPED, true)
+	var medic := Planner.new()
+	medic.city = clinic
+	medic.level = 3
+	medic.plan = {"pipe_walk": clinic.index_of(84, 90)}
+	var service := Planner.Sites.new(medic).water_link()
+	check(service.get("start") == [85, 90] and service.get("finish") == [94, 90] and service.get("limit", 0) > 0, "fund an isolated clinic beyond the local water search")
+	check(not clinic.is_piped(85, 90), "keep the clinic connection on the trial map")
+	clinic.set_tile_flag(91, 90, Sc2TileFlags.PIPED, true)
+	check(not Planner.Sites.new(medic).remote_service(clinic.index_of(84, 90)), "prefer a local feeder when a pipe is in reach")
 	var source := Vector2i(50, 50)
 	city.set_tile_flag(50, 50, Sc2TileFlags.POWERED, true)
 	var bank := [city.index_of(47, 50), 7, 5, planner.tile(source), G.WATER, 1, 0, 1]

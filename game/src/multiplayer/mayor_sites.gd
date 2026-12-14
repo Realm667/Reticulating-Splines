@@ -1289,6 +1289,22 @@ func reconnect() -> Dictionary:
 # An airport, power station or arcology can touch a live conductor
 # without its internal pipes reaching the pumped network. Search one
 # band at a time for the shortest feasible independent supply.
+# Keep a general shortage on the normal pump and feed path. A long
+# underground crossing is for an isolated building with no other
+# pipe within the seven-tile range of a local connection.
+func remote_service(i: int) -> bool:
+	if city.buildings[i] not in [B.HOSPITAL, B.POLICE_STATION, B.FIRE_STATION] or city.population() < 4000000:
+		return false
+	var p: Vector2i = ai.point(i)
+	for x in range(-7, 8):
+		var radius := 7 - absi(x)
+		for y in range(-radius, radius + 1):
+			var j: int = ai.tile(p + Vector2i(x, y))
+			if j >= 0 and city.tile_flags[j] & Sc2TileFlags.PIPED and city.buildings[j] != city.buildings[i]:
+				return false
+	return true
+
+
 func water_link() -> Dictionary:
 	if ai.day < int(plan.get("pipe_due", 0)) or city.funds() < ai.reserve() + 300:
 		return {}
@@ -1302,13 +1318,22 @@ func water_link() -> Dictionary:
 	for i in range(cursor, end):
 		if (city.buildings[i] < B.DEVELOPED_FIRST and city.buildings[i] != B.SMALL_PARK) or flags[i] & Sc2TileFlags.WATERED or not flags[i] & Sc2TileFlags.PIPED:
 			continue
+		# A detached emergency service can be dry even with every
+		# residential block supplied. Quote the nearest owned connection
+		# before buying a right of way across the intervening lots.
+		var emergency := remote_service(i)
+		if emergency:
+			var link := span(city, i, Sc2TileFlags.PIPED, Sc2TileFlags.WATERED, true)
+			if not link.is_empty():
+				return link
+		var distant := emergency or city.buildings[i] in [B.CRANE, B.CONTROL_TOWER_1, B.CONTROL_TOWER_2]
 		var p: Vector2i = ai.point(i)
 		for step: Vector2i in RegionRules.DIRECTIONS:
 			var start := p + step
 			var index: int = ai.tile(start)
 			if index < 0 or flags[index] & Sc2TileFlags.PIPED:
 				continue
-			for length in range(2, 21 if city.buildings[i] in [B.CRANE, B.CONTROL_TOWER_1, B.CONTROL_TOWER_2] else 8):
+			for length in range(2, 21 if distant else 8):
 				var q := p + step * length
 				var j: int = ai.tile(q)
 				if j < 0:
