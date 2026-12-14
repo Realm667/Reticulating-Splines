@@ -142,9 +142,15 @@ func supply() -> Dictionary:
 	var order := locate(G.POWER, tool)
 	if order.get("kind") == "build" and order.group == G.POWER:
 		plan.grid_due = ai.day + 30
-	elif order.is_empty() and not plan.has("site_scan"):
-		plan.grid_due = ai.day + 45
-		ai.reason = ""
+	elif order.is_empty():
+		# Retain the current slice until we have checked the whole map.
+		# An investment search uses the same cursor and would restart
+		# both searches every turn, even on a grid with spare capacity.
+		if plan.has("site_scan"):
+			ai.reason = "wait"
+		else:
+			plan.grid_due = ai.day + 45
+			ai.reason = ""
 	return order
 
 

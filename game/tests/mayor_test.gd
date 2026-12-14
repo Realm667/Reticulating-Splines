@@ -89,6 +89,7 @@ func run() -> void:
 	check(last >= days and own.error.is_empty(), "advancement " + own.error)
 	if args.is_empty():
 		input_response(own.city)
+		plant_search(own.city)
 	session.stop()
 	session.free()
 	if args.is_empty():
@@ -130,6 +131,27 @@ func relief_example(source: CityState) -> void:
 	check(districts.steep_foundation(), "use small serviced plots on steep terrain")
 	planner.city.set_tile_flag(20, 12, Sc2TileFlags.WATER, true)
 	check(not districts.steep_foundation(), "exclude water from the land relief sample")
+
+
+func plant_search(source: CityState) -> void:
+	const Planner = CoopSession.Mayors.Planner
+	var planner := Planner.new()
+	planner.city = CityState.copy_for_edit(source)
+	planner.own = CoopWorld.new()
+	planner.own.engine = SimulationEngine.new(planner.city)
+	planner.level = 3
+	planner.plan = {"origin": 0}
+	# A busy grid can still have spare capacity. With no available
+	# connection the search must finish both halves of a 64-wide map.
+	planner.own.engine.power_usage_percent = 90
+	planner.city.tile_flags.fill(0)
+	var sites := Planner.Sites.new(planner)
+	check(sites.supply().is_empty() and planner.plan.get("site_scan") == Planner.Sites.SLICE, "scan first half")
+	check(planner.reason == "wait", "do not let a civic project reset the generator search")
+	planner.day += 1
+	planner.reason = ""
+	check(sites.supply().is_empty() and not planner.plan.has("site_scan"), "finish generator search")
+	check(planner.reason.is_empty() and planner.plan.get("grid_due", 0) > planner.day, "release other projects after search")
 
 
 func coincident_expiry(source: CityState) -> void:
