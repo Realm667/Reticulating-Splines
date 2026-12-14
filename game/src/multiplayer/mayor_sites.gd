@@ -127,7 +127,7 @@ func supply() -> Dictionary:
 	var load_percent: int = ai.own.engine.power_usage_percent
 	if load_percent < 100 - 5 * ai.level:
 		return {}
-	var urgent := load_percent >= 97
+	var urgent: bool = load_percent >= 97 or ai.day < int(plan.get("recovery_budget", 0))
 	if urgent:
 		ai.reason = "wait"
 	if not urgent and ai.developed > 80 and ai.day >= int(plan.get("source_due", 0)):

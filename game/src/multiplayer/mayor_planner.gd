@@ -221,6 +221,11 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 		return {}
 	if day < int(plan.get("verify", 0)):
 		return {}
+	if plan.has("recovery_budget"):
+		if day >= int(plan.recovery_budget):
+			plan.erase("recovery_budget")
+		elif own.engine.power_usage_percent >= 85 and city.funds() < reserve() + 4500:
+			return {}
 	if developed > 75 and plan.has("blocks") and not plan.blocks.is_empty() and plan.blocks.back()[Districts.FINISHED]:
 		if not plan.has("routes") or plan.routes.is_empty() or plan.routes.back()[Corridors.DONE]:
 			var sites := Sites.new(self)
@@ -337,6 +342,11 @@ func finance(annual: bool) -> Dictionary:
 	# expansion until savings recover, but keep maintaining its roads.
 	if recent_replacement and surplus > 0 and city.funds() >= RESERVE[level] / 2:
 		crisis = false
+	# A forced cut can mask the actual load while occupied buildings
+	# empty. Wait for a replacement reserve and power headroom before
+	# committing additional lots against that transient low demand.
+	if city.funds() < 700 and city.document.misc_u32(Sc2MiscLayout.NORMAL_POPULATION) > 25000:
+		plan.recovery_budget = day + 4500
 	var save := goal == "wealth" and behind
 	var tax := 12 if crisis and city.funds() < 700 else (9 if crisis else (9 + level if save else 7))
 	if not crisis and renewal > city.funds() and city.population() < 2000:

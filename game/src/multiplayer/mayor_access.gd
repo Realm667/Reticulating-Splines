@@ -570,6 +570,18 @@ func close_gap(p: Vector2i, park: bool) -> Dictionary:
 		if not trial.ok or trial.stopped_early or copy.building_id(p.x, p.y) != id or trial.cost + price > 60:
 			return {}
 		if park:
+			# This query is the same read-only reach analysis shown in the
+			# trip overlay. A parallel bus route may already reach every
+			# destination. Keep the park if neither side benefits.
+			var gain := 0
+			for from: Vector2i in [p - axis, p + axis]:
+				var before := TripReachAnalysis.inspect(city, from)
+				var after := TripReachAnalysis.inspect(copy, from)
+				if not before.ok or not after.ok:
+					return {}
+				gain += after.destinations.size() - before.destinations.size()
+			if gain <= 0:
+				continue
 			var order: Dictionary = ai.build(G.BULLDOZER, 0, p)
 			if order.get("kind") == "build":
 				order.limit = price
