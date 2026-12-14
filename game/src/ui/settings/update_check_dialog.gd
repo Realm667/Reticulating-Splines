@@ -59,19 +59,25 @@ func _show_notice(notice_title: String, message: String) -> void:
 # a window can have only one exclusive child, so show this dialog as a child
 # of the top modal window
 func _popup_above_modal() -> void:
+	popup_above(self)
+
+
+func popup_above(window: Window) -> void:
 	var parent_window: Node = home
 	var windows := get_tree().root.get_embedded_subwindows()
 
 	for index in range(windows.size() - 1, -1, -1):
-		if windows[index] != self and windows[index].exclusive:
+		if windows[index] != window and windows[index] != self and windows[index].exclusive:
 			parent_window = windows[index]
 
 			break
 
-	if get_parent() != parent_window:
-		reparent(parent_window, false)
+	if window.get_parent() == null:
+		parent_window.add_child(window)
+	elif window.get_parent() != parent_window:
+		window.reparent(parent_window, false)
 
-	popup_centered()
+	window.popup_centered()
 
 
 # keep the dialog when a temporary parent window closes

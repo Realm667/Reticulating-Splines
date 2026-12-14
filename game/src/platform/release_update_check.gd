@@ -1,7 +1,7 @@
 class_name ReleaseUpdateCheck
 extends RefCounted
 ## Rules for the optional check for a newer published Reticulating Splines release on GitHub.
-## Discovery never installs anything. Only a player action may start the macOS updater.
+## Discovery never installs anything. Only a player action may start an updater.
 
 enum Status {
 	UPDATE_AVAILABLE,
@@ -144,18 +144,28 @@ static func select_release(releases: Array, current: String) -> Outcome:
 		# Never open a foreign URL or a different tag supplied in release metadata.
 		var expected: String = RELEASE_PAGE_PREFIX + tag
 		newest.url = expected if entry.get("html_url") == expected else LATEST_RELEASE_PAGE
-		newest.mac_update = newest.url == expected and tag == "v" + version and _mac_assets(entry, version)
+		var direct: bool = newest.url == expected and tag == "v" + version
+		newest.mac_update = direct and _has_assets(entry, version, MAC_FEED, "macos-universal.dmg")
+		var arch := "arm64" if OS.has_feature("arm64") else ("x86_64" if OS.has_feature("x86_64") else "")
+		newest.windows_update = direct and _windows_assets(entry, version, arch)
 	if newest.version.is_empty():
 		return failed("GitHub has no published Reticulating Splines release.")
 	newest.status = Status.UPDATE_AVAILABLE if is_newer(newest.version, current) else Status.UP_TO_DATE
 	return newest
 
 
-static func _mac_assets(entry: Dictionary, version: String) -> bool:
+static func _windows_assets(entry: Dictionary, version: String, architecture: String) -> bool:
+	if architecture not in ["x86_64", "arm64"]:
+		return false
+	var platform := "windows-x64" if architecture == "x86_64" else "windows-arm64"
+	return _has_assets(entry, version, "ReticulatingSplines-" + platform + ".json", platform + ".zip")
+
+
+static func _has_assets(entry: Dictionary, version: String, feed: String, suffix: String) -> bool:
 	if not entry.get("assets") is Array or version.contains("-rs."):
 		return false
 	var base := DOWNLOAD_PREFIX + "v" + version + "/"
-	var required := [MAC_FEED, "ReticulatingSplines-%s-macos-universal.dmg" % version]
+	var required := [feed, "ReticulatingSplines-%s-%s" % [version, suffix]]
 	for asset in entry.assets:
 		if not asset is Dictionary or asset.get("state") != "uploaded":
 			continue
@@ -190,6 +200,7 @@ static func header_value(headers: PackedStringArray, header_name: String) -> Str
 
 class Outcome extends RefCounted:
 	var mac_update := false
+	var windows_update := false
 	var status := Status.FAILED
 	var version := ""
 	var url := LATEST_RELEASE_PAGE

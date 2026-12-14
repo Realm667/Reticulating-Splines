@@ -26,6 +26,7 @@ import zipfile
 
 import build_fluidsynth
 import rs_release_assets
+import rs_windows_update
 import rs_macos_update
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -348,7 +349,7 @@ def build(output, label, godot, native, platforms=None, require_notarization=Fal
         source.mkdir()
         archive = work / 'source.tar'
         with archive.open('wb') as stream:
-            subprocess.run(['git', 'archive', commit, 'game', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'docs/install.md', *(['packs'] if reticulating_splines else [])],
+            subprocess.run(['git', 'archive', commit, 'game', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'docs/install.md', *(['packs', 'tools/windows-updater'] if reticulating_splines else [])],
                            cwd=ROOT, stdout=stream, check=True)
         with tarfile.open(archive) as stream:
             stream.extractall(source, filter='data')
@@ -381,6 +382,8 @@ def build(output, label, godot, native, platforms=None, require_notarization=Fal
             (folder / 'VERSION.txt').write_text(f'{display} {version}\nBuild: {label}\nCommit: {commit}\nGodot: {engine}\n')
             if reticulating_splines:
                 rs_release_assets.install(source, folder, platform, source_zip)
+                if platform in rs_windows_update.ARCHES and '-rs.' not in version:
+                    rs_windows_update.build(source, folder, platform)
                 if not platform.startswith('macos'):
                     rs_release_assets.inventory(folder)
             if platform.startswith('windows'):
@@ -436,7 +439,10 @@ def build(output, label, godot, native, platforms=None, require_notarization=Fal
         if mac_updates:
             signing.update(sparkle=rs_macos_update.SPARKLE_VERSION,
                            update_public_key=rs_macos_update.public_key())
+    windows_key = rs_windows_update.public_key() if reticulating_splines and '-rs.' not in version and any(
+        platform in rs_windows_update.ARCHES for platform, _, _ in selected) else None
     (output / 'build-info.json').write_text(json.dumps(dict(version=version, label=label, commit=commit,
+                                                          windows_update_public_key=windows_key,
                                                           engine=engine, macos_signing=signing, sha256=hashes),
                                                      indent=2) + '\n')
 

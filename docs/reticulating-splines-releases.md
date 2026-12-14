@@ -42,6 +42,16 @@ For each approved release, finish signing and stapling the DMG first. Verify the
 
 Run the same command without `--sign-with-notes` to verify the final files without accessing any private key. Add the printed feed hash to the final checksum list. Attach the unchanged XML alongside the DMG under the matching GitHub tag, then recheck both downloaded files with the verifier. Release assets cannot be edited in place. Sign a new version for any change. The signing tool performs no uploads.
 
+## Windows updates from GitHub (planned for Beta 4)
+
+Install the first enabled ZIP manually in a writable folder. Keep the whole package together, including `RSUpdater.exe` and `SHA256SUMS.txt`. From the main menu, check for updates, review the signed notes, download the ZIP and explicitly confirm installation and restart. Missing release assets, legacy packages and developer installations marked with `LOCAL-BUILD.json` retain the browser download. There is no background installation or privilege elevation.
+
+The desktop job needs Go 1.25 or newer. It cross-compiles the standalone helper for x64 and ARM64 from the archived commit with the pinned public key. Both Windows jobs run the helper tests and verify the actual packaged inventory before the game smoke test. Keep the file allowlist in `tools/windows-updater/package.go` in sync with any new program files.
+
+After both ZIPs pass verification, run `python tools/sign_rs_windows.py PACKAGES --commit FULL_SHA --version 1.0.0-beta.4 --sign-with-notes PLAIN_TEXT_FILE` locally. Use the same protected standard input and release key as for macOS. The Windows signature covers a Windows-specific prefix, version, architecture, size, SHA-256 and plain-text notes. Run again without `--sign-with-notes` to verify. Include both printed hashes in the final checksums and attach `ReticulatingSplines-windows-x64.json` and `ReticulatingSplines-windows-arm64.json` beside the matching ZIPs on the same tag. Verify the downloaded files again. Never include a private key in CI or a package.
+
+Before release, exercise a signed update on each architecture using disposable cities and a pending cloud queue. Check cancel, interrupted transfer, modified local files, normal shutdown and restart. Only unchanged inventoried program files and shipped packs may be replaced. The helper keeps replaced files under `.rs-update-*/previous` and reverses the moves on a detected installation or process creation failure. These are partial backups, not complete installations. Keep them until the new game starts correctly. After a power loss, preserve the folder and personal data before repairing from a clean ZIP.
+
 ## Publishing
 
 After the authorized build and its native smoke jobs pass, download `rs-desktop-packages`, verify its recorded commit and hashes, and publish an explicitly approved tag/version with the matching archives, checksums and build metadata. Keep prior release tags and assets unchanged. Clearly label non-notarized macOS previews and the tested platforms in the release notes. Run applicable project validation and retain unchanged evidence instead of repeating unrelated checks.

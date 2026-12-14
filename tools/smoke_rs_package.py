@@ -14,6 +14,7 @@ import zipfile
 
 from rs_release_assets import verify_manifest
 import rs_macos_update
+import rs_windows_update
 
 
 def digest(path):
@@ -103,6 +104,12 @@ def smoke(packages, platform, output):
                 count = verify_files(folder)
                 extension = ".exe" if platform.startswith("windows") else ".arm64" if platform.endswith("arm64") else ".x86_64"
                 binary = folder / ("ReticulatingSplines" + extension)
+                if platform in rs_windows_update.ARCHES and "-rs." not in info["version"]:
+                    if info.get("windows_update_public_key") != rs_windows_update.public_key():
+                        raise ValueError("Unexpected Windows signing key")
+                    helper = folder / rs_windows_update.HELPER
+                    rs_windows_update.verify_binary(helper.read_bytes(), platform)
+                    subprocess.run([str(helper), "--self-test"], cwd=folder, env=env, check=True, timeout=30)
             data = app / "Contents/Resources/bundled-packs" if platform.startswith("macos") else folder / "data"
             for kind in ("graphic", "music", "sounds"):
                 verify_manifest(data / kind / "reticulating-splines/pack.json")

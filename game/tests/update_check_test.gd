@@ -18,6 +18,7 @@ func _run() -> void:
 	AppLocalization.select("en")
 	_check_responses()
 	_check_mac_assets()
+	await _check_windows_update()
 	var path := "user://update_check_%d.cfg" % OS.get_process_id()
 	_check_store(path)
 	await _check_dialog()
@@ -29,6 +30,52 @@ func _run() -> void:
 	print(("PASS: release version rules, GitHub responses and rate limits, stored update state, "
 		+ "dialog actions, daily and manual checks, settings and Help menu"))
 	quit()
+
+
+func _check_windows_update() -> void:
+	var version := "1.0.0-beta.5"
+	for arch in ["x64", "arm64"]:
+		var cpu := "x86_64" if arch == "x64" else "arm64"
+		var entry := _release("v" + version)
+		entry.assets = []
+		for file in ["ReticulatingSplines-windows-%s.json" % arch, "ReticulatingSplines-%s-windows-%s.zip" % [version, arch]]:
+			entry.assets.append({"name": file, "state": "uploaded",
+				"browser_download_url": Check.DOWNLOAD_PREFIX + "v" + version + "/" + file})
+		assert(Check._windows_assets(entry, version, cpu))
+		assert(not Check._windows_assets(entry, version, "arm64" if arch == "x64" else "x86_64"))
+		assert(not Check._windows_assets(entry, version, "x86_32"))
+		assert(not Check._windows_assets(entry, "1.0.0-beta.6", cpu))
+		entry.assets[0].browser_download_url = "https://example.org/other.json"
+		assert(not Check._windows_assets(entry, version, cpu))
+		entry.assets.pop_front()
+		assert(not Check._windows_assets(entry, version, cpu))
+	var dialog := UpdateCheckDialog.new()
+	root.add_child(dialog)
+	var session := ApplicationUpdates.WindowsUpdate.new()
+	session.folder = ProjectSettings.globalize_path("user://rs-update-%d" % OS.get_process_id())
+	assert(DirAccess.make_dir_absolute(session.folder) == OK)
+	session.guard = func() -> bool: return true
+	session._show_panel(dialog, version)
+	assert(session.panel.get_ok_button().disabled)
+	var file := FileAccess.open(session.folder.path_join("notes"), FileAccess.WRITE)
+	file.store_string("Signed notes")
+	file.close()
+	session._poll()
+	assert(session.notes.text == "Signed notes" and not session.panel.get_ok_button().disabled)
+	session._confirm()
+	assert(session.downloading and FileAccess.file_exists(session.folder.path_join("download")))
+	assert(session.panel.get_ok_button().disabled)
+	assert(session._signal_helper("ready"))
+	session._poll()
+	assert(session.ready and session.progress.value == 100)
+	assert(not FileAccess.file_exists(session.folder.path_join("install")))
+	session.guard = func() -> bool: return false
+	session._confirm()
+	assert(not session.failure.is_empty() and not session.committed)
+	session.panel.free()
+	session._cleanup()
+	dialog.free()
+	await process_frame
 
 
 func _mac_release(version: String) -> Dictionary:

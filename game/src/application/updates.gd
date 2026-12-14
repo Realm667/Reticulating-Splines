@@ -8,6 +8,7 @@ signal running_changed(running: bool)
 signal status_changed(checked_at: int, error: String)
 
 const SettingsStore = preload("res://src/ui/settings/app_settings_store.gd")
+const WindowsUpdate = preload("res://src/application/windows_update.gd")
 
 var preferences: AppPreferences
 var host: Node
@@ -19,6 +20,9 @@ var show_all_outcomes := false
 var release_page := 1
 var releases: Array = []
 var mac_version := ""
+var windows_version := ""
+var windows_session: WindowsUpdate
+var confirm_windows_restart: Callable
 var updater_pid := -1
 var restart_allowed: Callable
 const MAX_RELEASE_PAGES := 10
@@ -34,6 +38,8 @@ func bind_ui(request_host: Node, update_dialog: UpdateCheckDialog, can_restart :
 	dialog = update_dialog
 	dialog.download_requested.connect(_download_release)
 	dialog.skip_requested.connect(_skip_release)
+	if "--rs-update-failed" in OS.get_cmdline_user_args():
+		dialog.show_failure.call_deferred(tr("The update could not be installed. Check the installation folder and try again."))
 
 
 # check at startup, not more than one time each day
@@ -51,7 +57,7 @@ func check_now() -> void:
 
 
 func _start(manual: bool) -> void:
-	if updater_pid > 0:
+	if updater_pid > 0 or windows_session != null:
 		return
 	# a manual request during an automatic check shows that check's result
 	show_all_outcomes = show_all_outcomes or manual
@@ -129,7 +135,8 @@ func finish(outcome: ReleaseUpdateCheck.Outcome, now := int(Time.get_unix_time_f
 		ReleaseUpdateCheck.Status.UPDATE_AVAILABLE:
 			if manual or outcome.version != preferences.update_skipped_version:
 				mac_version = outcome.version if outcome.mac_update and not _mac_helper().is_empty() else ""
-				dialog.show_update(outcome.version, current_version, outcome.url, not mac_version.is_empty())
+				windows_version = outcome.version if outcome.windows_update and WindowsUpdate.available() else ""
+				dialog.show_update(outcome.version, current_version, outcome.url, not mac_version.is_empty() or not windows_version.is_empty())
 		ReleaseUpdateCheck.Status.UP_TO_DATE:
 			if manual:
 				dialog.show_latest(current_version)
@@ -139,11 +146,29 @@ func finish(outcome: ReleaseUpdateCheck.Outcome, now := int(Time.get_unix_time_f
 
 
 func _download_release(version: String, url: String) -> void:
+	if not windows_version.is_empty() and version == windows_version:
+		_start_windows_update.call_deferred(version)
+		return
 	if not mac_version.is_empty() and version == mac_version:
 		_start_mac_update.call_deferred(version)
 		return
 	_open_url(url)
 	_skip_release(version)
+
+
+func _start_windows_update(version: String) -> void:
+	if windows_session != null or version != windows_version or not ReleaseUpdateCheck.is_newer(version, current_version):
+		return
+	if not _safe_to_restart() or not confirm_windows_restart.is_valid():
+		dialog.show_failure(tr("Save your city, leave multiplayer and check for updates again from the main menu."))
+		return
+	windows_session = WindowsUpdate.new()
+	running_changed.emit(true)
+	var error := await windows_session.run(dialog, version, restart_allowed, confirm_windows_restart)
+	windows_session = null
+	running_changed.emit(false)
+	if not error.is_empty():
+		dialog.show_failure(error)
 
 
 func _mac_helper() -> String:

@@ -33316,6 +33316,22 @@ msgstr "Colinas mediterráneas"
 msgid "Volcanic island"
 msgstr "Isla volcánica"
 
+#. Windows update from a GitHub release.
+msgid "The update could not be installed. Check the installation folder and try again."
+msgstr "No se pudo instalar la actualización. Comprueba la carpeta de instalación e inténtalo de nuevo."
+
+#. Windows update from a GitHub release.
+msgid "Local files have changed. The update stopped to protect your files."
+msgstr "Se modificaron archivos locales. La actualización se detuvo para proteger tus archivos."
+
+#. Windows update from a GitHub release.
+msgid "Checking the update signature…"
+msgstr "Comprobando la firma de la actualización…"
+
+#. Windows update from a GitHub release.
+msgid "Install and restart"
+msgstr "Instalar y reiniciar"
+
 #. macOS update from a GitHub release.
 msgid "Reticulating Splines %s is available. You have version %s. Review the changes, then confirm the update and restart."
 msgstr "Reticulating Splines %s está disponible. Tienes la versión %s. Revisa los cambios y confirma la actualización y el reinicio."

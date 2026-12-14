@@ -12866,6 +12866,22 @@ msgstr "지중해성 구릉지"
 msgid "Volcanic island"
 msgstr "화산섬"
 
+#. Windows update from a GitHub release.
+msgid "The update could not be installed. Check the installation folder and try again."
+msgstr "업데이트를 설치할 수 없습니다. 설치 폴더를 확인하고 다시 시도하세요."
+
+#. Windows update from a GitHub release.
+msgid "Local files have changed. The update stopped to protect your files."
+msgstr "로컬 파일이 변경되었습니다. 파일을 보호하기 위해 업데이트를 중단했습니다."
+
+#. Windows update from a GitHub release.
+msgid "Checking the update signature…"
+msgstr "업데이트 서명 확인 중…"
+
+#. Windows update from a GitHub release.
+msgid "Install and restart"
+msgstr "설치 후 다시 시작"
+
 #. macOS update from a GitHub release.
 msgid "Reticulating Splines %s is available. You have version %s. Review the changes, then confirm the update and restart."
 msgstr "Reticulating Splines %s 버전을 사용할 수 있습니다. 현재 버전은 %s입니다. 변경 사항을 확인하고 업데이트와 재시작을 승인하세요."

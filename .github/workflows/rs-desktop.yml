@@ -105,9 +105,11 @@ jobs:
           run-id: ${{ inputs.native_run || github.run_id }}
           path: local/native
           merge-multiple: true
-      - name: Verify the Mac update feed against Sparkle with disposable keys
+      - name: Verify Windows and Mac release signing with disposable keys
         run: |
+          go version
           python -m pip install --only-binary=:all: 'cryptography>=45,<51'
+          python -m unittest discover -s tools -p test_rs_windows.py -v
           python -m unittest discover -s tools -p test_rs_macos.py -v
       - name: Prepare macOS signing
         if: inputs.signing != 'none'
@@ -179,6 +181,10 @@ jobs:
         with:
           name: rs-desktop-packages
           path: local/packages
+      - name: Exercise Windows update, cancel and rollback
+        if: runner.os == 'Windows'
+        working-directory: tools/windows-updater
+        run: go test -count=1 -timeout 120s -v .
       - name: Install Linux audio runtime
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2t64

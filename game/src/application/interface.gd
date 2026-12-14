@@ -215,6 +215,7 @@ func _build_main_menu() -> void:
 	mods_panel.open_folder_requested.connect(app.settings.open_mods_folder)
 	app.scripting.mods.changed.connect(app.settings.show_mods)
 	app.updates.bind_ui(app, app.main_overlays.update_dialog, _can_restart_for_update)
+	app.updates.confirm_windows_restart = _confirm_windows_restart
 	app.updates.running_changed.connect(app.main_overlays.settings_dialog.set_update_check_running)
 	app.updates.status_changed.connect(app.main_overlays.settings_dialog.set_update_status)
 	app.reference_import_dialog = app.main_overlays.asset_import_dialog
@@ -225,6 +226,21 @@ func _build_main_menu() -> void:
 	app.main_overlays.save_changes_dialog.confirmed.connect(app.city_files.save_pending_city_exit)
 	app.main_overlays.save_changes_dialog.canceled.connect(app.city_files.cancel_pending_city_exit)
 	app.main_overlays.save_changes_dialog.custom_action.connect(app.city_files.on_save_changes_action)
+
+
+func _confirm_windows_restart(commit: Callable, panel: Window) -> void:
+	# A pending upload warning must be above the update and settings dialogs.
+	var warning := app.cloud_ui.content.confirm
+	var home := warning.get_parent()
+	warning.reparent(panel, false)
+	app.cloud_ui.confirm_exit(func() -> void:
+		if _can_restart_for_update() and commit.is_valid() and commit.call():
+			app.city_files._quit_after_cloud_notice()
+	)
+	if warning.visible:
+		warning.visibility_changed.connect(warning.reparent.bind(home, false), CONNECT_ONE_SHOT)
+	else:
+		warning.reparent(home, false)
 
 
 func _can_restart_for_update() -> bool:
