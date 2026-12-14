@@ -206,6 +206,12 @@ func metropolitan_limits() -> void:
 		check(CoopSession.Mayors.Planner.valid(renewal, size), "campus can resume")
 		renewal.new_kind += 1
 		check(not CoopSession.Mayors.Planner.valid(renewal, size), "unknown campus rejected")
+		for group: int in [CityToolIds.Group.RESIDENTIAL, CityToolIds.Group.COMMERCIAL]:
+			renewal.new_kind = 256 * group + 1
+			check(CoopSession.Mayors.Planner.valid(JSON.parse_string(JSON.stringify(renewal)), size), "reuse served power sites")
+			renewal.previous = CityToolIds.Group.REWARDS
+			check(not CoopSession.Mayors.Planner.valid(renewal, size), "protect rewards from conversion")
+			renewal.previous = CityToolIds.Group.POWER
 		renewal.new_kind = 256 * CityToolIds.Group.INDUSTRIAL + 1
 		check(not CoopSession.Mayors.Planner.valid(renewal, size), "protect utility from rezoning")
 		renewal.previous = CityToolIds.Group.COMMERCIAL

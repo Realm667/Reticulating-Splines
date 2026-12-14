@@ -66,9 +66,9 @@ func rebalance() -> Dictionary:
 	return prepare(G.INDUSTRIAL, 1)
 
 
-func zoning_valid(map: CityState, p: Vector2i) -> bool:
-	var quote := ZoneCommand.preview_rectangle(map, G.INDUSTRIAL, 1, p, p + Vector2i(2, 2))
-	return quote.ok and quote.changed_tiles == 9 and quote.affordable and quote.cost + ai.reserve() < map.funds()
+func zoning_valid(map: CityState, p: Vector2i, group: int = G.INDUSTRIAL, width := 3) -> bool:
+	var quote := ZoneCommand.preview_rectangle(map, group, 1, p, p + Vector2i.ONE * (width - 1))
+	return quote.ok and quote.changed_tiles == width * width and quote.affordable and quote.cost + ai.reserve() < map.funds()
 
 
 func prepare(group: int, tool: int) -> Dictionary:
@@ -178,8 +178,8 @@ func replace(p: Vector2i, group: int, tool: int, old: int) -> Dictionary:
 	var pointer := p + Vector2i.ONE * ((entry.area - 1) / 2) if group != G.INDUSTRIAL else p
 	if not edit.ok or city.funds() < ai.reserve() + entry.cost + edit.cost + 1500:
 		return {}
-	if group == G.INDUSTRIAL:
-		if not zoning_valid(copy, p):
+	if group in [G.RESIDENTIAL, G.COMMERCIAL, G.INDUSTRIAL]:
+		if not zoning_valid(copy, p, group, width):
 			return {}
 	elif not BuildingSites.preview_valid(copy, group, tool, pointer):
 		return {}
@@ -207,6 +207,8 @@ func replace(p: Vector2i, group: int, tool: int, old: int) -> Dictionary:
 	for x in range(maxi(0, p.x - 3), mini(city.map_size, p.x + width + 3)):
 		for y in range(maxi(0, p.y - 3), mini(city.map_size, p.y + width + 3)):
 			var i := city.index_of(x, y)
+			if old == G.POWER and group in [G.RESIDENTIAL, G.COMMERCIAL] and flags[i] & Sc2TileFlags.WATERED and not after[i] & Sc2TileFlags.WATERED and not bounds.has_point(Vector2i(x, y)):
+				return {}
 			if flags[i] & Sc2TileFlags.POWERED and not after[i] & Sc2TileFlags.POWERED and not bounds.has_point(Vector2i(x, y)):
 				if copy.buildings[i] != city.buildings[i]:
 					continue
@@ -228,11 +230,11 @@ func resume() -> Dictionary:
 	var group := int(plan.new_kind) / 256
 	var tool := int(plan.new_kind) % 256
 	var old := int(plan.previous)
-	var width := 3 if group == G.INDUSTRIAL else ToolCatalog.tool(group, tool).area
+	var width := 4 if group in [G.RESIDENTIAL, G.COMMERCIAL] else (3 if group == G.INDUSTRIAL else ToolCatalog.tool(group, tool).area)
 	var pointer := p + Vector2i.ONE * ((width - 1) / 2)
-	if group == G.INDUSTRIAL:
-		if ai.day < int(plan.rebuild_due) and zoning_valid(city, p):
-			return ai.build(group, tool, p, p + Vector2i(2, 2))
+	if group in [G.RESIDENTIAL, G.COMMERCIAL, G.INDUSTRIAL]:
+		if ai.day < int(plan.rebuild_due) and zoning_valid(city, p, group, width):
+			return ai.build(group, tool, p, p + Vector2i.ONE * (width - 1))
 	elif ai.day < int(plan.rebuild_due) and BuildingSites.preview_valid(city, group, tool, pointer):
 		return ai.build(group, tool, pointer)
 	plan.erase("rebuild")
@@ -317,8 +319,62 @@ func retire(tool: int) -> Dictionary:
 	return order
 
 
-# Current prices in ordinance_snapshot are annualized in units of 75.
-# Do not lock in future spending based on an exceptional treasury balance.
+# A new large generator can cover several older gas plants. If a
+# landlocked town cannot reach its next milestone, reuse surplus
+# sites rather than paying to rebuild them for another fifty years.
+func reclaim(sites: RefCounted) -> Dictionary:
+	if not plan.has("full") or plan.has("supply_check") or ai.day < int(plan.get("reuse_due", 0)):
+		return {}
+	if ai.day < int(plan.get("verify", 0)) + 3000 or city.population() < 60000 or sites.mature() or ai.surplus < 500 or city.funds() < ai.reserve() + 15000:
+		return {}
+	if ai.own.engine.power_usage_percent > 75 or sites.tiles(B.MICROWAVE_POWER) + sites.tiles(B.FUSION_POWER) < 16:
+		return {}
+	var demand := city.rci_demand()
+	if demand.x < 800 and demand.y < 800:
+		return {}
+	plan.reuse_due = ai.day + 75
+	var group := G.RESIDENTIAL
+	if demand.x < 800 or (demand.y >= 800 and sites.workers(1) >= sites.workers(3) + sites.workers(5)):
+		group = G.COMMERCIAL
+	var count := city.microsim_count()
+	for index in mini(32, count):
+		var id := posmod(int(plan.get("reuse_walk", 0)), count)
+		plan.reuse_walk = (id + 1) % count
+		var record := city.microsim(id)
+		if record == null or record.tile_id not in [B.GAS_POWER, B.COAL_POWER, B.OIL_POWER] or record.stat_0 < 15:
+			continue
+		var plant := city.microsim_site(id)
+		if plant == null or plant.tiles != 16:
+			continue
+		var p := Vector2i(plant.x, plant.y)
+		if p == ai.origin or not sites.live_edge(p, 4, true):
+			continue
+		# Zoning a remote generating complex does not create housing.
+		# Count usable frontage rather than the gross area removed.
+		var access: RefCounted = ai.Access.new(ai)
+		var served := 0
+		for x in 4:
+			for y in 4:
+				if access.accessible(p + Vector2i(x, y), 1):
+					served += 1
+		if served < 10:
+			continue
+		var saving := ToolCatalog.tool(G.POWER, sites.plant_tool(record.tile_id)).cost
+		var investment := 16 * (ToolCatalog.tool(group, 1).cost + ToolCatalog.tool(G.BULLDOZER, 0).cost)
+		if investment * 6 / 5 >= saving:
+			continue
+		var order := replace(p, group, 1, G.POWER)
+		if order.get("group") == G.BULLDOZER:
+			plan.reuse_due = ai.day + 300
+			plan.supply_check = ai.day + 75
+			plan.supply_before = ai.own.engine.power_usage_percent
+			plan.smoke_before = local_value("XPLT", p)
+			plan.review_site = ai.tile(p)
+			plan.estimate = saving - investment
+		return order
+	return {}
+
+
 # If no more large facilities fit in the city's operating register,
 # reuse a redundant thermal footprint for a park. A park takes no
 # operating slot, so a later patrol or clinic can serve the district.

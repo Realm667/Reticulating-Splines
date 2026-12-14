@@ -96,6 +96,9 @@ static func valid(value: Variant, size: int) -> bool:
 		if choice / 256 == G.ROADS:
 			if choice % 256 != CityToolIds.Roads.BUS_DEPOT:
 				return false
+		elif choice / 256 in [G.RESIDENTIAL, G.COMMERCIAL]:
+			if choice % 256 != 1 or int(value.get("previous", 0)) != G.POWER:
+				return false
 		elif choice / 256 == G.INDUSTRIAL:
 			if choice % 256 != 1 or int(value.get("previous", 0)) != G.COMMERCIAL:
 				return false
@@ -270,6 +273,9 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 				if not order.is_empty():
 					return order
 			if developed >= 2200:
+				order = Renewal.new(self).reclaim(sites)
+				if not order.is_empty():
+					return order
 				order = Renewal.new(self).rebalance()
 				if not order.is_empty():
 					return order
@@ -1234,7 +1240,7 @@ func complete(command: Dictionary, result: Dictionary) -> void:
 		plan.failures = mini(failures, 6)
 		plan.next = day + 50 * int(plan.failures)
 		return
-	if plan.has("rebuild") and command.get("group") in [G.REWARDS, G.SERVICES, G.EDUCATION, G.RECREATION, G.ROADS, G.INDUSTRIAL]:
+	if plan.has("rebuild") and command.get("group") in [G.REWARDS, G.SERVICES, G.EDUCATION, G.RECREATION, G.ROADS, G.INDUSTRIAL, G.RESIDENTIAL, G.COMMERCIAL]:
 		plan.erase("rebuild")
 		plan.erase("site_scan")
 		plan.erase("site_buy")
