@@ -154,11 +154,20 @@ func supply() -> Dictionary:
 	return order
 
 
+# Only consider new coastline after a failed search on land. Keep
+# cash for the building itself and use the normal paid terrain preview.
+func shore_project(group: int, tool: int) -> bool:
+	if group == G.POWER and tool == P.FUSION:
+		return true
+	return group == G.REWARDS and tool >= CityToolIds.Rewards.PLYMOUTH and tool <= CityToolIds.Rewards.LAUNCH
+
+
 func locate(group: int, tool: int) -> Dictionary:
 	var width := 6 if group == G.PORTS else ToolCatalog.tool(group, tool).area
 	if group == G.WATER and tool == CityToolIds.Water.PUMP:
 		width = 3
 	var count := city.buildings.size()
+	var needs_water := group == G.REWARDS and shore_project(group, tool)
 	var key := group * 256 + tool
 	if plan.get("site_kind", -1) != key:
 		plan.erase("site_scan")
@@ -167,7 +176,7 @@ func locate(group: int, tool: int) -> Dictionary:
 	if plan.has("site_buy"):
 		var site: Vector2i = ai.point(clampi(int(plan.site_buy), 0, count - 1))
 		plan.erase("site_buy")
-		if ai.clear_site(site, width, width) and live_edge(site, width) and (group != G.PORTS or ai.Access.new(ai).accessible(site, width)):
+		if ai.clear_site(site, width, width) and live_edge(site, width, needs_water) and (group != G.PORTS or ai.Access.new(ai).accessible(site, width)):
 			return place(group, tool, site, width)
 	var cursor := clampi(int(plan.get("site_scan", 0)), 0, count)
 	var reserved := Rect2i()
@@ -191,11 +200,16 @@ func locate(group: int, tool: int) -> Dictionary:
 	var link := Vector2i.ZERO
 	var slope_sites := 0
 	var turn := int(plan.get("slope_turn", 0))
+	var shore: bool = width == 4 and shore_project(group, tool) and ai.surplus >= 1200 and ai.day >= int(plan.get("fill_due", 0))
+	var coast := Vector2i(-1, -1)
+	var bank := Vector2i.ZERO
+	var options := 0
+	var retry: bool = shore and int(plan.get("coast_kind", -1)) == key
 	for index in range(cursor, stop):
 		var i := posmod(first + index, count)
 		if not (city.tile_flags[i] & Sc2TileFlags.POWERED):
 			continue
-		if group == G.REWARDS and tool in [5, 6, 7, 8] and not city.tile_flags[i] & Sc2TileFlags.WATERED:
+		if needs_water and not city.tile_flags[i] & Sc2TileFlags.WATERED:
 			continue
 		var source: Vector2i = ai.point(i)
 		for direction: Vector2i in RegionRules.DIRECTIONS:
@@ -227,6 +241,11 @@ func locate(group: int, tool: int) -> Dictionary:
 							level_site = p
 							link = source
 						slope_sites += 1
+					elif retry and ai.clear_site(p, width, width, true, true):
+						if options <= turn or coast.x < 0:
+							coast = p
+							bank = source
+						options += 1
 					continue
 				if group == G.POWER and ai.day < int(plan.get("reassess", 0)) and ai.tile(p + Vector2i.ONE) == int(plan.get("declined_site", -1)):
 					continue
@@ -241,6 +260,7 @@ func locate(group: int, tool: int) -> Dictionary:
 	if best.x >= 0:
 		var action := place(group, tool, best, width)
 		if not action.is_empty():
+			plan.erase("coast_kind")
 			return action
 	if level_site.x >= 0 and (group != G.PORTS or ai.Access.new(ai).accessible(level_site, width)) and ai.day >= int(plan.get("grade_after", 0)):
 		var grade: Dictionary = ai.grade(level_site, width, link, width)
@@ -249,7 +269,19 @@ func locate(group: int, tool: int) -> Dictionary:
 				plan.site_buy = ai.tile(level_site)
 			plan.site_scan = cursor
 			return grade
+	if coast.x >= 0 and ai.day >= int(plan.get("grade_after", 0)):
+		var price := ToolCatalog.tool(group, tool).cost
+		var grade: Dictionary = ai.grade(coast, width, bank, width, true, price, width * width)
+		if not grade.is_empty():
+			plan.site_scan = cursor
+			if grade.get("kind") == "build":
+				plan.site_buy = ai.tile(coast)
+				plan.fill_due = ai.day + 200
+				plan.erase("coast_kind")
+			return grade
 	if stop == count:
+		if shore:
+			plan.coast_kind = key
 		plan.slope_turn = (turn + 1) % 40
 		plan.erase("site_scan")
 	else:

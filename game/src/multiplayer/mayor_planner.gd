@@ -83,6 +83,13 @@ static func valid(value: Variant, size: int) -> bool:
 			return false
 	if value.has("satellite") and (not CoopWorld.whole_number(value.satellite, 0, size * size - 1) or not value.get("streets") is Array or not value.streets.any(func(index: Variant) -> bool: return (index is float or index is int) and int(index) == int(value.satellite) + 4)):
 		return false
+	if value.has("spur"):
+		if not CoopWorld.whole_number(value.spur, 0, size * size - 1) or not CoopWorld.whole_number(value.get("tip"), 0, size * size - 1):
+			return false
+		var start := Vector2i(int(value.spur) / size, int(value.spur) % size)
+		var end := Vector2i(int(value.tip) / size, int(value.tip) % size)
+		if (end - start).length_squared() not in [25, 49] or (start.x != end.x and start.y != end.y):
+			return false
 	if value.has("passage"):
 		if not CoopWorld.whole_number(value.passage, 0, size * size - 1) or not CoopWorld.whole_number(value.get("exit_tile"), 0, size * size - 1):
 			return false
@@ -197,6 +204,8 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 		return Frontier.new(self).resume()
 	if plan.has("passage"):
 		return Districts.new(self).complete_passage()
+	if plan.has("spur"):
+		return Land.new(self).finish_spur()
 	if plan.has("rebuild"):
 		return Renewal.new(self).resume()
 	census()
@@ -792,7 +801,7 @@ func safe_to_grade(i: int) -> bool:
 	return city.buildings[i] < B.SMALL_PARK and (city.zones[i] & 15) == 0 and city.underground[i] == 0 and (city.tile_flags[i] & Sc2TileFlags.WATER) == 0
 
 
-func grade(p: Vector2i, height: int, link := Vector2i(-1, -1), width := 8, shore := false) -> Dictionary:
+func grade(p: Vector2i, height: int, link := Vector2i(-1, -1), width := 8, shore := false, facility_cost := 0, frontage := 0) -> Dictionary:
 	var founding := link.x < 0
 	if p.x < 2 or p.y < 2 or p.x + width + 1 >= city.map_size or p.y + height + 1 >= city.map_size:
 		return {}
@@ -821,7 +830,7 @@ func grade(p: Vector2i, height: int, link := Vector2i(-1, -1), width := 8, shore
 	if path.is_empty() or path.size() > 256:
 		return {}
 	var preview := Land.new(self).earthworks(start, path, Rect2i(p, Vector2i(width, height)), shore)
-	var investment := 6500 if founding else 1200
+	var investment := 6500 if founding else 1200 + facility_cost
 	if preview.is_empty() or preview.cost + investment + reserve() > city.funds():
 		return {}
 	# A single small terrace must leave room for the first plant,
@@ -833,30 +842,30 @@ func grade(p: Vector2i, height: int, link := Vector2i(-1, -1), width := 8, shore
 		var lots := maxi(1, (width - 2) * (height - 2))
 		var return_per_lot := clampi(surplus * 100 / developed, 30, 200)
 		ceiling = maxi(ceiling, mini(city.funds() / 3, lots * return_per_lot * 3))
+	if not founding and not shore and preview.cost > ceiling:
+		return {}
+	if owner and not acquire(p - Vector2i.ONE, Vector2i(width + 2, height + 2), investment + preview.cost, founding or shore, preview.changed):
+		return {}
 	if shore:
-		var area := maxi(1, (width - 2) * (height - 2))
+		# Count the actual lots beside a spur or under a single facility.
+		# Only a full district needs streets on every side.
+		var area := frontage if frontage > 0 else maxi(1, (width - 2) * (height - 2))
 		var hookup := 20 * (width + height) + area * 10 + 140
-		var land := (width + 2) * (height + 2) * int(world.land_price) if owner else 0
+		var land: int = purchase.tiles.size() * world.land_price if owner and not purchase.is_empty() else 0
 		var quote: int = (preview.cost + hookup + land) * 12 / 10
 		# Existing services cover part of the additional frontage. Charge
 		# half the current overhead per occupied tile, plus a 20% overrun.
 		var report := BudgetReport.capture(city, BudgetPhase.funding_values(city), false)
 		var gross := report.estimated[0] + report.estimated[1] + report.estimated[2]
 		var annual := mini(gross, (gross + surplus) / 2) * area / maxi(developed, 1)
-		if quote > annual * 250 or quote > city.funds() / 8:
+		if quote > annual * 250 or quote > city.funds() / 8 or quote + investment + reserve() > city.funds():
+			purchase.clear()
 			return {}
-		ceiling = maxi(ceiling, quote)
 		plan.fill_cost = quote
 		plan.fill_lots = area
 		plan.fill_return = annual
-	if not founding and preview.cost > ceiling:
-		return {}
-	var changed: PackedInt32Array = preview.changed
-	if owner != 0:
-		if not acquire(p - Vector2i.ONE, Vector2i(width + 2, height + 2), investment + preview.cost, founding or shore, changed):
-			return {}
-		if not purchase.is_empty():
-			return purchase
+	if owner and not purchase.is_empty():
+		return purchase
 	var order := build(G.BULLDOZER, preview.method, preview.start)
 	if order.get("kind") != "build":
 		return order
@@ -1249,6 +1258,8 @@ static func trend(series: PackedInt64Array) -> int:
 
 func complete(command: Dictionary, result: Dictionary) -> void:
 	if not result.ok:
+		plan.erase("spur")
+		plan.erase("tip")
 		if plan.has("outpost"):
 			Frontier.new(self).cancel()
 		if plan.has("rebuild"):

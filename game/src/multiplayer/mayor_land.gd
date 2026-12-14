@@ -126,9 +126,115 @@ func extend_shore() -> Dictionary:
 	return {}
 
 
+# A street down the middle of a short embankment leaves two rows of
+# lots on either side. Both sides must have their own utility source.
+func fed(gate: Vector2i, dir: Vector2i) -> bool:
+	var side := Vector2i(dir.y, dir.x)
+	for p: Vector2i in [gate - dir + side, gate - dir - side]:
+		var i: int = ai.tile(p)
+		if i < 0 or ai.owner and ai.world.owners[i] != ai.owner:
+			return false
+		if not city.is_powered(p.x, p.y) or not city.tile_flags[i] & Sc2TileFlags.WATERED:
+			return false
+	return true
+
+
+func shore_spur() -> Dictionary:
+	if ai.day < int(plan.get("spur_due", 0)) or ai.day < int(plan.get("fill_due", 0)):
+		return {}
+	if not plan.has("full") or ai.surplus < 1200 or ai.own.engine.power_usage_percent > 75:
+		return {}
+	var total := city.buildings.size()
+	var cursor := clampi(int(plan.get("spur_walk", 0)), 0, total - 1)
+	var end := mini(total, cursor + 512)
+	var length := 8 if plan.get("long_spur", 0) else 6
+	var checked := 0
+	for i in range(cursor, end):
+		if city.buildings[i] < B.FIRST_ROAD or city.buildings[i] > B.LAST_ROAD or ai.owner and ai.world.owners[i] != ai.owner:
+			continue
+		var p: Vector2i = ai.point(i)
+		for dir: Vector2i in RegionRules.DIRECTIONS:
+			var junction := p + dir
+			if ai.tile(junction) < 0:
+				continue
+			var direct: bool = ai.clear_site(junction, 1, 1, true, true)
+			var gate := junction if direct else junction + dir
+			var tip := gate + dir * (length - 1)
+			if ai.tile(tip) < 0 or not city.is_water(tip.x, tip.y) or not fed(gate, dir):
+				continue
+			if not direct and not can_open(junction):
+				continue
+			var side := Vector2i(dir.y, dir.x) * 2
+			var area := Rect2i(gate.min(tip) - side, (tip - gate).abs() + Vector2i.ONE + side * 2)
+			if not ai.clear_site(area.position, area.size.x, area.size.y, true, true):
+				continue
+			var order: Dictionary = ai.grade(area.position, area.size.y, p, area.size.x, true, 0, length * 4 - int(not direct))
+			if not order.is_empty():
+				plan.spur_walk = i
+				if order.kind == "build":
+					plan.spur = ai.tile(gate)
+					plan.tip = ai.tile(tip)
+					plan.fill_due = ai.day + 600
+				return order
+			checked += 1
+			break
+		if checked >= 2:
+			end = i + 1
+			break
+	plan.spur_walk = end % total
+	plan.spur_due = ai.day + (300 if end == total else 6)
+	if end == total:
+		plan.long_spur = int(length == 6)
+	return {}
+
+
+func can_open(p: Vector2i) -> bool:
+	var i: int = ai.tile(p)
+	if i < 0 or ai.owner and ai.world.owners[i] != ai.owner:
+		return false
+	if city.terrain[i] or city.zones[i] & 15 not in [1, 2, 3, 4, 5, 6]:
+		return false
+	var id := city.buildings[i]
+	return (id < B.SMALL_PARK and id != B.RADIOACTIVE_WASTE) or (id >= B.DEVELOPED_FIRST and id <= B.DEVELOPED_1X1_LAST)
+
+
+func finish_spur() -> Dictionary:
+	var gate: Vector2i = ai.point(int(plan.spur))
+	var tip: Vector2i = ai.point(int(plan.tip))
+	plan.erase("spur")
+	plan.erase("tip")
+	var dir := (tip - gate).sign()
+	var entry := gate - dir
+	var side := Vector2i(dir.y, dir.x)
+	var first := gate + dir if ai.road_at(gate) else gate
+	var area := Rect2i(first.min(tip) - 2 * side, (tip - first).abs() + Vector2i.ONE + side * 4)
+	if not fed(gate, dir) or not ai.clear_site(area.position, area.size.x, area.size.y):
+		return {}
+	if not ai.road_at(entry):
+		if not ai.road_at(entry - dir) or not can_open(entry):
+			return {}
+		var action: Dictionary = ai.Districts.new(ai).passage(entry, gate, area, ai.tile(gate + side))
+		if not action.is_empty():
+			plan.spur = ai.tile(gate)
+			plan.tip = ai.tile(tip)
+		return action
+	var join := gate if ai.road_at(gate) else entry
+	if ai.owner and ai.world.owners[ai.tile(join)] != ai.owner:
+		return {}
+	var trial := NetworkCommand.apply(CityState.copy_for_edit(city), G.ROADS, 0, tip, join, -1, 0)
+	if not trial.ok or trial.bridge_built or trial.stopped_early:
+		return {}
+	plan.gap_due = ai.day
+	return ai.build(G.ROADS, 0, tip, join)
+
+
 func review() -> Dictionary:
-	if city.population() >= 60000 and city.population() < 120000 and city.funds() >= ai.reserve() + ai.Sites.expansion_fund():
-		return extend_shore()
+	if city.population() >= 60000 and city.population() < 120000 and city.funds() >= ai.reserve() + 45000:
+		var action := shore_spur()
+		if not action.is_empty():
+			return action
+		if city.funds() >= ai.reserve() + ai.Sites.expansion_fund():
+			return extend_shore()
 	if ai.day < int(plan.get("land_due", 0)) or city.population() < 150000 or ai.surplus < 1200 or city.funds() < ai.reserve() + 4000:
 		return {}
 	var total := city.buildings.size()

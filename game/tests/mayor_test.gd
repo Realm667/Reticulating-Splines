@@ -285,6 +285,37 @@ func input_response(source: CityState) -> void:
 	check(not land.safe_water(coast), "retain fresh water")
 	check(not planner.clear_site(Vector2i(12, 13), 1, 1, true, true), "retain fresh water in earthworks")
 
+	check(sites.shore_project(G.REWARDS, CityToolIds.Rewards.LAUNCH), "allow a supplied arcology on reclaimed land")
+	check(sites.shore_project(G.POWER, CityToolIds.Power.FUSION), "allow a new fusion site on the shore")
+	check(not sites.shore_project(G.PORTS, CityToolIds.Ports.AIRPORT), "do not fill the sea for a runway")
+	var gate_tile := Vector2i(14, 17)
+	var junction := gate_tile + Vector2i.LEFT
+	city.set_zone_id(junction.x, junction.y, 2)
+	city.set_building_id(junction.x, junction.y, CoopSession.Mayors.Planner.B.RESIDENTIAL_2X2_FIRST)
+	check(not land.can_open(junction), "keep multi-tile buildings at the street entrance")
+	city.set_building_id(junction.x, junction.y, CoopSession.Mayors.Planner.B.RADIOACTIVE_WASTE)
+	check(not land.can_open(junction), "keep contaminated land closed")
+	for y in range(15, 20):
+		for x in range(13, 20):
+			city.set_zone_id(x, y, 0)
+	city.set_building_id(junction.x, junction.y, CoopSession.Mayors.Planner.B.ROAD_STRAIGHT_1)
+	for y in [16, 18]:
+		city.set_tile_flag(13, y, Sc2TileFlags.POWERED, true)
+		city.set_tile_flag(13, y, Sc2TileFlags.WATERED, true)
+	planner.plan.spur = planner.tile(gate_tile)
+	planner.plan.tip = city.index_of(19, 17)
+	check(CoopSession.Mayors.Planner.valid(JSON.parse_string(JSON.stringify(planner.plan)), city.map_size), "resume a coastal street")
+	var spur := land.finish_spur()
+	check(spur.get("start") == [19, 17] and spur.get("finish") == [13, 17], "connect new frontage from the water side")
+	check(not planner.plan.has("spur") and not planner.road_at(gate_tile), "preview does not build the road")
+	planner.plan.spur = planner.tile(gate_tile)
+	planner.plan.tip = city.index_of(18, 20)
+	check(not CoopSession.Mayors.Planner.valid(planner.plan, city.map_size), "reject diagonal coastal checkpoint")
+	planner.plan.tip = city.index_of(19, 17)
+	city.set_tile_flag(13, 16, Sc2TileFlags.WATERED, false)
+	check(land.finish_spur().is_empty(), "recheck both supplies after reclamation")
+	city.set_building_id(junction.x, junction.y, 0)
+
 	# A click on a dry bank can still open the bridge picker one tile
 	# beyond it. The planned street must stop at the bank in this case.
 	var end := Vector2i(16, 15)
