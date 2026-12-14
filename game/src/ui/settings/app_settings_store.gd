@@ -1,6 +1,7 @@
 class_name AppSettingsStore
 extends RefCounted
 
+const CITY_TRANSITIONS := ["fog", "clouds", "focus", "grid", "off"]
 const MAP_BACKGROUNDS := ["classic", "graphite", "drafting_table", "atlas", "diorama", "day_night"]
 
 const GRAPHICS_ZOOMS := [25, 50, 100, 200, 300, 400]
@@ -51,6 +52,7 @@ static func load_values(
 	result.recent_autosaves = bool(config.get_value("general", "recent_autosaves", true))
 	result.share_singleplayer_activity = bool(config.get_value("privacy", "share_singleplayer_activity", true))
 	result.ui_theme = normalize_theme(config.get_value("general", "ui_theme", "dark"))
+	result.city_transition = normalize_city_transition(str(config.get_value("general", "city_transition", "fog")))
 	result.map_background = normalize_map_background(str(config.get_value("general", "map_background", "classic")))
 	result.ui_language = AppLocalization.normalize(config.get_value("general", "ui_language", AppLocalization.DEFAULT))
 	result.translucent_menus = bool(config.get_value("general", "translucent_menus", true))
@@ -112,6 +114,10 @@ static func load_values(
 	result.debug_mode = bool(config.get_value("debug", "enabled", false))
 
 	return result
+
+
+static func normalize_city_transition(value: String) -> String:
+	return value if value in CITY_TRANSITIONS else "fog"
 
 
 static func normalize_map_background(value: String) -> String:
@@ -304,6 +310,8 @@ static func save_values(
 	if options.ui_theme != null:
 		config.set_value("general", "ui_theme", normalize_theme(options.ui_theme))
 
+	if options.city_transition != null:
+		config.set_value("general", "city_transition", normalize_city_transition(str(options.city_transition)))
 	if options.map_background != null:
 		config.set_value("general", "map_background", normalize_map_background(str(options.map_background)))
 	if options.ui_language != null:
@@ -442,6 +450,7 @@ class Values extends RefCounted:
 	var visual_enhancements := VisualEnhancementOptions.normalize({})
 	var default_mayor_name := "Mayor"
 	var ui_theme := "dark"
+	var city_transition := "fog"
 	var map_background := "classic"
 	var ui_language := AppLocalization.DEFAULT
 	var ui_scale := AppUiScale.DEFAULT
@@ -517,6 +526,7 @@ class SaveOptions extends RefCounted:
 	var use_classic_zoom_graphics: Variant = null
 	var overview_graphics: Variant = null
 	var ui_theme: Variant = null
+	var city_transition: Variant = null
 	var map_background: Variant = null
 	var ui_language: Variant = null
 	var dark_underground: Variant = null

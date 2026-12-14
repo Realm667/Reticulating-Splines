@@ -41368,6 +41368,26 @@ msgstr "Sur écran tactile, faites glisser l’aperçu transparent du bâtiment 
 msgid "Map background"
 msgstr "Arrière-plan de la carte"
 
+#. City loading transition in the UI settings.
+msgid "City transition"
+msgstr "Transition de ville"
+
+#. City loading transition in the UI settings.
+msgid "Atmospheric fog"
+msgstr "Brume atmosphérique"
+
+#. City loading transition in the UI settings.
+msgid "Cloud cover"
+msgstr "Couverture nuageuse"
+
+#. City loading transition in the UI settings.
+msgid "Focus shift"
+msgstr "Mise au point"
+
+#. City loading transition in the UI settings.
+msgid "Isometric reveal"
+msgstr "Apparition isométrique"
+
 #: game/src/ui/settings/app_settings_dialog.tscn
 msgid "Classic"
 msgstr "Classique"

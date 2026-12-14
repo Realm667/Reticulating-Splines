@@ -10709,6 +10709,26 @@ msgstr "터치스크린에서 건물의 반투명 미리보기를 드래그해 �
 msgid "Map background"
 msgstr "지도 배경"
 
+#. City loading transition in the UI settings.
+msgid "City transition"
+msgstr "도시 전환"
+
+#. City loading transition in the UI settings.
+msgid "Atmospheric fog"
+msgstr "안개 효과"
+
+#. City loading transition in the UI settings.
+msgid "Cloud cover"
+msgstr "구름층"
+
+#. City loading transition in the UI settings.
+msgid "Focus shift"
+msgstr "초점 전환"
+
+#. City loading transition in the UI settings.
+msgid "Isometric reveal"
+msgstr "등각 투영 효과"
+
 #: game/src/ui/settings/app_settings_dialog.tscn
 msgid "Classic"
 msgstr "클래식"

@@ -22,12 +22,77 @@ func _run() -> void:
 		assert(AppSettingsStore.save_values(0.5, 0.4, false, path) == OK)
 		assert(AppSettingsStore.load_values(path).map_background == style)
 	assert(AppSettingsStore.normalize_map_background("invalid") == "classic")
+	assert(AppSettingsStore.load_values(path).city_transition == "fog")
+	assert(AppSettingsStore.normalize_city_transition("invalid") == "fog")
+	assert(dialog.city_transition_selector.item_count == AppSettingsStore.CITY_TRANSITIONS.size())
+	for i in AppSettingsStore.CITY_TRANSITIONS.size():
+		dialog.city_transition_selector.select(i)
+		var preferences := AppPreferences.new()
+		preferences.city_transition = dialog.selected_values().city_transition
+		assert(preferences.city_transition == AppSettingsStore.CITY_TRANSITIONS[i])
+		assert(AppSettingsStore.save_values(0.5, 0.5, false, path, preferences.save_options()) == OK)
+		assert(AppSettingsStore.save_values(0.5, 0.4, false, path) == OK)
+		assert(AppSettingsStore.load_values(path).city_transition == preferences.city_transition)
 	dialog.free()
 	DirAccess.remove_absolute(path)
+	await _check_transitions()
 	for hdr in [false, true]:
 		await _check(hdr)
 	print("PASS: backdrop persistence, ambient day/night blend, fixed/paused stability, artificial-light independence, cleared city, sharp overlays and bounded gradient cache in SDR/HDR")
 	quit()
+
+
+func _check_transitions() -> void:
+	var app := CityApplication.new()
+	app.main_menu = MainMenuControl.new()
+	app.main_menu.hide()
+	app.map_view = CityMapControl.new()
+	app.document_state.city = CityState.from_document(EmptyCityTemplate.create(128))
+	var cache := CityRegionCache.new()
+	cache.visible.append(Vector2i.ZERO)
+	app.render_caches.region_cache = cache
+	app.map_view.city_source = CityMapSource.new(Vector2i(4160, 2944))
+	cache._published_source = app.map_view.city_source
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(384, 240)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(viewport)
+	var backing := ColorRect.new()
+	backing.size = Vector2(viewport.size)
+	backing.color = Color.MAGENTA
+	viewport.add_child(backing)
+	var cover := CityWorkspace.CityTransition.new()
+	cover.size = backing.size
+	viewport.add_child(cover)
+	for style: String in AppSettingsStore.CITY_TRANSITIONS:
+		app.preferences.city_transition = style
+		cache.entries.clear()
+		cover.begin(app)
+		if style == "off":
+			assert(not cover.visible)
+			continue
+		for i in 20:
+			cover.advance(app, 0.1)
+		assert(cover.visible and cover._reveal == 0.0)
+		await RenderingServer.frame_post_draw
+		var pixel := viewport.get_texture().get_image().get_pixel(192, 120)
+		assert(pixel.g > 0.01 or pixel.r < 0.95, "Unfinished map must stay covered")
+		cache.entries[Vector2i.ZERO] = CityRegionResult.new()
+		cache._viewport_serial += 1
+		for i in 9:
+			cover.advance(app, 0.08)
+		await RenderingServer.frame_post_draw
+		assert(cover.visible and cover._reveal > 0.0)
+		for i in 10:
+			if cover.visible:
+				cover.advance(app, 0.08)
+		await RenderingServer.frame_post_draw
+		assert(not cover.visible and cover.material == null)
+		assert(viewport.get_texture().get_image().get_pixel(192, 120) == Color.MAGENTA)
+	viewport.free()
+	app.map_view.free()
+	app.main_menu.free()
+	app.free()
 
 
 func _check(hdr: bool) -> void:

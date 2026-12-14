@@ -175,6 +175,7 @@ func activate_document(
 	if randomize_opening_atmosphere and not terrain_draft and not app.coop.session.active:
 		app.visual_environment.randomize_city_start(loaded_city)
 	app.map_render.refresh_map()
+	app.city_workspace.city_transition.begin(app)
 	app.debug_tools.on_city_activated()
 	if app.knowledge != null:
 		app.knowledge.activated(loaded_from_file)

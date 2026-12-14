@@ -1,6 +1,8 @@
 class_name CityWorkspace
 extends Control
 
+const CityTransition = preload("res://src/ui/shell/city_transition.gd")
+
 var toolbar_art: Image
 var menu_bar: CityMenuBar
 var toolbar: CityToolbar
@@ -8,6 +10,7 @@ var map_view: CityMapControl
 var status_bar: CityStatusBar
 var comparison: CityMapComparison
 @onready var map_background: CityMapBackground = $Background
+@onready var city_transition: CityTransition = $CityTransition
 var _palette_scroll: ScrollContainer
 var _dock_scroll: ScrollContainer
 var _sidebar: VBoxContainer

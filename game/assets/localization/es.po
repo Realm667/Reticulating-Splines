@@ -31138,6 +31138,26 @@ msgstr "En una pantalla táctil, arrastra la vista previa transparente del edifi
 msgid "Map background"
 msgstr "Fondo del mapa"
 
+#. City loading transition in the UI settings.
+msgid "City transition"
+msgstr "Transición de ciudad"
+
+#. City loading transition in the UI settings.
+msgid "Atmospheric fog"
+msgstr "Niebla ambiental"
+
+#. City loading transition in the UI settings.
+msgid "Cloud cover"
+msgstr "Manto de nubes"
+
+#. City loading transition in the UI settings.
+msgid "Focus shift"
+msgstr "Cambio de enfoque"
+
+#. City loading transition in the UI settings.
+msgid "Isometric reveal"
+msgstr "Aparición isométrica"
+
 #: game/src/ui/settings/app_settings_dialog.tscn
 msgid "Classic"
 msgstr "Clásico"

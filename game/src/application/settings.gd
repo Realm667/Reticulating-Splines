@@ -102,6 +102,7 @@ func open_settings_dialog() -> void:
 	app.main_overlays.settings_dialog.recent_autosaves_check.button_pressed = preferences.recent_autosaves
 	app.main_overlays.settings_dialog.share_activity_check.button_pressed = preferences.share_singleplayer_activity
 	app.main_overlays.settings_dialog.theme_selector.select(AppUiTheme.IDS.find(preferences.ui_theme))
+	app.main_overlays.settings_dialog.city_transition_selector.select(AppSettingsStore.CITY_TRANSITIONS.find(preferences.city_transition))
 	app.main_overlays.settings_dialog.map_background_selector.select(AppSettingsStore.MAP_BACKGROUNDS.find(preferences.map_background))
 	app.main_overlays.settings_dialog.language_selector.select(AppLocalization.codes().find(preferences.ui_language))
 	app.main_overlays.settings_dialog.translucent_menus_check.button_pressed = preferences.translucent_menus
@@ -336,6 +337,7 @@ func apply_settings() -> void:
 		AppUiTheme.select(preferences.ui_theme, preferences.translucent_menus)
 		apply_ui_scale()
 
+	preferences.city_transition = values.city_transition
 	preferences.map_background = values.map_background
 	if is_instance_valid(app.city_workspace):
 		app.city_workspace.map_background.style = preferences.map_background
@@ -566,6 +568,7 @@ func load_app_settings() -> void:
 	preferences.ui_language = AppLocalization.normalize(values.ui_language)
 	AppLocalization.select(preferences.ui_language)
 	preferences.ui_theme = str(values.ui_theme)
+	preferences.city_transition = values.city_transition
 	preferences.map_background = values.map_background
 	preferences.translucent_menus = bool(values.translucent_menus)
 	preferences.region_backdrops = values.region_backdrops

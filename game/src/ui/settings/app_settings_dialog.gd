@@ -62,6 +62,7 @@ var zoom_graphics_selectors: Array[OptionButton] = []
 var classic_zoom_check: CheckBox
 var overview_graphics_selector: OptionButton
 var theme_selector: OptionButton
+var city_transition_selector: OptionButton
 var map_background_selector: OptionButton
 var language_selector: OptionButton
 var ui_scale_selector: OptionButton
@@ -100,6 +101,7 @@ func _ready() -> void:
 	update_status_label = %UpdateStatusLabel
 	default_mayor_edit = %DefaultMayorEdit
 	theme_selector = %ThemeSelector
+	city_transition_selector = %CityTransitionSelector
 	map_background_selector = %MapBackgroundSelector
 	language_selector = %LanguageSelector
 
@@ -483,6 +485,7 @@ func selected_values() -> AppSettingsStore.Values:
 	result.mods_folder = mods_folder_edit.text.strip_edges()
 	result.default_mayor_name = default_mayor_edit.text.strip_edges()
 	result.ui_theme = AppUiTheme.IDS[maxi(0, theme_selector.selected)]
+	result.city_transition = AppSettingsStore.CITY_TRANSITIONS[maxi(0, city_transition_selector.selected)]
 	result.map_background = AppSettingsStore.MAP_BACKGROUNDS[maxi(0, map_background_selector.selected)]
 	result.ui_language = AppLocalization.codes()[maxi(0, language_selector.selected)]
 	result.translucent_menus = translucent_menus_check.button_pressed

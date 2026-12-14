@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://src/ui/shell/city_workspace.gd" id="1"]
 [ext_resource type="Script" path="res://src/ui/shell/city_menu_bar.gd" id="2"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://src/ui/shell/city_status_bar.tscn" id="5"]
 
 [ext_resource type="Script" path="res://src/ui/shell/city_map_background.gd" id="6"]
+[ext_resource type="Script" path="res://src/ui/shell/city_transition.gd" id="7"]
 
 [node name="CityWorkspace" type="Control"]
 layout_mode = 3
@@ -36,6 +37,16 @@ layout_mode = 0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("4")
+
+[node name="CityTransition" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("7")
 
 [node name="Page" type="VBoxContainer" parent="."]
 layout_mode = 1

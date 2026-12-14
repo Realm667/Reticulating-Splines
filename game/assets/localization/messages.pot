@@ -11041,6 +11041,26 @@ msgstr ""
 msgid "Map background"
 msgstr ""
 
+#. City loading transition in the UI settings.
+msgid "City transition"
+msgstr ""
+
+#. City loading transition in the UI settings.
+msgid "Atmospheric fog"
+msgstr ""
+
+#. City loading transition in the UI settings.
+msgid "Cloud cover"
+msgstr ""
+
+#. City loading transition in the UI settings.
+msgid "Focus shift"
+msgstr ""
+
+#. City loading transition in the UI settings.
+msgid "Isometric reveal"
+msgstr ""
+
 #: game/src/ui/settings/app_settings_dialog.tscn
 msgid "Classic"
 msgstr ""
