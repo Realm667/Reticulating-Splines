@@ -163,18 +163,37 @@ func sector(sites: RefCounted) -> int:
 	return -1
 
 
+# The displayed percentage is rounded down to zero long before the
+# last working residents leave. Use the same seven working cohorts
+# as education.rs to detect a severe shortage in a mature city.
+func needs_workers() -> bool:
+	if ai.goal != "endless" or city.population() < 4000000 or ai.surplus < 5000 or city.funds() < ai.reserve() + 100000:
+		return false
+	var count := 0
+	for group in range(4, 11):
+		count += city.document.misc_u32(Sc2MiscLayout.POPULATION_TABLE + 12 * group)
+	return count * 250 < city.document.misc_u32(Sc2MiscLayout.NORMAL_POPULATION)
+
+
 func neighbourhood(sites: RefCounted) -> Dictionary:
 	if ai.day < int(plan.get("infill_due", 0)) or city.funds() < ai.reserve() + 7000 or ai.surplus < 900:
 		return {}
 	if ai.own.engine.power_usage_percent >= 92 or ai.watered * 100 < ai.developed * 98:
 		return {}
 	plan.infill_due = ai.day + (4 - ai.level) * 90
-	var group := sector(sites)
-	if group < 0:
-		return {}
 	var districts := D.new(ai)
 	var blocks: Array = plan.blocks
 	if blocks.size() >= maxi(D.MIN_LIMIT, city.buildings.size() / 12):
+		return {}
+	if needs_workers() and not blocks.is_empty() and blocks.back()[D.FINISHED]:
+		var before := blocks.size()
+		var order := districts.branch(false)
+		if blocks.size() > before:
+			plan.infill_due = ai.day + 10 * CityCalendar.DAYS_PER_YEAR
+		if not order.is_empty() or blocks.size() > before:
+			return order
+	var group := sector(sites)
+	if group < 0:
 		return {}
 	# Use vacant light lots before opening up a new street.
 	var cursor := posmod(int(plan.get("density_walk", 0)), maxi(1, blocks.size()))

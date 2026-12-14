@@ -844,6 +844,23 @@ func metropolitan_sites() -> void:
 	planner.goal = "endless"
 	check(metro.alternative(sites, CityToolIds.Rewards.LAUNCH).is_empty() and planner.plan.parcel_walk != cursor, "bound the search on an unserved map")
 	check(Planner.valid(planner.plan, 128), "keep the survey cursor across a session save")
+	var seniors := Planner.new()
+	seniors.city = CityState.copy_for_edit(city)
+	seniors.goal = "endless"
+	seniors.level = 3
+	seniors.plan = {}
+	seniors.surplus = 9000
+	seniors.city.set_funds(500000)
+	var demographic := Planner.Metropolis.new(seniors)
+	for cohort in 12:
+		seniors.city.document.set_misc_u32(Sc2MiscLayout.POPULATION_TABLE + cohort * 12, 0)
+	seniors.city.document.set_misc_u32(Sc2MiscLayout.POPULATION_TABLE + 11 * 12, 100000)
+	check(demographic.needs_workers(), "notice an ageing city despite a large ordinary population")
+	seniors.city.document.set_misc_u32(Sc2MiscLayout.POPULATION_TABLE + 10 * 12, 440)
+	check(not demographic.needs_workers(), "count the last working cohort before expanding")
+	seniors.city.document.set_misc_u32(Sc2MiscLayout.POPULATION_TABLE + 10 * 12, 1)
+	seniors.surplus = 0
+	check(not demographic.needs_workers(), "fund existing services before opening another district")
 	# The nearest wet trunk is 55 tiles from an isolated settlement.
 	city.set_building_id(39, 90, B.WATER_PUMP)
 	city.set_tile_flag(39, 90, Sc2TileFlags.POWERED, true)
