@@ -758,6 +758,24 @@ func metropolitan_sites() -> void:
 	planner.goal = "endless"
 	check(metro.alternative(sites, CityToolIds.Rewards.LAUNCH).is_empty() and planner.plan.parcel_walk != cursor, "bound the search on an unserved map")
 	check(Planner.valid(planner.plan, 128), "keep the survey cursor across a session save")
+	# The nearest wet trunk is 55 tiles from an isolated settlement.
+	city.set_building_id(39, 90, B.WATER_PUMP)
+	city.set_tile_flag(39, 90, Sc2TileFlags.POWERED, true)
+	city.set_tile_flag(39, 90, Sc2TileFlags.PIPED, true)
+	city.set_building_id(40, 90, B.LOWER_CLASS_HOMES_1X1_1)
+	city.set_tile_flag(40, 90, Sc2TileFlags.PIPED, true)
+	for x in range(95, 98):
+		city.set_building_id(x, 90, B.WATER_PUMP)
+		city.set_tile_flag(x, 90, Sc2TileFlags.POWERED, true)
+		city.set_tile_flag(x, 90, Sc2TileFlags.PIPED, true)
+		city.set_tile_flag(x, 91, Sc2TileFlags.WATER, true)
+	city.document.set_misc_u32(Sc2MiscLayout.WEATHER_RAIN, 0)
+	city.document.set_misc_u32(Sc2MiscLayout.WATER_LEVEL, 0)
+	var dry := WaterPhase.run(city)
+	check(dry.ok and dry.watered_consumers < dry.consumers, "keep a dry outlying house in the supply check")
+	var link := sites.span(city, city.index_of(40, 90), Sc2TileFlags.PIPED, Sc2TileFlags.WATERED, true)
+	check(link.get("start") == [41, 90] and link.get("finish") == [94, 90] and link.get("limit", 0) > 0, "fund a remote water crossing")
+	check(not city.is_piped(65, 90), "quote the remote crossing on a copy")
 	var source := Vector2i(50, 50)
 	city.set_tile_flag(50, 50, Sc2TileFlags.POWERED, true)
 	var bank := [city.index_of(47, 50), 7, 5, planner.tile(source), G.WATER, 1, 0, 1]

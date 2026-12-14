@@ -217,15 +217,18 @@ func reserve_power(sites: RefCounted) -> Dictionary:
 	var horizon: int = 2 + 3 * ai.level
 	var expense := 0
 	var exposed := 0
+	var fleet := 0
 	var oldest := -1
 	var age := 0
 	for i in city.microsim_count():
 		var record := city.microsim(i)
 		if record == null or record.tile_id not in [B.GAS_POWER, B.COAL_POWER, B.OIL_POWER]:
 			continue
+		var kind: int = sites.plant_tool(record.tile_id)
+		var price := ToolCatalog.tool(G.POWER, kind).cost
+		fleet += price
 		if record.stat_0 + horizon >= 50:
-			var kind: int = sites.plant_tool(record.tile_id)
-			expense += ToolCatalog.tool(G.POWER, kind).cost
+			expense += price
 			exposed += ai.Resources.dependable(kind)
 			if record.stat_0 > age:
 				age = record.stat_0
@@ -249,15 +252,20 @@ func reserve_power(sites: RefCounted) -> Dictionary:
 	var loss: int = ai.Resources.dependable(sites.plant_tool(city.building_id(plant.x, plant.y)))
 	var margin := grid.generation - demand - maxi(0, exposed - loss)
 	plan.grid_margin = margin
-	if margin > 0 and grid.supplied_consumers >= grid.consumers:
-		if expense < cost:
+	if margin > 0 and grid.supplied_consumers >= grid.consumers and expense < cost:
+		return {}
+	# Synchronized renewals can exhaust the capital of a solvent town.
+	# When current supply is stable and all imminent replacements are
+	# funded, reserve a first housing project before adding capacity.
+	var fund: int = ai.Sites.expansion_fund()
+	if sites.mature() and not city.document.misc_u32(Sc2MiscLayout.ARCOLOGY_POPULATION):
+		var funded: bool = city.funds() >= ai.reserve() + expense
+		var stable: bool = ai.powered >= ai.developed and ai.own.engine.power_usage_percent < 90
+		# Compare the next 50 years of ordinary income with the whole
+		# replacement cycle, including the proposed generator.
+		var strained: bool = ai.surplus * 50 < fleet + cost
+		if stable and (margin > 0 or funded and strained) and city.funds() < ai.reserve() + fund:
 			return {}
-		# A solvent coal fleet can outlast the first large investment.
-		# Without this reserve a discretionary fusion plant can consume
-		# the down payment again at every renewal, even on a stable grid.
-		if sites.mature() and not city.document.misc_u32(Sc2MiscLayout.ARCOLOGY_POPULATION):
-			if city.funds() < ai.reserve() + ai.Sites.expansion_fund():
-				return {}
 	# Only commit to replacement after accounting for construction
 	# overruns and maintenance of the other plants.
 	if city.funds() + ai.surplus * horizon / 2 < ai.reserve() + cost * 6 / 5 + expense:

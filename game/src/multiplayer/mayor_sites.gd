@@ -201,7 +201,16 @@ func valley_link() -> Dictionary:
 		if water and city.buildings[i] in [B.WATER_TOWER, B.WATER_TREATMENT, B.WATER_PUMP]:
 			continue
 		plan[field] = (i + 1) % total
-		return span(map, i, network, live, water)
+		var connection := span(map, i, network, live, water)
+		if not connection.is_empty() or water or city.population() < 4000000:
+			return connection
+		# The general emergency ratio counts developed zones. A whole
+		# outlying grid of towers and public facilities can be dark while
+		# every ordinary home remains powered. Check that branch directly.
+		if ai.surplus > 5000 and city.funds() >= ai.reserve() + 20000:
+			plan.restore_walk = i
+			return restore(true)
+		return {}
 	# A second feed can still reach the last houses on a saturated grid.
 	# Establish headroom before taking a feeder out for redevelopment.
 	if not water and end == total:
@@ -231,6 +240,12 @@ func span(map: CityState, root: int, network: int, live: int, water: bool) -> Di
 	var area := branch(map, root, network)
 	var flags := map.tile_flags
 	var options: Array[Vector3i] = []
+	# Distant valleys can be more than 48 cells apart. A pipe may
+	# cross the ridge underground without changing the surface. Still
+	# price the full line and require a dry-season improvement.
+	var reach := 48
+	if water and city.population() >= 4000000 and city.funds() >= ai.reserve() + 20000:
+		reach = maxi(reach, city.map_size / 2)
 	var step_size := 1 + area.size() / 640
 	var count := posmod(ai.day / 30, step_size)
 	for i: int in area:
@@ -239,7 +254,7 @@ func span(map: CityState, root: int, network: int, live: int, water: bool) -> Di
 			continue
 		var p: Vector2i = ai.point(i)
 		for dir: Vector2i in RegionRules.DIRECTIONS:
-			for length in range(1, 49):
+			for length in range(1, reach + 1):
 				var j: int = ai.tile(p + dir * length)
 				if j < 0 or ai.owner and ai.world.owners[j] != ai.owner:
 					break
