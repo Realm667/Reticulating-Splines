@@ -760,7 +760,26 @@ func infill_budget() -> int:
 		return 0
 	if ai.surplus < 0 or ai.own.engine.power_usage_percent > 85:
 		return 0
+	# A cash-poor mayor cannot afford to cut through new housing
+	# to extend a street. Leave the frontage clear on gentler land.
+	if level < 3 and not steep_foundation():
+		return 0
 	return 300
+
+
+func steep_foundation() -> bool:
+	var low := 31
+	var high := 0
+	for x in range(maxi(0, origin.x - 14), mini(city.map_size, origin.x + 15), 2):
+		for y in range(maxi(0, origin.y - 14), mini(city.map_size, origin.y + 15), 2):
+			if city.is_water(x, y):
+				continue
+			var h := city.land_altitude(x, y)
+			low = mini(low, h)
+			high = maxi(high, h)
+			if high - low >= 5:
+				return true
+	return false
 
 
 func gap(rush: bool) -> Dictionary:

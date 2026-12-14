@@ -78,7 +78,57 @@ func safe_water(i: int) -> bool:
 	return true
 
 
+# Leave a buffer to existing buildings when shore grading at a
+# street end would conflict with the road itself. Retain the cost
+# and neighbour checks used by ordinary district construction.
+func extend_shore() -> Dictionary:
+	if ai.day < int(plan.get("fill_due", 0)) or ai.day < int(plan.get("land_due", 0)):
+		return {}
+	if not plan.has("full") or ai.surplus < 1200 or ai.own.engine.power_usage_percent > 75:
+		return {}
+	var total := city.buildings.size()
+	var cursor := clampi(int(plan.get("land_walk", 0)), 0, total - 1)
+	var end := mini(total, cursor + 512)
+	var turn := posmod(int(plan.get("inlet", 0)), 12)
+	var width := 7 + 2 * (turn / 6)
+	var gap := 2 + (turn / 3) % 2
+	var offset := int([0, width / 2, width - 1][turn % 3])
+	var checked := 0
+	for i in range(cursor, end):
+		if city.buildings[i] < B.FIRST_ROAD or city.buildings[i] > B.LAST_ROAD or (ai.owner and ai.world.owners[i] != ai.owner):
+			continue
+		var p: Vector2i = ai.point(i)
+		for dir: Vector2i in RegionRules.DIRECTIONS:
+			if not ai.clear_site(p + dir, 1, 1) or (gap == 3 and not ai.clear_site(p + 2 * dir, 1, 1)):
+				continue
+			var axis := Vector2i(dir.y, dir.x)
+			var start := p + gap * dir - offset * axis
+			var stop := start + dir * 6 + axis * (width - 1)
+			if ai.tile(stop) < 0 or not city.is_water(stop.x, stop.y):
+				continue
+			var r := Rect2i(start.min(stop), (start - stop).abs() + Vector2i.ONE)
+			if not ai.clear_site(r.position, r.size.x, r.size.y, true, true):
+				continue
+			var action: Dictionary = ai.grade(r.position, r.size.y, p, r.size.x, true)
+			if not action.is_empty():
+				plan.land_walk = i if action.kind == "land_buy" else (i + 1) % total
+				plan.fill_due = ai.day + (1 if action.kind == "land_buy" else 600)
+				return action
+			checked += 1
+			break
+		if checked >= 2:
+			end = i + 1
+			break
+	plan.land_walk = end % total
+	plan.land_due = ai.day + 5
+	if end == total:
+		plan.inlet = (turn + 1) % 12
+	return {}
+
+
 func review() -> Dictionary:
+	if city.population() >= 60000 and city.population() < 120000 and city.funds() >= ai.reserve() + ai.Sites.expansion_fund():
+		return extend_shore()
 	if ai.day < int(plan.get("land_due", 0)) or city.population() < 150000 or ai.surplus < 1200 or city.funds() < ai.reserve() + 4000:
 		return {}
 	var total := city.buildings.size()

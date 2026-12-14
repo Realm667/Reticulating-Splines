@@ -412,6 +412,12 @@ func investment() -> Vector2i:
 			if ai.day >= int(plan.get("award_due", 0)) and ExpandedRules.available(city, kind) and ai.surplus >= 2 * ExpandedRules.UPKEEP[kind]:
 				if city.funds() >= ai.reserve() + ExpandedRules.COSTS[kind] + 1000:
 					return Vector2i(G.REWARDS, ExpandedRules.FIRST_TOOL + kind)
+	# A confined town may need the sites occupied by old plants to
+	# unlock arcologies. Fund fusion and its replacement without
+	# spending the savings for the first large residential project.
+	if normal >= 60000 and city.population() < 120000 and plan.has("full") and not mature():
+		if can_consolidate():
+			return Vector2i(G.POWER, P.FUSION)
 	if mature() and normal >= 10000:
 		if city.population() >= 500000 and ai.surplus >= 4000 and spare_records() > 10:
 			if ai.day >= int(plan.get("civic_due", 0)) and tiles(B.HOSPITAL) / 9 < maxi(1, normal / 6500):
@@ -459,6 +465,21 @@ func investment() -> Vector2i:
 		if normal >= 25000 and tiles(B.MUSEUM) / 9 < normal / 25000:
 			return Vector2i(G.EDUCATION, CityToolIds.Education.MUSEUM)
 	return Vector2i(-1, -1)
+
+
+static func expansion_fund() -> int:
+	return 2 * ToolCatalog.tool(G.POWER, P.FUSION).cost + ToolCatalog.tool(G.REWARDS, CityToolIds.Rewards.PLYMOUTH).cost
+
+
+func can_consolidate() -> bool:
+	if ai.surplus < 500 or ai.own.engine.power_usage_percent <= 75 or ai.day < int(plan.get("verify", 0)) + 3000:
+		return false
+	if city.funds() < ai.reserve() + expansion_fund() or not ToolAvailability.is_available(city, G.POWER, P.FUSION):
+		return false
+	if tiles(B.FUSION_POWER) or tiles(B.MICROWAVE_POWER) or tiles(B.GAS_POWER) + tiles(B.COAL_POWER) < 16 * 8:
+		return false
+	var demand := city.rci_demand()
+	return demand.x >= 800 or demand.y >= 800
 
 
 func spare_records() -> int:

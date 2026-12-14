@@ -113,7 +113,27 @@ func run() -> void:
 
 # Change one observation at a time on an isolated copy. No synthetic
 # observation enters an actual multiplayer game or its random streams.
+func relief_example(source: CityState) -> void:
+	var planner := CoopSession.Mayors.Planner.new()
+	planner.city = CityState.copy_for_edit(source)
+	planner.level = 2
+	planner.plan = {}
+	planner.origin = Vector2i(16, 16)
+	var districts := CoopSession.Mayors.Planner.Districts.new(planner)
+	for x in range(2, 31, 2):
+		for y in range(2, 31, 2):
+			planner.city.set_tile_flag(x, y, Sc2TileFlags.WATER, false)
+			planner.city.set_land_altitude(x, y, 10)
+	planner.city.set_land_altitude(20, 12, 14)
+	check(not districts.steep_foundation(), "keep approaches clear on a low terrace")
+	planner.city.set_land_altitude(20, 12, 15)
+	check(districts.steep_foundation(), "use small serviced plots on steep terrain")
+	planner.city.set_tile_flag(20, 12, Sc2TileFlags.WATER, true)
+	check(not districts.steep_foundation(), "exclude water from the land relief sample")
+
+
 func input_response(source: CityState) -> void:
+	relief_example(source)
 	const G = CityToolIds.Group
 	const S = CityToolIds.Services
 	var planner := CoopSession.Mayors.Planner.new()
@@ -207,6 +227,7 @@ func input_response(source: CityState) -> void:
 
 func metropolitan_limits() -> void:
 	const Sites = CoopSession.Mayors.Planner.Sites
+	check(Sites.expansion_fund() == 180000, "cover fusion, its replacement and a first arcology")
 	check(Sites.reserve_threshold(64 * 64, false) == 600, "do not preempt early expansion")
 	check(Sites.reserve_threshold(64 * 64, true) == 204, "check small isolated districts before growth stalls")
 	for edge in [128, 256]:
