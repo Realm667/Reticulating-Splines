@@ -273,7 +273,7 @@ func build(actor: String, request: Dictionary) -> Dictionary:
 				int(request.get("connection", -1)), int(request.get("bridge", -1)))
 		elif TunnelCommand.supports_tool(group, tool):
 			edit = TunnelCommand.apply(candidate, group, tool, start, int(request.get("confirmation", -1)))
-		elif group in [8, 9, 10, 11]:
+		elif ZoneCommand.supports_tool(group, tool):
 			edit = SimpleEditFlow.apply_zone(candidate, group, tool, start, finish,
 				request.get("dragged") == true, false, -1).command
 		elif DispatchCommand.supports_tool(group, tool):

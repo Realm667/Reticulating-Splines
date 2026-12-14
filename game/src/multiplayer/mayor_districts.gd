@@ -142,7 +142,7 @@ func grow(rush: bool) -> Dictionary:
 			return extra
 	if plan.has("outskirts"):
 		return outskirts(rush)
-	if plan.has("full") and ai.developed > 50 and ai.day >= int(plan.get("hub_due", 0)):
+	if plan.has("full") and ai.developed > 16 and ai.day >= int(plan.get("hub_due", 0)):
 		var extension := frontage(rush)
 		if not extension.is_empty() or plan.has("hub_scan"):
 			return extension
@@ -493,7 +493,7 @@ func frontage(rush: bool) -> Dictionary:
 					var area := Rect2i(a.min(b), (a - b).abs() + Vector2i.ONE)
 					var lots := area.grow(-1)
 					if not ai.clear_site(lots.position, lots.size.x, lots.size.y):
-						if ai.day >= int(plan.get("grade_after", 0)) and ai.surplus > 150:
+						if ai.day >= int(plan.get("grade_after", 0)) and (ai.surplus > 150 or ai.surplus > 20 and city.funds() >= ai.reserve() + 3200):
 							hills.append(area)
 						continue
 					var result := evaluate(area)

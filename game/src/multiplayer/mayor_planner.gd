@@ -3,6 +3,7 @@ extends RefCounted
 ## each turn. The checkpoint stores sites and deadlines, never pending edits.
 @warning_ignore_start("integer_division")
 
+const Land = preload("res://src/multiplayer/mayor_land.gd")
 const Resources = preload("res://src/multiplayer/mayor_resources.gd")
 const Frontier = preload("res://src/multiplayer/mayor_frontier.gd")
 const Access = preload("res://src/multiplayer/mayor_access.gd")
@@ -224,6 +225,9 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 				order = Access.new(self).check(sites)
 				if not order.is_empty():
 					return order
+			order = Land.new(self).review()
+			if not order.is_empty():
+				return order
 			order = sites.freight()
 			if not order.is_empty():
 				return order
@@ -320,7 +324,9 @@ func finance(annual: bool) -> Dictionary:
 	if recent_replacement and surplus > 0 and city.funds() >= RESERVE[level] / 2:
 		crisis = false
 	var save := goal == "wealth" and behind
-	var tax := 9 if crisis else (9 + level if save else 7)
+	var tax := 12 if crisis and city.funds() < 700 else (9 if crisis else (9 + level if save else 7))
+	if not crisis and renewal > city.funds() and city.population() < 2000:
+		tax = 10
 	if behind and (goal == "population" or goal == "timed_score" and time_left >= 75) and not crisis and city.funds() > RESERVE[level] * 2:
 		tax = 7 - level
 	if goal == "endless" and not crisis and city.population() > 36000:
@@ -605,7 +611,7 @@ func cramped(p: Vector2i) -> bool:
 func terrace() -> Dictionary:
 	var cursor := clampi(int(plan.survey), 0, 512)
 	var attempt := clampi(int(plan.get("attempt", 0)), 0, 8)
-	var height := 8 + 4 * level - (4 if level == 3 else 2) * (attempt / 3)
+	var height := (20 if level == 3 else 16) - (4 if level == 3 else 2) * (attempt / 3)
 	var span := city.map_size - height - 3
 	var limit := 96 + 32 * level
 	plan.next = day
@@ -677,6 +683,16 @@ func grade(p: Vector2i, height: int, link := Vector2i(-1, -1), width := 8) -> Di
 	if founding and grade_score(p, height) >= 100000:
 		return {}
 	var start := p + Vector2i(4, height / 2) if founding else link
+	if founding and level == 1:
+		var samples: Array[int] = []
+		var anchors := {}
+		for x in range(p.x, p.x + width):
+			for y in range(p.y, p.y + height):
+				var h := city.land_altitude(x, y)
+				samples.append(h)
+				anchors[h] = Vector2i(x, y)
+		samples.sort()
+		start = anchors[samples[samples.size() / 2]]
 	var target := city.land_altitude(start.x, start.y)
 	var path: Array[Vector2i] = []
 	for x in range(p.x - 1, p.x + width + 1):
@@ -688,10 +704,13 @@ func grade(p: Vector2i, height: int, link := Vector2i(-1, -1), width := 8) -> Di
 				path.append(Vector2i(x, y))
 	if path.is_empty() or path.size() > 256:
 		return {}
-	var copy := CityState.copy_for_edit(city)
-	var preview := TerrainCommand.apply_path(copy, G.BULLDOZER, CityToolIds.Bulldozer.LEVEL, start, path)
+	var preview := Land.new(self).earthworks(start, path, Rect2i(p, Vector2i(width, height)))
 	var investment := 6500 if founding else 1200
-	if not preview.ok or preview.skipped_conflicts or preview.skipped_insufficient or preview.cost + investment + reserve() > city.funds():
+	if preview.is_empty() or preview.cost + investment + reserve() > city.funds():
+		return {}
+	# A single small terrace must leave room for the first plant,
+	# its eventual successor, streets and the next building block.
+	if founding and int(plan.get("attempt", 0)) < 6 and preview.cost > 7800 + 500 * level:
 		return {}
 	var ceiling := 850 * level
 	if not founding and plan.has("full") and surplus > 150 and developed > 80:
@@ -700,22 +719,13 @@ func grade(p: Vector2i, height: int, link := Vector2i(-1, -1), width := 8) -> Di
 		ceiling = maxi(ceiling, mini(city.funds() / 3, lots * return_per_lot * 3))
 	if not founding and preview.cost > ceiling:
 		return {}
-	for x in range(p.x, p.x + width):
-		for y in range(p.y, p.y + height):
-			if copy.terrain_id(x, y) != 0 or copy.is_water(x, y):
-				return {}
-	# Slopes can propagate outside the brush. Never clear a zone, another
-	# network, a protected parcel or an existing body of water in the process.
-	var changed := CoopWorld.changed_tiles(city.document, copy.document)
-	for i in changed:
-		if not safe_to_grade(i):
-			return {}
+	var changed: PackedInt32Array = preview.changed
 	if owner != 0:
 		if not acquire(p - Vector2i.ONE, Vector2i(width + 2, height + 2), investment + preview.cost, founding, changed):
 			return {}
 		if not purchase.is_empty():
 			return purchase
-	var order := build(G.BULLDOZER, CityToolIds.Bulldozer.LEVEL, start)
+	var order := build(G.BULLDOZER, preview.method, preview.start)
 	if order.get("kind") != "build":
 		return order
 	order.path = path.map(func(q: Vector2i) -> Array: return [q.x, q.y])
@@ -781,6 +791,11 @@ func utilities() -> Dictionary:
 	var plant := origin + Vector2i.ONE
 	if Sites.plant_tool(city.buildings[tile(plant)]) < 0:
 		if clear_site(origin, 4, 4):
+			# A town that has lost its only generator can no longer
+			# finance a replacement out of future tax receipts.
+			if day > 0 and city.funds() < ToolCatalog.tool(G.POWER, CityToolIds.Power.COAL).cost and city.funds() >= ToolCatalog.tool(G.POWER, CityToolIds.Power.GAS).cost:
+				if developed < 125 and ToolAvailability.is_available(city, G.POWER, CityToolIds.Power.GAS):
+					return build(G.POWER, CityToolIds.Power.GAS, plant)
 			return build(G.POWER, CityToolIds.Power.COAL, plant)
 		reason = "wait"
 		return {}
@@ -1111,6 +1126,10 @@ func complete(command: Dictionary, result: Dictionary) -> void:
 		plan.erase("site_buy")
 		plan.renew_due = day + 75
 		plan.erase("survey_due")
+	if command.kind == "sign":
+		plan.marker = 1
+	if command.kind == "build" and command.group == G.LANDSCAPE and command.tool in [CityToolIds.Landscape.FOREST, CityToolIds.Landscape.TREES]:
+		plan.groves = int(plan.get("groves", 0)) + 1
 	if command.kind == "mayor_poll":
 		plan.poll = day / CityCalendar.DAYS_PER_YEAR
 		plan.approval = own.engine.mayor_approval
