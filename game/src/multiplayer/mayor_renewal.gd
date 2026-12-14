@@ -47,10 +47,34 @@ func construction_site(p: Vector2i, width: int) -> bool:
 	return true
 
 
+# In a built-out coastal city a working port can raise the industrial
+# ceiling without a rail link. Convert surplus shops one plot at a time,
+# only while the last census and both demand bars support the change.
+func rebalance() -> Dictionary:
+	if not plan.has("full") or ai.day < int(plan.get("mix_due", 0)) or ai.zones.y <= ai.zones.z + 24:
+		return {}
+	if ai.surplus < 500 or city.funds() < ai.reserve() + 12000:
+		return {}
+	var demand := city.rci_demand()
+	if demand.y >= 500 or demand.z < 1000:
+		return {}
+	var sites: RefCounted = ai.Sites.new(ai)
+	var capacity: int = (sites.tiles(B.CRANE) + 1 + ai.own.engine.industry_connections) * 1500
+	if sites.workers(5) + 50 >= capacity or sites.mature():
+		return {}
+	plan.mix_due = ai.day + 25
+	return prepare(G.INDUSTRIAL, 1)
+
+
+func zoning_valid(map: CityState, p: Vector2i) -> bool:
+	var quote := ZoneCommand.preview_rectangle(map, G.INDUSTRIAL, 1, p, p + Vector2i(2, 2))
+	return quote.ok and quote.changed_tiles == 9 and quote.affordable and quote.cost + ai.reserve() < map.funds()
+
+
 func prepare(group: int, tool: int) -> Dictionary:
 	if ai.day < int(plan.get("renew_due", 0)) or ai.developed < 2200:
 		return {}
-	var width := ToolCatalog.tool(group, tool).area
+	var width := 3 if group == G.INDUSTRIAL else ToolCatalog.tool(group, tool).area
 	var blocks: Array = plan.blocks
 	var cursor := clampi(int(plan.get("renew_walk", 0)), 0, blocks.size())
 	var end := mini(blocks.size(), cursor + 32)
@@ -67,6 +91,8 @@ func prepare(group: int, tool: int) -> Dictionary:
 			continue
 		var category := int(row[D.USE]) - G.RESIDENTIAL
 		if category < 0 or category > 2 or ai.zones[category] < (950 if category == 0 else 350):
+			continue
+		if group == G.INDUSTRIAL and category != 1:
 			continue
 		if group == G.RECREATION and category != 2:
 			continue
@@ -94,6 +120,15 @@ func prepare(group: int, tool: int) -> Dictionary:
 		# Prefer low-value, underused or polluting sites. Keep dense
 		# employment and housing next to the busiest transit corridors.
 		var score := 1100 - value - 2 * people + pollution - city.traffic_density(centre.x, centre.y)
+		if group == G.INDUSTRIAL:
+			var commercial := true
+			for x in range(start.x, start.x + width):
+				for y in range(start.y, start.y + width):
+					if (city.zones[city.index_of(x, y)] & 15) not in [3, 4]:
+						commercial = false
+			if not commercial or not ai.Access.new(ai).accessible(start, width):
+				continue
+			score -= 2 * value + people
 		if group == G.EDUCATION:
 			if not ai.Access.new(ai).accessible(start, width):
 				continue
@@ -131,7 +166,7 @@ func prepare(group: int, tool: int) -> Dictionary:
 
 func replace(p: Vector2i, group: int, tool: int, old: int) -> Dictionary:
 	var entry := ToolCatalog.tool(group, tool)
-	var width := entry.area
+	var width := 3 if group == G.INDUSTRIAL else entry.area
 	var path: Array[Vector2i] = []
 	for x in range(p.x, p.x + width):
 		for y in range(p.y, p.y + width):
@@ -143,7 +178,10 @@ func replace(p: Vector2i, group: int, tool: int, old: int) -> Dictionary:
 	var pointer := p + Vector2i.ONE * ((width - 1) / 2)
 	if not edit.ok or city.funds() < ai.reserve() + entry.cost + edit.cost + 1500:
 		return {}
-	if not BuildingSites.preview_valid(copy, group, tool, pointer):
+	if group == G.INDUSTRIAL:
+		if not zoning_valid(copy, p):
+			return {}
+	elif not BuildingSites.preview_valid(copy, group, tool, pointer):
 		return {}
 	var bounds := Rect2i(p, Vector2i.ONE * width)
 	for i in CoopWorld.changed_tiles(city.document, copy.document):
@@ -190,9 +228,12 @@ func resume() -> Dictionary:
 	var group := int(plan.new_kind) / 256
 	var tool := int(plan.new_kind) % 256
 	var old := int(plan.previous)
-	var width := ToolCatalog.tool(group, tool).area
+	var width := 3 if group == G.INDUSTRIAL else ToolCatalog.tool(group, tool).area
 	var pointer := p + Vector2i.ONE * ((width - 1) / 2)
-	if ai.day < int(plan.rebuild_due) and BuildingSites.preview_valid(city, group, tool, pointer):
+	if group == G.INDUSTRIAL:
+		if ai.day < int(plan.rebuild_due) and zoning_valid(city, p):
+			return ai.build(group, tool, p, p + Vector2i(2, 2))
+	elif ai.day < int(plan.rebuild_due) and BuildingSites.preview_valid(city, group, tool, pointer):
 		return ai.build(group, tool, pointer)
 	plan.erase("rebuild")
 	plan.renew_due = ai.day + CityCalendar.DAYS_PER_YEAR
@@ -207,7 +248,8 @@ func resume() -> Dictionary:
 # working plant. Keeping the old plant means paying its renewal at expiry.
 func conversion(site: Vector2i, age: int, tool: int) -> Dictionary:
 	var price := ToolCatalog.tool(G.REWARDS, tool).cost
-	var upkeep := ToolCatalog.tool(G.POWER, P.COAL).cost
+	var fuel := P.GAS if city.building_id(site.x, site.y) == B.GAS_POWER else P.COAL
+	var upkeep := ToolCatalog.tool(G.POWER, fuel).cost
 	var area := 16
 	var land: int = area * ai.world.land_price if ai.owner else 0
 	var removal := area * ToolCatalog.tool(G.BULLDOZER, CityToolIds.Bulldozer.DEMOLISH).cost
@@ -221,7 +263,7 @@ func conversion(site: Vector2i, age: int, tool: int) -> Dictionary:
 	var alternative := {
 		"hold": 0, "renew": upkeep, "reuse": price + removal,
 		"expand": price + land, "capacity": people, "years": years,
-		"annual": annual, "pollution": noise, "price": price, "loss": 704,
+		"annual": annual, "pollution": noise, "price": price, "loss": ai.Resources.dependable(fuel),
 		"payback": (price + removal + annual - 1) / annual if annual > 0 else -1
 	}
 	# A 20% construction overrun and only half the per-capita margin.
@@ -234,7 +276,7 @@ func conversion(site: Vector2i, age: int, tool: int) -> Dictionary:
 	return alternative
 
 
-# Replace coal only after a new plant is on line. A candidate which
+# Replace thermal plants only after a new plant is on line. A candidate which
 # disconnects any other consumer is ineligible even with ample total MW.
 func retire(tool: int) -> Dictionary:
 	if plan.has("supply_check") or ai.day < int(plan.get("retire_due", 0)) or ai.own.engine.power_usage_percent > 75:
@@ -244,12 +286,14 @@ func retire(tool: int) -> Dictionary:
 	var site := Vector2i(-1, -1)
 	for id in city.microsim_count():
 		var record := city.microsim(id)
-		if record == null or record.tile_id != B.COAL_POWER or record.stat_0 <= age:
+		if record == null or record.tile_id not in [B.COAL_POWER, B.GAS_POWER] or record.stat_0 <= age:
 			continue
 		var plant := city.microsim_site(id)
 		if plant == null or plant.tiles != 16:
 			continue
 		var p := Vector2i(plant.x, plant.y)
+		if ai.tile(p) == int(plan.get("skip_plant", -1)):
+			continue
 		if p != ai.origin and ai.Sites.new(ai).live_edge(p, 4):
 			age = record.stat_0
 			site = p
@@ -262,6 +306,7 @@ func retire(tool: int) -> Dictionary:
 		return {}
 	if option.reuse_50 < option.expand_50 or site == ai.origin:
 		return {}
+	plan.skip_plant = ai.tile(site)
 	var order := replace(site, G.REWARDS, tool, G.POWER)
 	if order.get("group") == G.BULLDOZER:
 		plan.supply_check = ai.day + 75

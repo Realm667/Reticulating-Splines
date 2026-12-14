@@ -419,7 +419,7 @@ func investment() -> Vector2i:
 					return Vector2i(G.RECREATION, CityToolIds.Recreation.STADIUM)
 		var coal := tiles(B.COAL_POWER) / 16
 		var fusion := tiles(B.FUSION_POWER) / 16
-		if coal > 3 and fusion == 0 and city.population() >= 300000 and ToolAvailability.is_available(city, G.POWER, P.FUSION):
+		if (coal > 3 or tiles(B.GAS_POWER) >= 16 * 12) and fusion == 0 and city.population() >= 300000 and ToolAvailability.is_available(city, G.POWER, P.FUSION):
 			return Vector2i(G.POWER, P.FUSION)
 		if ai.surplus > 4000 and city.population() >= 350000 and ai.day >= int(plan.get("civic_due", 0)):
 			if city.document.misc_u32(Sc2MiscLayout.TREATMENT_SUFFICIENT) == 0 and tiles(B.WATER_TREATMENT) < maxi(4, ai.developed / 200) and spare_records() > 5:
@@ -662,6 +662,8 @@ func water_reserve() -> Dictionary:
 		dry.document.set_misc_u32(Sc2MiscLayout.WEATHER_RAIN, 0)
 		dry.document.set_misc_u32(Sc2MiscLayout.WATER_LEVEL, 0)
 		var water := WaterPhase.run(dry)
+		if water.ok and water.supply * 100 >= water.consumers * 109 and water.watered_consumers < water.consumers and city.population() > 200000:
+			return pool(dry, water.consumers - water.watered_consumers)
 		if not water.ok or water.supply * 100 >= water.consumers * 109:
 			plan.bank_due = ai.day + 75
 			return {}
@@ -675,6 +677,54 @@ func water_reserve() -> Dictionary:
 	if order.is_empty() and not plan.has("site_scan"):
 		plan.bank_due = ai.day + 300
 	return order
+
+
+# Small islands can run dry despite a large citywide surplus. Try
+# short cross-connections on the same dry copy. Keep only links that
+# make more consumers receive water after paying for the new pipe.
+func pool(dry: CityState, shortage: int) -> Dictionary:
+	var total := city.buildings.size()
+	var cursor := clampi(int(plan.get("pool_walk", 0)), 0, total - 1)
+	var end := mini(total, cursor + SLICE)
+	var tried := 0
+	var flags := dry.tile_flags
+	for i in range(cursor, end):
+		if not flags[i] & Sc2TileFlags.PIPED or not flags[i] & Sc2TileFlags.WATERED:
+			continue
+		var point: Vector2i = ai.point(i)
+		for axis: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+			var start := point + axis
+			var j: int = ai.tile(start)
+			if j < 0 or flags[j] & Sc2TileFlags.PIPED:
+				continue
+			for length in range(2, 6):
+				var q := point + length * axis
+				var k: int = ai.tile(q)
+				if k < 0:
+					break
+				if not flags[k] & Sc2TileFlags.PIPED:
+					continue
+				var side := Vector2i(axis.y, axis.x)
+				if dry.is_piped(start.x + side.x, start.y + side.y) and dry.is_piped(q.x + side.x, q.y + side.y) and dry.is_piped(point.x + side.x, point.y + side.y):
+					break
+				var copy := CityState.copy_for_edit(dry)
+				var link := NetworkCommand.apply(copy, G.WATER, 0, start, q - axis, -1, 0)
+				if link.ok and not link.stopped_early:
+					var trial := WaterPhase.run(copy)
+					if trial.ok and trial.consumers - trial.watered_consumers < shortage:
+						var order: Dictionary = ai.build(G.WATER, 0, start, q - axis)
+						if not order.is_empty():
+							plan.pool_walk = i
+							plan.bank_due = ai.day + (1 if order.kind == "land_buy" else 30)
+							return order
+				tried += 1
+				break
+		if tried >= 3:
+			end = i + 1
+			break
+	plan.pool_walk = end % total
+	plan.bank_due = ai.day + (75 if end == total else 4)
+	return {}
 
 
 func finish_bank() -> Dictionary:

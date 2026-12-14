@@ -136,7 +136,8 @@ func grow(rush: bool) -> Dictionary:
 		var valley: Dictionary = ai.Frontier.new(ai).search()
 		if not valley.is_empty():
 			return valley
-	if plan.has("full") and ai.developed < 2200:
+	if plan.has("full") and (ai.developed < 2200 or
+			(city.funds() >= ai.reserve() + 22000 and not ai.Sites.new(ai).mature())):
 		var extra := branch(rush)
 		if not extra.is_empty():
 			return extra

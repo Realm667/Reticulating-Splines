@@ -95,6 +95,9 @@ static func valid(value: Variant, size: int) -> bool:
 		if choice / 256 == G.ROADS:
 			if choice % 256 != CityToolIds.Roads.BUS_DEPOT:
 				return false
+		elif choice / 256 == G.INDUSTRIAL:
+			if choice % 256 != 1 or int(value.get("previous", 0)) != G.COMMERCIAL:
+				return false
 		elif choice / 256 == G.RECREATION:
 			if choice % 256 != CityToolIds.Recreation.BIG_PARK:
 				return false
@@ -252,6 +255,10 @@ func choose(session: CoopSession, key: String, municipality: CoopWorld, member: 
 				return order
 			if developed >= 500 or plan.has("line_a"):
 				order = Transit.new(self).next()
+				if not order.is_empty():
+					return order
+			if developed >= 2200:
+				order = Renewal.new(self).rebalance()
 				if not order.is_empty():
 					return order
 			order = sites.invest()
@@ -1085,7 +1092,7 @@ func zone_type(rush: bool) -> int:
 	var demand := city.rci_demand()
 	if zones.x < zones.y + zones.z or (rush and zones.x < zones.y + zones.z + level * 9):
 		return G.RESIDENTIAL
-	if zones.z > 650 and zones.y < zones.z * 2 and own.engine.industry_connections == 0 and Sites.new(self).tiles(B.RUNWAY) >= 5:
+	if zones.z > 650 and zones.y < zones.z * 2 and own.engine.industry_connections == 0 and Sites.new(self).tiles(B.CRANE) == 0 and Sites.new(self).tiles(B.RUNWAY) >= 5:
 		return G.COMMERCIAL
 	if zones.y == 0 or demand.y - zones.y * 5 > demand.z - zones.z * 5:
 		return G.COMMERCIAL
@@ -1178,7 +1185,7 @@ func complete(command: Dictionary, result: Dictionary) -> void:
 		plan.failures = mini(failures, 6)
 		plan.next = day + 50 * int(plan.failures)
 		return
-	if plan.has("rebuild") and command.get("group") in [G.REWARDS, G.SERVICES, G.EDUCATION, G.RECREATION, G.ROADS]:
+	if plan.has("rebuild") and command.get("group") in [G.REWARDS, G.SERVICES, G.EDUCATION, G.RECREATION, G.ROADS, G.INDUSTRIAL]:
 		plan.erase("rebuild")
 		plan.erase("site_scan")
 		plan.erase("site_buy")
