@@ -50,8 +50,8 @@ def registry():
             members.add(member)
             if not (ROOT / 'game' / member).is_file():
                 raise ValueError(f'Required suite member is missing: {member}')
-    discovered = {str(p.relative_to(ROOT / 'game')) for p in (ROOT / 'game/tests').glob('*.gd')}
-    discovered_members = {str(p.relative_to(ROOT / 'game')) for p in (ROOT / 'game/tests/suites/scenes').glob('*.gd')}
+    discovered = {p.relative_to(ROOT / 'game').as_posix() for p in (ROOT / 'game/tests').glob('*.gd')}
+    discovered_members = {p.relative_to(ROOT / 'game').as_posix() for p in (ROOT / 'game/tests/suites/scenes').glob('*.gd')}
     missing = (discovered - registered) | (discovered_members - members)
     if missing:
         raise ValueError('Unregistered tests: ' + ', '.join(sorted(missing)))
