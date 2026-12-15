@@ -53,6 +53,8 @@ func _run() -> void:
 		assert(app.city_session.activate_document(original))
 		app.interface.hide_main_menu()
 		app.frame.select_speed(GameSpeedController.Speed.PAUSED)
+		app.landmarks.open()
+		assert(not is_instance_valid(app.landmarks.window))
 		ExpandedCity.open(app)
 		await process_frame
 		var confirmation: ConfirmationDialog
@@ -125,6 +127,35 @@ func _run() -> void:
 		assert(result.changed and ExpandedRules.at(city, point) == kind, "Actual UI dispatch places reward %d" % kind)
 		var query := QueryInfo.inspect(city, point)
 		assert(query.ok and query.kind == "expanded" and not query.lines.is_empty())
+	engine.refresh_city_status()
+	app.landmarks.open()
+	await process_frame
+	var jury := app.landmarks.window
+	assert(jury.visible and app.city_toolbar.landmarks_button.visible)
+	var candidate := 0
+	while candidate < LandmarkRules.COUNT and not LandmarkRules.available(jury.data, candidate):
+		candidate += 1
+	assert(candidate < LandmarkRules.COUNT)
+	jury.credit = true
+	jury._choose(candidate)
+	var location := Vector2i(44, 38)
+	var project := app.city_edits.apply_map_selection(location, location, [location], false)
+	assert(project.changed and LandmarkRules.project(ExpandedRules.data(city)) == candidate, str(project))
+	assert(QueryInfo.inspect(city, location).lines.has(LandmarkRules.effect(candidate)))
+	app.landmarks.open()
+	assert(jury.body.get_child(1) is ProgressBar)
+	jury.hide()
+	app.city_edits.bulldoze_tile(location)
+	assert(jury.cancel_dialog.visible and LandmarkRules.project(ExpandedRules.data(city)) == candidate)
+	jury.cancel_dialog.hide()
+	jury.cancel_dialog.canceled.emit()
+	jury.hide()
+	var previous_balance := city.funds()
+	var fee := int(LandmarkRules.statement(ExpandedRules.data(city)).penalty)
+	app.city_edits.bulldoze_tile(location)
+	jury.cancel_dialog.get_ok_button().pressed.emit()
+	await process_frame
+	assert(LandmarkRules.project(ExpandedRules.data(city)) < 0 and city.funds() == previous_balance - fee, "Confirm only the remaining interest")
 	var classic := Sc2xDocument.create_empty(64, "Multiplayer Expanded fixture").document
 	assert(ExpandedRules.enable(classic).is_empty())
 	var world := CoopWorld.new()
@@ -147,6 +178,20 @@ func _run() -> void:
 	assert(ExpandedRules.at(world.city, Vector2i(46, 44)) == ExpandedRules.MALL)
 	request.revision = world.revision
 	assert(not world.command("mall-fixture", request).ok, "Host rejects second Supermall")
+	world.engine.refresh_city_status()
+	var slate := ExpandedRules.data(world.city)
+	var finalist := 0
+	while finalist < LandmarkRules.COUNT and not LandmarkRules.available(slate, finalist):
+		finalist += 1
+	assert(finalist < LandmarkRules.COUNT)
+	request.tool = 32 + finalist
+	request.start = [10, 48]
+	request.finish = [10, 48]
+	request.path = [[10, 48]]
+	var financed := world.command("jury", request)
+	assert(financed.ok and LandmarkRules.project(ExpandedRules.data(world.city)) == finalist, str(financed))
+	request.revision = world.revision
+	assert(not world.command("jury", request).ok, "Host rejects another landmark during construction")
 	app.regions.pending_edge = 2
 	assert(app.regions.found_region(), "Expanded can found a region")
 	assert(ExpandedRules.enabled(app.regions.campaign.template), "New regional cities inherit Expanded")

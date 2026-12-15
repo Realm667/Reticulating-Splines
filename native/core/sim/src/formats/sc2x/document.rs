@@ -342,7 +342,15 @@ pub fn entries(document: &mut Document) -> Result<Entries, String> {
 
     // Older clients must not interpret a rectangular reward as ordinary statues.
     let feature = crate::sim::expanded::MALL_FEATURE;
-    let has_mall_record = payload("XEXP").is_some_and(|bytes| bytes.starts_with(b"EXP2"));
+    let landmarks = crate::sim::landmarks::FEATURE;
+    let extended = payload("XEXP").is_some_and(|bytes| bytes.starts_with(b"EXP3"));
+    if extended && !state.metadata.required_features.iter().any(|f| f == landmarks) {
+        state.metadata.required_features.push(landmarks.into());
+    } else if !extended {
+        state.metadata.required_features.retain(|f| f != landmarks);
+    }
+    let has_mall_record =
+        payload("XEXP").is_some_and(|bytes| bytes.starts_with(b"EXP2") || (extended && bytes.get(160..164).is_some_and(|v| v != [0; 4])));
     if has_mall_record {
         if !state.metadata.required_features.iter().any(|f| f == feature) {
             state.metadata.required_features.push(feature.into());

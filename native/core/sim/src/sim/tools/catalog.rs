@@ -297,6 +297,44 @@ pub const POWER_PLANT_DETAILS: [PowerPlantDetails; 9] = [
 
 /// The catalog entry of a tool.
 pub fn tool(group_index: i64, subtool: i64) -> Option<&'static Entry> {
+    // Placement tools are selected from the competition, never the reward palette.
+    if group_index == 5 && (18..46).contains(&subtool) {
+        const fn plan(i: usize, id: &'static str, name: &'static str, credit: bool) -> Entry {
+            use crate::sim::landmarks::{PRICE, WIDTH};
+            entry(id, name, if credit { PRICE[i] / 5 } else { PRICE[i] }, WIDTH[i])
+        }
+        static PLANS: [Entry; 28] = [
+            plan(0, "landmark_0", "Sears Tower", false),
+            plan(1, "landmark_1", "John Hancock Center", false),
+            plan(2, "landmark_2", "Standard Oil Building", false),
+            plan(3, "landmark_3", "Prudential Building", false),
+            plan(4, "landmark_4", "Two Prudential Plaza", false),
+            plan(5, "landmark_5", "Marina City", false),
+            plan(6, "landmark_6", "Wrigley Building", false),
+            plan(7, "landmark_7", "Richard J. Daley Center", false),
+            plan(8, "landmark_8", "Chrysler Building", false),
+            plan(9, "landmark_9", "Statue of Liberty", false),
+            plan(10, "landmark_10", "Renaissance Center", false),
+            plan(11, "landmark_11", "Transamerica Pyramid", false),
+            plan(12, "landmark_12", "IDS Computer Command Center", false),
+            plan(13, "landmark_13", "Landmark Center", false),
+            plan(0, "landmark_0_credit", "Sears Tower", true),
+            plan(1, "landmark_1_credit", "John Hancock Center", true),
+            plan(2, "landmark_2_credit", "Standard Oil Building", true),
+            plan(3, "landmark_3_credit", "Prudential Building", true),
+            plan(4, "landmark_4_credit", "Two Prudential Plaza", true),
+            plan(5, "landmark_5_credit", "Marina City", true),
+            plan(6, "landmark_6_credit", "Wrigley Building", true),
+            plan(7, "landmark_7_credit", "Richard J. Daley Center", true),
+            plan(8, "landmark_8_credit", "Chrysler Building", true),
+            plan(9, "landmark_9_credit", "Statue of Liberty", true),
+            plan(10, "landmark_10_credit", "Renaissance Center", true),
+            plan(11, "landmark_11_credit", "Transamerica Pyramid", true),
+            plan(12, "landmark_12_credit", "IDS Computer Command Center", true),
+            plan(13, "landmark_13_credit", "Landmark Center", true),
+        ];
+        return PLANS.get((subtool - 18) as usize);
+    }
     let group = GROUPS.get(usize::try_from(group_index).ok()?)?;
 
     group.tools.get(usize::try_from(subtool).ok()?)

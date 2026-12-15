@@ -7,13 +7,14 @@ OpenSC2K packages also contain the separate works below. Each keeps its own
 license. The license texts are in `game/assets/licenses` (in packages:
 `licenses`, and in the game under **About > Licenses**). Developer details are in `docs/fluidsynth.md`.
 
-## Supermall
+## Supermall and landmarks
 
 Wren M. Weburg created the six Mall of America tiles used for the Supermall
-in Reticulating Splines. He granted permission on 14 December 2026 to use
+and the 14 architectural landmarks in Reticulating Splines. The landmark source IDs
+and hashes are listed in `game/assets/expanded/landmarks.json`. He granted permission on 14 December 2026 to use
 his own work in this project with credit. The artwork is separate from the
 MIT source license. See `game/assets/expanded/provenance.json` for the
-source and the changes made for the game.
+Supermall source and the changes made for the game.
 
 ## Weather recordings
 

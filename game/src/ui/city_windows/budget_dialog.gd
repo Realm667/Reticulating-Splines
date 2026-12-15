@@ -466,13 +466,14 @@ func _refresh_bond_table() -> void:
 	_setup_table(bond_table, ["Bond", "Principal", "Interest rate", "Annual interest"])
 	var terms := BudgetReport.bond_terms(city)
 	var count := terms.count
+	var discounted := LandmarkRules.built(ExpandedRules.data(city), 3)
 	for index in count:
 		var rate := city.document.misc_u32(Bonds.MISC_BOND_RATES + index * 4) & 0xffff
 		var row := bond_table.create_item(bond_table.get_root())
 		row.set_text(0, "%d%s" % [index + 1, tr(" (oldest)") if index == 0 else ""])
 		row.set_text(1, BudgetReport.currency(Bonds.BOND_VALUE))
 		row.set_text(2, "%d%%" % rate)
-		row.set_text(3, BudgetReport.currency(-rate * 100))
+		row.set_text(3, BudgetReport.currency(-rate * (90 if discounted else 100)))
 		if rate > 0:
 			row.set_custom_color(3, _loss_color())
 	var federal := terms.federal

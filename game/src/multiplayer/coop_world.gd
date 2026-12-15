@@ -262,7 +262,7 @@ func build(actor: String, request: Dictionary) -> Dictionary:
 		for option in ["bridge", "connection", "confirmation", "team", "limit"]:
 			if request.has(option) and not whole_number(request[option], 0, 2147483647):
 				return rejected("Invalid construction choice.")
-		if not whole_number(request.get("group"), 0, 14) or not whole_number(request.get("tool"), 0, 31):
+		if not whole_number(request.get("group"), 0, 14) or not whole_number(request.get("tool"), 0, 45 if int(request.group) == 5 else 31):
 			return rejected("Invalid tool.")
 		var group := int(request.group)
 		var tool := int(request.tool)

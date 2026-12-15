@@ -617,6 +617,11 @@ impl Annual<'_, '_> {
                 };
                 let funds = read_i32_be(&city.misc.data, misc_layout::FUNDS);
 
+                let plant_cost = if crate::sim::landmarks::active(city, 2) {
+                    plant_cost * 9 / 10
+                } else {
+                    plant_cost
+                };
                 if read_u32_be(&city.misc.data, misc_layout::NO_DISASTERS) != 0 && funds >= plant_cost {
                     write_u32_be(&mut city.misc.data, misc_layout::FUNDS, funds - plant_cost);
                     city.xmic.data[age] = 0;

@@ -163,8 +163,12 @@ pub fn run_month(city: &mut City, random: &mut SimRandom, settlement: &BudgetRes
 
     for budget_id in 0..budget::COUNT {
         let offset = budget_offset(budget_id);
-        let current = read_i32_be(&misc, offset + budget::CURRENT);
-        let funding = read_i32_be(&misc, offset + budget::FUNDING);
+        let (current, funding) = crate::sim::landmarks::monthly_terms(
+            city,
+            budget_id,
+            read_i32_be(&misc, offset + budget::CURRENT),
+            read_i32_be(&misc, offset + budget::FUNDING),
+        );
         let month_offset = offset + budget::MONTHS + month * budget::MONTH_RECORD_SIZE;
         write_u32_be(&mut misc, month_offset, current);
         write_u32_be(&mut misc, month_offset + budget::MONTH_FUNDING, funding);

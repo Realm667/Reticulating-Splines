@@ -51,5 +51,5 @@ static func tile_name(city: CityState, point: Vector2i, building := -1) -> Strin
 
 	var reward := ExpandedRules.at(city, point)
 	if reward >= 0:
-		return ExpandedRules.NAMES[reward]
+		return LandmarkRules.title(city, reward - LandmarkRules.FIRST) if reward >= LandmarkRules.FIRST else ExpandedRules.NAMES[reward]
 	return NativeSimulationBridge.run("query.tile_name", city, null, null, null, {"point": point, "building": building}).result

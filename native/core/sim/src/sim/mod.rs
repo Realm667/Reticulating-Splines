@@ -18,6 +18,7 @@ pub mod grid;
 pub mod growth;
 pub mod ids;
 pub mod infrastructure;
+pub mod landmarks;
 pub mod moving;
 pub mod network;
 pub mod new_city;

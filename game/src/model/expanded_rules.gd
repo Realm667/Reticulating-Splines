@@ -34,7 +34,7 @@ const EFFECTS := [
 
 
 static func is_reward_tool(group: int, subtool: int) -> bool:
-	return group == 5 and subtool >= FIRST_TOOL and subtool < FIRST_TOOL + NAMES.size()
+	return group == 5 and subtool >= FIRST_TOOL and subtool < LandmarkRules.TOOL + 2 * LandmarkRules.COUNT
 
 
 static func enabled(document: Sc2File) -> bool:
@@ -81,7 +81,7 @@ static func available(city: CityState, kind: int) -> bool:
 
 
 static func _unlocked(bytes: PackedByteArray, kind: int) -> bool:
-	if bytes.size() not in [LEGACY_SIZE, MALL_SIZE] or kind < 0 or kind >= NAMES.size():
+	if bytes.size() not in [LEGACY_SIZE, MALL_SIZE, LandmarkRules.SIZE] or kind < 0 or kind >= NAMES.size():
 		return false
 	if kind == MALL and BinaryData.read_u32_be(bytes, 4) >= THRESHOLDS[MALL]:
 		return true
@@ -99,6 +99,8 @@ static func dimensions(kind: int, width: int) -> Vector2i:
 
 
 static func site(bytes: PackedByteArray, kind: int) -> Rect2i:
+	if kind >= LandmarkRules.FIRST:
+		return LandmarkRules.site(bytes, kind - LandmarkRules.FIRST)
 	var offset := 32 + kind * 16
 	if offset + 16 > bytes.size() or BinaryData.read_u32_be(bytes, offset) == 0:
 		return Rect2i()
@@ -112,9 +114,10 @@ static func site(bytes: PackedByteArray, kind: int) -> Rect2i:
 static func render_records(city: CityState) -> PackedInt32Array:
 	var bytes := data(city)
 	var records := PackedInt32Array()
-	if bytes.size() not in [LEGACY_SIZE, MALL_SIZE]:
+	if bytes.size() not in [LEGACY_SIZE, MALL_SIZE, LandmarkRules.SIZE]:
 		return records
-	for kind in NAMES.size():
+	var count := NAMES.size() + (LandmarkRules.COUNT if bytes.size() == LandmarkRules.SIZE else 0)
+	for kind in count:
 		var rect := site(bytes, kind)
 		if not rect.has_area():
 			continue
@@ -122,7 +125,8 @@ static func render_records(city: CityState) -> PackedInt32Array:
 		var y := rect.position.y
 		# Display copies may hide buildings for a map overlay.
 		if city.building_id(x, y) == BuildingTileIds.STATUE:
-			records.append_array(PackedInt32Array([kind, x, y, rect.size.x]))
+			var construction := kind >= LandmarkRules.FIRST and kind == LandmarkRules.FIRST + LandmarkRules.project(bytes)
+			records.append_array(PackedInt32Array([32 if construction else kind, x, y, rect.size.x]))
 	return records
 
 
@@ -130,14 +134,14 @@ static func at(city: CityState, point: Vector2i) -> int:
 	var records := render_records(city)
 	for offset in range(0, records.size(), 4):
 		if Rect2i(Vector2i(records[offset + 1], records[offset + 2]), dimensions(records[offset], records[offset + 3])).has_point(point):
-			return records[offset]
+			return LandmarkRules.FIRST + LandmarkRules.project(data(city)) if records[offset] == 32 else records[offset]
 	return -1
 
 
 static func budget(city: CityState) -> Dictionary:
 	var bytes := data(city)
 	var annual := 0
-	if bytes.size() not in [LEGACY_SIZE, MALL_SIZE]:
+	if bytes.size() not in [LEGACY_SIZE, MALL_SIZE, LandmarkRules.SIZE]:
 		return {"annual": 0, "ytd": 0, "estimated": 0, "remaining": 0}
 	for kind in NAMES.size():
 		if site(bytes, kind).has_area():

@@ -46,6 +46,19 @@ static func group(group_index: int) -> Group:
 
 
 static func tool(group_index: int, subtool_index: int) -> Tool:
+	if LandmarkRules.is_landmark_tool(group_index, subtool_index):
+		var i := LandmarkRules.index(subtool_index)
+		var proposal := Tool.new()
+		proposal.group_index = group_index
+		proposal.subtool_index = subtool_index
+		proposal.table_index = -1
+		proposal.group_id = "landmarks"
+		proposal.group_name = "Landmarks"
+		proposal.id = "landmark_%d" % i
+		proposal.name = LandmarkRules.NAMES[i]
+		proposal.area = LandmarkRules.width(i)
+		proposal.cost = int(LandmarkRules.PRICE[i] * (0.2 if subtool_index >= 32 else 1.0))
+		return proposal
 	var group_entry := group(group_index)
 
 	if group_entry == null or subtool_index < 0 or subtool_index >= group_entry.tools.size():

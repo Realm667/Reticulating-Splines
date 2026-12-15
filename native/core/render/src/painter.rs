@@ -251,8 +251,13 @@ impl Builder {
 
         if let Some(&[kind, area, anchor]) = self.city.expanded.get(&i) {
             if anchor != 0 {
-                let sprite = 4500000 + c.view * 500 + kind;
-                let baseline = flat - self.city.object(i) * c.step() + (area - 1) * c.hh();
+                // Four standard 2x2 sites cover a 4x4 parcel. The original set ends at 3x3.
+                let (sprite, width) = match (kind, area) {
+                    (32, 4) => (c.base() + 166, 2),
+                    (32, 3) => (c.base() + 194, 3),
+                    _ => (4500000 + c.view * 500 + kind, area),
+                };
+                let baseline = flat - self.city.object(i) * c.step() + (width - 1) * c.hh();
                 // The source mall runs up-right along its twelve-cell edge.
                 let flip = if kind == 8 { area == 12 } else { self.city.rotation & 1 != 0 };
                 self.add(&mut draws, sprite, flip, sx, baseline)?;

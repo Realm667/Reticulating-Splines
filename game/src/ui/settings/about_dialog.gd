@@ -108,9 +108,9 @@ https://wiki.sc2kfix.net/
 Function and structure research.
 https://creativecommons.org/licenses/by-sa/4.0/
 
-SUPERMALL
+SUPERMALL AND LANDMARKS
 
-Mall of America — Original SCURK artwork by Wren Weburg.
+Mall of America and 14 landmarks — Original SCURK artwork by Wren M. Weburg.
 Used with permission in Reticulating Splines.
 
 ORIGINAL GAME

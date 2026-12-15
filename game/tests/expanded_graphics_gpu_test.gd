@@ -21,6 +21,21 @@ func _run() -> void:
 		var built := BuildingCommand.apply(city, 5, 9 + kind, point, SimLfsrRandom.new(1), SimRandom.new(1))
 		assert(built.ok, built.error)
 		cells.append_array(built.tile_indices)
+	var engine := SimulationEngine.new(city)
+	engine.refresh_city_status()
+	var design := 0
+	while design < LandmarkRules.COUNT and not LandmarkRules.available(ExpandedRules.data(city), design):
+		design += 1
+	assert(design < LandmarkRules.COUNT)
+	var landmark := BuildingCommand.apply(city, 5, 18 + design, Vector2i(32, 48), SimLfsrRandom.new(1), SimRandom.new(1))
+	assert(landmark.ok, landmark.error)
+	cells.append_array(landmark.tile_indices)
+	var finish: int = city.age_in_days() + LandmarkRules.YEARS[design] * 300
+	city.set_age_in_days(finish)
+	engine.refresh_city_status()
+	var state := ExpandedRules.data(city)
+	assert(LandmarkRules.built(state, design))
+	assert(LandmarkOverlay.celebrating(state, design, finish + 6) and not LandmarkOverlay.celebrating(state, design, finish + 7))
 	for index in cells:
 		city.tile_flags[index] |= Sc2TileFlags.POWERED
 	city.document.find_chunk("XBIT").set_decoded_payload(city.tile_flags)
@@ -31,7 +46,7 @@ func _run() -> void:
 		for view in 3:
 			var archive: Sc2SpriteArchive = pack.large_sprites if view == 2 else pack.small_medium_sprites
 			ExpandedGraphics.apply(archive)
-			for kind in ExpandedRules.NAMES.size():
+			for kind in ExpandedRules.NAMES.size() + LandmarkRules.COUNT:
 				var entry := archive.find_sprite(ExpandedRules.FIRST_SPRITE + view * 500 + kind)
 				var decoded := entry.decode_indices()
 				assert(decoded.ok)
@@ -43,6 +58,7 @@ func _run() -> void:
 			assert(context.prepare(city, Sc2Palette.index_encoding(), archive, view).is_empty())
 			for kind in ExpandedRules.NAMES.size():
 				await _check(city, pack.palette, archive, context, kind, view)
+			await _check(city, pack.palette, archive, context, LandmarkRules.FIRST + design, view)
 		for turn in 3:
 			assert(CityRotationCommand.apply(city, false).ok)
 			var rotated := CityGpuBuildContext.new()

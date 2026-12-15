@@ -35,6 +35,10 @@ func apply_map_selection(
 	path: Array[Vector2i],
 	dragged: bool
 ) -> Dictionary:
+	if (app.tool_state.selected_group == CityToolIds.Group.BULLDOZER
+			and app.tool_state.selected_subtool == CityToolIds.Bulldozer.DEMOLISH
+			and app.landmarks.confirm_demolition(path if not path.is_empty() else [finish] as Array[Vector2i])):
+		return {"changed": false, "cancelled": true, "command": "", "cost": 0, "message": ""}
 	if app.coop.active():
 		app.coop.apply_selection(start, finish, path, dragged)
 		return {}
@@ -147,7 +151,9 @@ func _apply_selected_tool(
 
 # the map menu bulldozes one tile as the Bulldozer tool does. the selected tool
 # does not change. a tile with nothing to bulldoze is not reported
-func bulldoze_tile(point: Vector2i) -> void:
+func bulldoze_tile(point: Vector2i, confirmed := false) -> void:
+	if not confirmed and app.landmarks.confirm_demolition([point]):
+		return
 	if app.coop.active():
 		app.coop.bulldoze(point)
 		return
@@ -536,6 +542,8 @@ func _record_building(
 		app.interface.format_number(building.cost),
 	]
 
+	if LandmarkRules.is_landmark_tool(building_group, building_subtool):
+		app.status_label.text = tr("Under construction") + " · " + building_name
 	if stadium_team_pending:
 		app.query_choices.open_stadium_dialog(building)
 		app.status_label.text += " Select a stadium team."

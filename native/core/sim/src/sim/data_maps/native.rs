@@ -180,6 +180,11 @@ pub fn run_pollution_and_coverage(city: &mut City) -> CoverageResult {
 fn add_stations(city: &City, police: &mut [u8], fire: &mut [u8]) {
     let edge = city.map_size;
     let (police_strength, fire_strength) = super::station_strengths(city);
+    let police_strength = if crate::sim::landmarks::active(city, 7) {
+        police_strength * 115 / 100
+    } else {
+        police_strength
+    };
     let mut patterns: Vec<(i64, Vec<i64>)> = Vec::new();
 
     for (index, &building) in city.xbld.data.iter().enumerate() {
@@ -235,6 +240,9 @@ pub fn run_land_value_and_crime(city: &mut City) -> PollutionResult {
     let flags = &city.xbit.data;
     let zones = &city.xzon.data;
     let terrain = &city.xter.data;
+    let parks = crate::sim::landmarks::active(city, 6);
+    let waterfront = crate::sim::landmarks::active(city, 5);
+    let commerce = crate::sim::landmarks::active(city, 8);
     let mut residential = vec![0i32; count];
     let mut industrial = vec![0i32; count];
     let mut weights = vec![0i32; count];
@@ -253,12 +261,15 @@ pub fn run_land_value_and_crime(city: &mut City) -> PollutionResult {
         }
 
         let mut residential_value = residential_value(building);
+        if parks && matches!(building, tiles::SMALL_PARK | tiles::BIG_PARK) {
+            residential_value = residential_value * 115 / 100;
+        }
         let mut industrial_value = 0;
 
         if building == tiles::EMPTY {
             if tile_flags & flag_bits::WATER != 0 {
-                residential_value = 12;
-                industrial_value = 12;
+                residential_value = if waterfront { 24 } else { 12 };
+                industrial_value = if waterfront { 24 } else { 12 };
             } else {
                 residential_value = 4;
             }
@@ -337,6 +348,9 @@ pub fn run_land_value_and_crime(city: &mut City) -> PollutionResult {
             // See LAND_VALUE_BASE. This keeps SC2X land values at the coarse level.
             value += LAND_VALUE_BASE + crate::sim::expanded::land_bonus(&influences, x as i64, y as i64, zone_type);
 
+            if commerce && matches!(zone_type, 3 | 4) {
+                value = value * 110 / 100;
+            }
             if land_value_halved(building) {
                 value -= value / 2;
             }

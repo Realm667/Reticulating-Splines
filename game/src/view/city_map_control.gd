@@ -161,6 +161,8 @@ var layers: CityMapLayers = CityMapLayers.new(self)
 var signs: CityMapSigns = CityMapSigns.new(self)
 var zoom_blur := CityZoomBlur.new()
 var camera: CityMapCamera = CityMapCamera.new(self)
+var landmark_source: CityState
+var _landmarks_visible := false
 var presentation: CityMapPresentation = CityMapPresentation.new(self)
 var selection: CityMapSelection = CityMapSelection.new(self)
 var interaction: CityMapInteraction = CityMapInteraction.new(self)
@@ -233,6 +235,10 @@ func _process(delta: float) -> void:
 	region_backdrop.advance(delta)
 	# Appearance transitions finish in real time, including a simulation pause.
 	layers.tree_fade.advance(delta)
+	var landmarks_visible := LandmarkOverlay.animating(landmark_source if landmark_source != null else city)
+	if layers.overlay_layer != null and (landmarks_visible or _landmarks_visible):
+		layers.overlay_layer.queue_redraw()
+	_landmarks_visible = landmarks_visible
 	zoom_blur.update(self)
 
 

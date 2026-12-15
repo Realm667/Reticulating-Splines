@@ -43781,3 +43781,159 @@ msgstr "Mégacentre commercial"
 #. Expanded Supermall effect and site requirements.
 msgid "Raises commercial land value by up to 20 within 24 tiles. Requires 12 × 8 clear tiles."
 msgstr "Augmente la valeur des terrains commerciaux de 20 points maximum dans un rayon de 24 cases. Nécessite 12 × 8 cases libres."
+
+#. Expanded architecture competition and landmark register.
+msgid "Landmarks"
+msgstr "Monuments"
+
+#. Expanded architecture competition and landmark register.
+msgid "Competition"
+msgstr "Concours"
+
+#. Expanded architecture competition and landmark register.
+msgid "International architecture competition"
+msgstr "Concours international d’architecture"
+
+#. Expanded architecture competition and landmark register.
+msgid "The first competition opens at 50,000 residents. A new shortlist is drawn every ten years."
+msgstr "Dès 50 000 habitants, de nouveaux projets sont tirés au sort tous les dix ans."
+
+#. Expanded architecture competition and landmark register.
+msgid "Next competition · %s"
+msgstr "Prochain concours · %s"
+
+#. Expanded architecture competition and landmark register.
+msgid "All landmarks completed."
+msgstr "Tous les monuments sont achevés."
+
+#. Expanded architecture competition and landmark register.
+msgid "Choose one design or wait. Placing the building confirms your choice."
+msgstr "Choisissez un projet ou attendez. Placez le bâtiment pour confirmer votre choix."
+
+#. Expanded architecture competition and landmark register.
+msgid "A · Pay in full"
+msgstr "A · Paiement comptant"
+
+#. Expanded architecture competition and landmark register.
+msgid "C · 20% down, 4% annual interest on the balance"
+msgstr "C · Acompte de 20 % et intérêts annuels de 4 % sur le solde"
+
+#. Expanded architecture competition and landmark register.
+msgid "Rebuild at half cost and time"
+msgstr "Reconstruction à moitié prix et en deux fois moins de temps"
+
+#. Expanded architecture competition and landmark register.
+msgid "$%d · %d months"
+msgstr "$%d · %d mois"
+
+#. Expanded architecture competition and landmark register.
+msgid "Down payment $%d · Interest $%d · Total $%d"
+msgstr "Acompte $%d · Intérêts $%d · Total $%d"
+
+#. Expanded architecture competition and landmark register.
+msgid "Build"
+msgstr "Construire"
+
+#. Expanded architecture competition and landmark register.
+msgid "Cancel construction"
+msgstr "Annuler les travaux"
+
+#. Expanded architecture competition and landmark register.
+msgid "Payments are not refunded. Remaining principal is waived. Cancellation fee: $%d."
+msgstr "Les versements restent acquis. Le capital restant est annulé. Pénalité de $%d."
+
+#. Expanded architecture competition and landmark register.
+msgid "Construction paused"
+msgstr "Chantier suspendu"
+
+#. Expanded architecture competition and landmark register.
+msgid "Under construction"
+msgstr "En construction"
+
+#. Expanded architecture competition and landmark register.
+msgid "%s has opened!"
+msgstr "Inauguration de %s !"
+
+#. Expanded architecture competition and landmark register.
+msgid "Opened %s"
+msgstr "Inauguration en %s"
+
+#. Expanded architecture competition and landmark register.
+msgid "Permanent benefit"
+msgstr "Avantage permanent"
+
+#. Expanded architecture competition and landmark register.
+msgid "Paid $%d · Principal left $%d · Interest left $%d"
+msgstr "Versé $%d · Capital restant $%d · Intérêts restants $%d"
+
+#. Expanded architecture competition and landmark register.
+msgid "Next payment $%d"
+msgstr "Prochaine échéance $%d"
+
+#. Expanded architecture competition and landmark register.
+msgid "After completion"
+msgstr "Après les travaux"
+
+#. Expanded architecture competition and landmark register.
+msgid "Commercial demand target +15%"
+msgstr "Objectif de demande commerciale +15 %"
+
+#. Expanded architecture competition and landmark register.
+msgid "Residential demand target +10%"
+msgstr "Objectif de demande résidentielle +10 %"
+
+#. Expanded architecture competition and landmark register.
+msgid "Automatic power plant replacement costs −10%"
+msgstr "Remplacement automatique des centrales −10 %"
+
+#. Expanded architecture competition and landmark register.
+msgid "Bond interest −10%"
+msgstr "Intérêts des emprunts −10 %"
+
+#. Expanded architecture competition and landmark register.
+msgid "Tax revenue +5%"
+msgstr "Recettes fiscales +5 %"
+
+#. Expanded architecture competition and landmark register.
+msgid "Higher waterfront land values"
+msgstr "Valeur foncière accrue près de l’eau"
+
+#. Expanded architecture competition and landmark register.
+msgid "Park influence on land value +15%"
+msgstr "Effet des parcs sur la valeur foncière +15 %"
+
+#. Expanded architecture competition and landmark register.
+msgid "Police strength +15%"
+msgstr "Efficacité de la police +15 %"
+
+#. Expanded architecture competition and landmark register.
+msgid "Commercial land value +10%"
+msgstr "Valeur foncière commerciale +10 %"
+
+#. Expanded architecture competition and landmark register.
+msgid "Positive residential demand growth +10%"
+msgstr "Croissance de la demande résidentielle +10 %"
+
+#. Expanded architecture competition and landmark register.
+msgid "Transport maintenance costs −15%"
+msgstr "Entretien des transports −15 %"
+
+#. Expanded architecture competition and landmark register.
+msgid "Standard building costs −10%"
+msgstr "Coût des bâtiments ordinaires −10 %"
+
+#. Expanded architecture competition and landmark register.
+msgid "Industrial production target +15%"
+msgstr "Objectif de production industrielle +15 %"
+
+#. Expanded architecture competition and landmark register.
+msgid "School and college capacity +15%"
+msgstr "Capacité des écoles et universités +15 %"
+
+#. Expanded architecture competition and landmark register.
+msgid "Landmarks need clear, flat, unzoned land."
+msgstr "Les monuments exigent un terrain plat, libre et sans zonage."
+
+#. Expanded architecture competition and landmark register.
+msgid "This landmark is not available."
+msgstr "Ce monument est indisponible."

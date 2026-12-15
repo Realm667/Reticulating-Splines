@@ -11,6 +11,8 @@ const YEARS := 10
 const DAYS := CityCalendar.DAYS_PER_YEAR
 const MAX_EVENTS := 32
 const DISPLAY_EVENTS := MAX_EVENTS
+const FIRST_LANDMARK := 256 + LandmarkRules.FIRST
+const COMPETITION := FIRST_LANDMARK + LandmarkRules.COUNT
 const FACILITIES := [
 	BuildingTileIds.MAYOR_HOUSE, BuildingTileIds.CITY_HALL, BuildingTileIds.STATUE, BuildingTileIds.LLAMA_DOME,
 	BuildingTileIds.PLYMOUTH_ARCOLOGY, BuildingTileIds.FOREST_ARCOLOGY, BuildingTileIds.DARCO_ARCOLOGY,
@@ -157,6 +159,18 @@ func record_disaster(result: DisasterStartResult, day: int) -> void:
 	if not _valid_point(point) and not result.damage_points.is_empty():
 		point = result.damage_points[0]
 	_record("disaster", result.disaster_type, point, day)
+
+
+func record_competition(day: int) -> void:
+	_record("building", COMPETITION, Vector2i(-1, -1), day)
+
+
+func record_landmark(i: int, point: Vector2i, day: int) -> void:
+	_record("building", FIRST_LANDMARK + i, point, day)
+
+
+static func known_building(id: int) -> bool:
+	return id in FACILITIES or (id >= FIRST_LANDMARK and id <= COMPETITION)
 
 
 func record_building(result: BuildingEditResult) -> void:
@@ -310,7 +324,7 @@ func _valid_events(value: Variant, event_year: int) -> Array[Dictionary]:
 			continue
 		if day < 0 or day > city.age_in_days() or city.founding_year() + int(day) / DAYS != event_year:
 			continue
-		if (item.kind == "building" and int(id) not in FACILITIES) or (item.kind == "disaster" and (id < 1 or id > 32)):
+		if (item.kind == "building" and (not known_building(int(id)) or (id >= FIRST_LANDMARK and not ExpandedRules.enabled(city.document)))) or (item.kind == "disaster" and (id < 1 or id > 32)):
 			continue
 		var point := Vector2i(-1, -1)
 		var x: Variant = item.get("x")

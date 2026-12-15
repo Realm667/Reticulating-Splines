@@ -182,6 +182,9 @@ func start_disaster_at(id: int, point: Vector2i) -> DisasterReportResult:
 
 
 func on_windows_menu(id: int) -> void:
+	if id == CityMenuBarView.MENU_LANDMARKS:
+		app.landmarks.open()
+		return
 	if id == CityMenuBarView.MENU_ACHIEVEMENTS:
 		achievements.open_register()
 		return

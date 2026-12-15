@@ -45,13 +45,19 @@ pub fn painter_city(city: &City, visible: i32) -> PainterCity {
         former_buildings: HashMap::new(),
     };
 
-    for kind in 0..sc2k_sim::sim::expanded::COUNT {
+    for kind in 0..sc2k_sim::sim::landmarks::END {
         if let Some(site) = sc2k_sim::sim::expanded::site(city, kind) {
+            let building = sc2k_sim::sim::landmarks::constructing(city, kind);
             for index in sc2k_sim::sim::expanded::indices(city, site) {
-                let anchor = index == site.position.x * city.map_size + site.end().y - 1;
-                painter
-                    .expanded
-                    .insert(index as usize, [kind as i32, site.size.x as i32, i32::from(anchor)]);
+                let anchor = if building && site.size.x == 4 {
+                    (index / city.map_size - site.position.x) % 2 == 0 && (index % city.map_size - site.position.y) % 2 == 1
+                } else {
+                    index == site.position.x * city.map_size + site.end().y - 1
+                };
+                painter.expanded.insert(
+                    index as usize,
+                    [if building { 32 } else { kind as i32 }, site.size.x as i32, i32::from(anchor)],
+                );
             }
         }
     }

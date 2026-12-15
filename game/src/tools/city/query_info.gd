@@ -16,6 +16,14 @@ static func inspect(city: CityState, point: Vector2i) -> QueryResult:
 	var reward := ExpandedRules.at(city, point)
 	if reward >= 0:
 		result.kind = "expanded"
+		if reward >= LandmarkRules.FIRST:
+			var i := reward - LandmarkRules.FIRST
+			result.title = LandmarkRules.title(city, i)
+			result.tile_id = 256 + reward
+			result.sprite_id = ExpandedRules.FIRST_SPRITE + 1000 + reward
+			result.lines = LandmarkRules.detail(city, i)
+			result.action = ""
+			return result
 		result.title = ExpandedRules.NAMES[reward]
 		result.tile_id = 256 + reward
 		result.sprite_id = ExpandedRules.FIRST_SPRITE + 1000 + reward

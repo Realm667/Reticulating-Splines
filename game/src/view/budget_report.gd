@@ -56,10 +56,19 @@ static func capture(city: CityState, proposed: PackedInt32Array, include_history
 	var extended := city.document.is_extended()
 	var ytd_scaled := 0
 	var estimate_scaled := 0
+	var landmarks := ExpandedRules.data(city)
 
 	for id in Budget.BUDGET_COUNT:
 		var offset := Budget.MISC_BUDGETS + id * Budget.BUDGET_RECORD_SIZE
 		var cost := city.document.misc_i32(offset)
+		# Match monthly_terms in the simulation. Already recorded months keep their own rates.
+		var projected_rate := proposed[id]
+		if id <= Sc2BudgetLayout.INDUSTRIAL and LandmarkRules.built(landmarks, 4):
+			cost = cost * 105 / 100
+		elif id == Sc2BudgetLayout.BONDS and LandmarkRules.built(landmarks, 3):
+			projected_rate = projected_rate * 90 / 100
+		elif id >= Sc2BudgetLayout.ROAD and LandmarkRules.built(landmarks, 10):
+			cost = cost * 85 / 100
 
 		var raw_ytd := city.document.misc_i32(offset + Budget.BUDGET_YEAR_TO_DATE)
 		# SC2X history retains each cost and rate before the legacy accumulator wraps.
@@ -68,7 +77,7 @@ static func capture(city: CityState, proposed: PackedInt32Array, include_history
 			for month in report.actual_months:
 				var month_offset := offset + Budget.BUDGET_MONTHS + month * Sc2BudgetLayout.MONTH_RECORD_SIZE
 				raw_ytd += city.document.misc_i32(month_offset) * city.document.misc_i32(month_offset + Sc2BudgetLayout.MONTH_FUNDING)
-		var funded := budget_integer(cost * proposed[id], extended)
+		var funded := budget_integer(cost * projected_rate, extended)
 		var raw_estimate := (budget_integer(funded * CityCalendar.MONTHS_PER_YEAR, extended) if report.year_end
 			else budget_integer(raw_ytd + funded * (CityCalendar.MONTHS_PER_YEAR - report.actual_months), extended))
 		var factor: int = Budget.ANNUAL_DIVISOR_FACTORS[id]
@@ -91,7 +100,7 @@ static func capture(city: CityState, proposed: PackedInt32Array, include_history
 			var month_cost := (city.document.misc_i32(offset + Budget.BUDGET_MONTHS + month * Sc2BudgetLayout.MONTH_RECORD_SIZE) if actual
 				else cost)
 			var rate := (city.document.misc_i32(offset + Budget.BUDGET_MONTHS + month * Sc2BudgetLayout.MONTH_RECORD_SIZE
-				+ Sc2BudgetLayout.MONTH_FUNDING) if actual else proposed[id])
+				+ Sc2BudgetLayout.MONTH_FUNDING) if actual else projected_rate)
 			costs.append(month_cost)
 			rates.append(rate)
 			running_raw = budget_integer(running_raw + budget_integer(month_cost * rate, extended), extended)

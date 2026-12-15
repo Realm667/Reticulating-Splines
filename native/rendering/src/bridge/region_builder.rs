@@ -206,7 +206,7 @@ fn city(d: &VarDictionary) -> Result<City, String> {
         let (kind, x, y, area) = (record[0], record[1], record[2], record[3]);
         let height = match (kind, area) {
             (8, 8 | 12) => 20 - area,
-            (0..=7, 3..=6) => area,
+            (0..=7, 3..=6) | (9..=22 | 32, 3 | 4) => area,
             _ => return Err("Invalid Expanded footprint".into()),
         };
         if x < 0 || y < 0 || x > c.edge - area || y > c.edge - height {
@@ -216,7 +216,15 @@ fn city(d: &VarDictionary) -> Result<City, String> {
             for dy in 0..height {
                 c.expanded.insert(
                     ((x + dx) * c.edge + y + dy) as usize,
-                    [kind, area, i32::from(dx == 0 && dy == height - 1)],
+                    [
+                        kind,
+                        area,
+                        i32::from(if kind == 32 && area == 4 {
+                            dx % 2 == 0 && dy % 2 == 1
+                        } else {
+                            dx == 0 && dy == height - 1
+                        }),
+                    ],
                 );
             }
         }

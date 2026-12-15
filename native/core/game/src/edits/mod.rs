@@ -166,7 +166,7 @@ pub fn zone_type(group: i64, subtool: i64) -> i64 {
 
 /// The building that a tool places, or `None`.
 pub fn building_tile(group: i64, subtool: i64) -> Option<i64> {
-    if group == group::REWARDS && (9..18).contains(&subtool) {
+    if group == group::REWARDS && (9..46).contains(&subtool) {
         return None;
     }
     let slot = group * MAX_SLOTS_PER_GROUP + subtool;
@@ -175,7 +175,7 @@ pub fn building_tile(group: i64, subtool: i64) -> Option<i64> {
 }
 
 pub fn is_available(session: &Session, group: i64, subtool: i64) -> bool {
-    if group == group::REWARDS && (9..18).contains(&subtool) {
+    if group == group::REWARDS && (9..46).contains(&subtool) {
         return sc2k_sim::sim::expanded::available(&session.city, (subtool - 9) as usize);
     }
     let misc_data = session.city.chunk("MISC").map(|chunk| chunk.data.as_slice()).unwrap_or_default();
@@ -222,7 +222,7 @@ pub fn apply(session: &mut Session, selection: &Selection) -> Outcome {
     });
     let (kind, result) = run(session, selection, slot, &args);
     if let Some((previous, randoms)) = protected {
-        let changed = (0..9)
+        let changed = (0..sc2k_sim::sim::landmarks::END)
             .filter_map(|n| sc2k_sim::sim::expanded::site(&previous, n))
             .flat_map(|s| sc2k_sim::sim::expanded::indices(&previous, s))
             .any(|i| {
@@ -336,7 +336,7 @@ fn run(session: &mut Session, selection: &Selection, slot: i64, args: &ToolArgs)
     let randoms = &mut session.randoms;
     let (group, subtool) = (selection.group, selection.subtool);
 
-    if group == group::REWARDS && (9..18).contains(&subtool) {
+    if group == group::REWARDS && (9..46).contains(&subtool) {
         return (
             "building",
             sc2k_sim::sim::expanded::place(

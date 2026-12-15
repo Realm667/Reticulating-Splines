@@ -203,9 +203,11 @@ func supplied_hospitals() -> int:
 
 func _landmark_count() -> int:
 	var records := ExpandedRules.render_records(city)
-	var out := records.size() / 4
+	var out := 0
 	var expanded_statuary := 0
 	for offset in range(0, records.size(), 4):
+		if records[offset] < LandmarkRules.FIRST:
+			out += 1
 		var size := ExpandedRules.dimensions(records[offset], records[offset + 3])
 		expanded_statuary += size.x * size.y
 	for id: int in REWARDS:

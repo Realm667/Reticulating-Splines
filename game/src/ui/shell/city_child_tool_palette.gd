@@ -252,7 +252,9 @@ func tool_button_tooltip(
 	if FACILITY_DETAILS.has(str(tile_id)):
 		lines.append(tr(FACILITY_DETAILS[str(tile_id)]))
 
-	if ExpandedRules.is_reward_tool(group_index, subtool_index):
+	if LandmarkRules.is_landmark_tool(group_index, subtool_index):
+		lines.append(LandmarkRules.effect(LandmarkRules.index(subtool_index)))
+	elif ExpandedRules.is_reward_tool(group_index, subtool_index):
 		lines.append(ExpandedRules.details(subtool_index - ExpandedRules.FIRST_TOOL))
 
 	if not available:

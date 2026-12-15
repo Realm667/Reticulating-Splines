@@ -53,6 +53,8 @@ static func is_dispatch_enabled(city: CityState) -> bool:
 
 
 static func is_available(city: CityState, group_index: int, subtool_index: int) -> bool:
+	if LandmarkRules.is_landmark_tool(group_index, subtool_index):
+		return LandmarkRules.available(ExpandedRules.data(city), LandmarkRules.index(subtool_index))
 	if ExpandedRules.is_reward_tool(group_index, subtool_index):
 		return ExpandedRules.available(city, subtool_index - ExpandedRules.FIRST_TOOL)
 	var tool := ToolCatalog.tool(group_index, subtool_index)

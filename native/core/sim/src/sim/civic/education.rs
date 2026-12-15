@@ -126,6 +126,10 @@ pub fn run(city: &mut City, random: &mut SimRandom) -> EducationHealthResult {
     if crate::sim::expanded::operational(city, 6) {
         college_capacity += 100;
     }
+    if crate::sim::landmarks::active(city, 13) {
+        school_capacity = school_capacity * 115 / 100;
+        college_capacity = college_capacity * 115 / 100;
+    }
     let mut newborn_life_expectancy = 85;
 
     for mask in [

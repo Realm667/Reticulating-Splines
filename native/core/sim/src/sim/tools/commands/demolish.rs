@@ -94,19 +94,29 @@ pub fn apply(
             continue;
         }
 
-        if funds - total_cost < per_action {
+        let expanded_kind = if underground_view {
+            None
+        } else {
+            crate::sim::expanded::at(city, point)
+        };
+        // A cancelled financed project owes only the remaining interest.
+        let charge = match expanded_kind {
+            Some(k) if crate::sim::landmarks::constructing(city, k) => crate::sim::landmarks::penalty(city, k),
+            _ => per_action,
+        };
+        if funds - total_cost < charge {
             skipped_insufficient += 1;
             continue;
         }
 
-        if !underground_view && let Some(kind) = crate::sim::expanded::at(city, point) {
+        if let Some(kind) = expanded_kind {
             for index in crate::sim::expanded::remove(city, kind) {
                 if seen.insert(index) {
                     changed.push(index as i32);
                 }
             }
             action_count += 1;
-            total_cost += per_action;
+            total_cost += charge;
             continue;
         }
         let mut maps = city.maps();

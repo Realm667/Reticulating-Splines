@@ -76,6 +76,7 @@ func _draw_overlay() -> void:
 		or bool(map.placement_validator.call(pending if pending.x >= 0 else map.selection_end if map.selection_end.x >= 0 else map.hover_tile)))
 
 	_draw_upgrade_stars(canvas, scale, offset)
+	LandmarkOverlay.draw(map, canvas, scale, offset)
 	map.planning.draw_preview(map, canvas, scale, offset, valid)
 	map.selection._draw_selection_preview(canvas, scale, offset, valid)
 

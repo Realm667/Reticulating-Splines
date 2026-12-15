@@ -13101,3 +13101,159 @@ msgstr "초대형 쇼핑몰"
 #. Expanded Supermall effect and site requirements.
 msgid "Raises commercial land value by up to 20 within 24 tiles. Requires 12 × 8 clear tiles."
 msgstr "24칸 이내의 상업용 토지 가치를 최대 20 높입니다. 12 × 8칸의 빈 땅이 필요합니다."
+
+#. Expanded architecture competition and landmark register.
+msgid "Landmarks"
+msgstr "랜드마크"
+
+#. Expanded architecture competition and landmark register.
+msgid "Competition"
+msgstr "공모전"
+
+#. Expanded architecture competition and landmark register.
+msgid "International architecture competition"
+msgstr "국제 건축 공모전"
+
+#. Expanded architecture competition and landmark register.
+msgid "The first competition opens at 50,000 residents. A new shortlist is drawn every ten years."
+msgstr "인구 5만 명부터 10년마다 새 후보작을 무작위로 선정합니다."
+
+#. Expanded architecture competition and landmark register.
+msgid "Next competition · %s"
+msgstr "다음 공모전 · %s"
+
+#. Expanded architecture competition and landmark register.
+msgid "All landmarks completed."
+msgstr "모든 랜드마크가 완공되었습니다."
+
+#. Expanded architecture competition and landmark register.
+msgid "Choose one design or wait. Placing the building confirms your choice."
+msgstr "설계안을 고르거나 기다리세요. 건물을 배치하면 선택이 확정됩니다."
+
+#. Expanded architecture competition and landmark register.
+msgid "A · Pay in full"
+msgstr "A · 일시불"
+
+#. Expanded architecture competition and landmark register.
+msgid "C · 20% down, 4% annual interest on the balance"
+msgstr "C · 계약금 20%, 잔액에 연 4% 이자"
+
+#. Expanded architecture competition and landmark register.
+msgid "Rebuild at half cost and time"
+msgstr "복구 비용 및 기간 50% 할인"
+
+#. Expanded architecture competition and landmark register.
+msgid "$%d · %d months"
+msgstr "$%d · %d개월"
+
+#. Expanded architecture competition and landmark register.
+msgid "Down payment $%d · Interest $%d · Total $%d"
+msgstr "계약금 $%d · 이자 $%d · 총액 $%d"
+
+#. Expanded architecture competition and landmark register.
+msgid "Build"
+msgstr "건설"
+
+#. Expanded architecture competition and landmark register.
+msgid "Cancel construction"
+msgstr "건설 취소"
+
+#. Expanded architecture competition and landmark register.
+msgid "Payments are not refunded. Remaining principal is waived. Cancellation fee: $%d."
+msgstr "이미 지불한 금액은 환불되지 않습니다. 남은 원금은 면제되며 위약금은 $%d입니다."
+
+#. Expanded architecture competition and landmark register.
+msgid "Construction paused"
+msgstr "건설 중단"
+
+#. Expanded architecture competition and landmark register.
+msgid "Under construction"
+msgstr "건설 중"
+
+#. Expanded architecture competition and landmark register.
+msgid "%s has opened!"
+msgstr "%s 개장!"
+
+#. Expanded architecture competition and landmark register.
+msgid "Opened %s"
+msgstr "개장 %s"
+
+#. Expanded architecture competition and landmark register.
+msgid "Permanent benefit"
+msgstr "영구 효과"
+
+#. Expanded architecture competition and landmark register.
+msgid "Paid $%d · Principal left $%d · Interest left $%d"
+msgstr "납부액 $%d · 남은 원금 $%d · 남은 이자 $%d"
+
+#. Expanded architecture competition and landmark register.
+msgid "Next payment $%d"
+msgstr "다음 납부액 $%d"
+
+#. Expanded architecture competition and landmark register.
+msgid "After completion"
+msgstr "완공 후"
+
+#. Expanded architecture competition and landmark register.
+msgid "Commercial demand target +15%"
+msgstr "상업 수요 목표 +15%"
+
+#. Expanded architecture competition and landmark register.
+msgid "Residential demand target +10%"
+msgstr "주거 수요 목표 +10%"
+
+#. Expanded architecture competition and landmark register.
+msgid "Automatic power plant replacement costs −10%"
+msgstr "발전소 자동 교체 비용 −10%"
+
+#. Expanded architecture competition and landmark register.
+msgid "Bond interest −10%"
+msgstr "채권 이자 −10%"
+
+#. Expanded architecture competition and landmark register.
+msgid "Tax revenue +5%"
+msgstr "세수 +5%"
+
+#. Expanded architecture competition and landmark register.
+msgid "Higher waterfront land values"
+msgstr "수변 지가 상승"
+
+#. Expanded architecture competition and landmark register.
+msgid "Park influence on land value +15%"
+msgstr "공원의 지가 상승 효과 +15%"
+
+#. Expanded architecture competition and landmark register.
+msgid "Police strength +15%"
+msgstr "경찰력 +15%"
+
+#. Expanded architecture competition and landmark register.
+msgid "Commercial land value +10%"
+msgstr "상업 지가 +10%"
+
+#. Expanded architecture competition and landmark register.
+msgid "Positive residential demand growth +10%"
+msgstr "주거 수요 증가량 +10%"
+
+#. Expanded architecture competition and landmark register.
+msgid "Transport maintenance costs −15%"
+msgstr "교통 유지비 −15%"
+
+#. Expanded architecture competition and landmark register.
+msgid "Standard building costs −10%"
+msgstr "일반 건물 건설 비용 −10%"
+
+#. Expanded architecture competition and landmark register.
+msgid "Industrial production target +15%"
+msgstr "산업 생산 목표 +15%"
+
+#. Expanded architecture competition and landmark register.
+msgid "School and college capacity +15%"
+msgstr "학교 및 대학 정원 +15%"
+
+#. Expanded architecture competition and landmark register.
+msgid "Landmarks need clear, flat, unzoned land."
+msgstr "랜드마크에는 구역이 지정되지 않은 평평한 빈 땅이 필요합니다."
+
+#. Expanded architecture competition and landmark register.
+msgid "This landmark is not available."
+msgstr "이 랜드마크는 선택할 수 없습니다."

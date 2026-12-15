@@ -68,6 +68,8 @@ const GROUP_ICON_REGIONS := [
 	Rect2i(348, 0, 29, 23), Rect2i(377, 0, 26, 23), Rect2i(510, 0, 21, 23),
 ]
 
+var landmarks_button: Button
+var _landmarks_enabled := false
 var start_city_button: Button
 var landscape_editor := false
 var land_mode := false
@@ -175,6 +177,13 @@ func _ready() -> void:
 	for group_index in range(CityToolIds.Group.SIGNS, CityToolIds.Group.CENTERING):
 		_add_group_button(%SpecialTools, tool_button_group, group_index)
 
+	landmarks_button = Button.new()
+	landmarks_button.custom_minimum_size = Vector2(32, 32)
+	landmarks_button.theme_type_variation = "ToolbarCategoryButton"
+	landmarks_button.tooltip_text = "Landmarks"
+	landmarks_button.draw.connect(_landmark_icon)
+	%SpecialTools.add_child(landmarks_button)
+	set_landmarks(false)
 	_add_group_button(%ZoomButtons, tool_button_group, CityToolIds.Group.CENTERING)
 	toolbar_buttons[CityToolIds.Group.CENTERING].size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
@@ -611,9 +620,27 @@ func activate_gamepad_group(focus: Control) -> bool:
 	return true
 
 
+func set_landmarks(enabled: bool) -> void:
+	_landmarks_enabled = enabled
+	landmarks_button.visible = enabled and not landscape_editor
+	%SpecialTools.columns = 3 if enabled and not landscape_editor else 2
+
+
+func _landmark_icon() -> void:
+	var p := landmarks_button.size * 0.5
+	var ink := Color("#bc83ef")
+	for r: Rect2 in [Rect2(-11, 0, 6, 9), Rect2(-4, -8, 8, 17), Rect2(5, -4, 6, 13)]:
+		landmarks_button.draw_rect(Rect2(p + r.position, r.size), ink)
+	landmarks_button.draw_line(p - Vector2(0, 7), p - Vector2(0, 13), ink, 2)
+	landmarks_button.draw_line(p + Vector2(-13, 11), p + Vector2(13, 11), ink, 2)
+	for y in range(-5, 8, 4):
+		landmarks_button.draw_rect(Rect2(p + Vector2(-2, y), Vector2(4, 2)), Color("#473261"))
+
+
 func set_landscape_editor(enabled: bool) -> void:
 	_cancel_hold()
 	landscape_editor = enabled
+	set_landmarks(_landmarks_enabled)
 	start_city_button.visible = enabled
 	regenerate_button.visible = enabled
 	%SeaLevelReference.visible = enabled

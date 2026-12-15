@@ -147,7 +147,7 @@ pub fn preview_error(city: &City, cost: i64, placement: &Placement, point: Vec2i
         return "This building is not available in this city.";
     }
 
-    if city.funds() < cost {
+    if city.funds() < crate::sim::landmarks::building_cost(city, cost) {
         return "Insufficient funds.";
     }
 
@@ -191,7 +191,7 @@ pub fn apply(
         return BuildingResult::rejected("tool is not available in this city", 0);
     }
 
-    let cost = args.cost;
+    let cost = crate::sim::landmarks::building_cost(city, args.cost);
 
     if cost != 0 && city.funds() < cost {
         return BuildingResult::rejected("insufficient funds", cost);

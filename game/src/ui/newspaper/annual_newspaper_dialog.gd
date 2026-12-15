@@ -317,12 +317,20 @@ func _event_section(parent: GridContainer, edition: Dictionary, kind: String, he
 	section.add_child(title_label)
 	var found := false
 	for item: Dictionary in edition.events:
-		if item.kind != kind or (kind == "building" and item.id not in AnnualCityReview.FACILITIES):
+		if item.kind != kind or (kind == "building" and not AnnualCityReview.known_building(item.id)):
 			continue
 		found = true
 		var month := tr(BudgetReport.MONTHS[item.month])
-		var headline := (tr("%s: %s was built.") % [month, tr(BuildingConstants.DEFAULT_MICROSIM_LABELS[item.id])]
-			if kind == "building" else tr("%s: %s struck the city.") % [month, tr(CityMenuBar.disaster_name(item.id))])
+		var headline: String
+		if kind != "building":
+			headline = tr("%s: %s struck the city.") % [month, tr(CityMenuBar.disaster_name(item.id))]
+		elif item.id == AnnualCityReview.COMPETITION:
+			headline = month + " · " + tr("International architecture competition")
+		elif item.id >= AnnualCityReview.FIRST_LANDMARK:
+			var i := int(item.id) - AnnualCityReview.FIRST_LANDMARK
+			headline = month + " · " + tr("%s has opened!") % LandmarkRules.title(_review.city, i) + " · " + LandmarkRules.effect(i)
+		else:
+			headline = tr("%s: %s was built.") % [month, tr(BuildingConstants.DEFAULT_MICROSIM_LABELS[item.id])]
 		section.add_child(_label(headline, 15))
 	if not found:
 		section.add_child(_label(empty, 15))

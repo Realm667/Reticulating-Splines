@@ -80,13 +80,69 @@ byte 32. Each stores the sequence (0 means absent), x, y and funded flag. EXP1
 uses 160 bytes. Record IDs 0 through 7 follow the table excluding the Supermall.
 An old city's population peak also counts towards the Supermall unlock.
 
-Building the Supermall changes the header to EXP2 and adds rs.supermall.v1 to
+Building the Supermall in EXP1 changes the header to EXP2 and adds rs.supermall.v1 to
 required_features. The new record (ID 8) starts at byte 160. A u32 at byte 176
 stores orientation (0 for 12x8, 1 for 8x12). EXP2 keeps all 180 bytes after
 demolition. XBLD uses inert statue carriers with no corner flags or XMIC reward
 records; XEXP owns the actual identity. Older clients must reject the required
 feature. Classic saves have no XEXP block. Expanded state is included in host
 commands, snapshots, undo and region child documents; thresholds stay local.
+
+International architecture competition (Expanded only)
+
+Open Windows > Landmarks or use the purple skyline button. The first draw
+uses the city's peak of 50,000 residents including arcologies. A draw recurs
+every 3,000 days, even if the previous shortlist was skipped. It contains up
+to three distinct unbuilt designs. Closing the window keeps the offers until
+the next draw. Placing one design uses that round's choice. One construction
+site may be active at a time. A later draw remains available after completion
+until the following draw. Each city can have all fourteen, one of each.
+Metropolis rewards including the Supermall keep their own rules.
+
+Source  Landmark                       Area     Cost  Years  Permanent benefit
+W001-D  Sears Tower                    4x4  150,000      8  Commercial demand target +15%
+W002-D  John Hancock Center            4x4  120,000      6  Residential demand target +10%
+W003-D  Standard Oil Building          4x4  100,000      5  Automatic power plant replacement costs −10%
+W004-D  Prudential Building            4x4   80,000      4  Bond interest −10%
+W005-D  Two Prudential Plaza           4x4  110,000      6  Tax revenue +5%
+W008-W  Marina City                    4x4   90,000      5  Higher waterfront land values
+W010-W  Wrigley Building               3x3   65,000      4  Park influence on land value +15%
+W011-W  Richard J. Daley Center        3x3   85,000      5  Police strength +15%
+W080-D  Chrysler Building              4x4  125,000      7  Commercial land value +10%
+W049-W  Statue of Liberty              4x4  100,000      6  Positive residential demand growth +10%
+W050-W  Renaissance Center             4x4  140,000      8  Transport maintenance costs −15%
+W051-W  Transamerica Pyramid           4x4  130,000      7  Standard building costs −10%
+W077-D  IDS Computer Command Center    4x4  175,000     10  Industrial production target +15%
+W078-D  Landmark Center                4x4   75,000      4  School and college capacity +15%
+
+A pays the price in full. C pays 20% immediately and the remaining 80% in
+equal principal installments every 25 city days, with 4% annual interest
+on the outstanding balance. Cumulative rounding preserves the total price.
+An unaffordable installment pauses work until a later monthly retry. A
+cancellation forfeits previous payments and charges only the interest on
+the remaining schedule. The unpaid principal is waived. No upkeep is due.
+
+The map shows standard construction artwork under a pulsing monochrome
+preview and progress bar. Four 2x2 sites cover a 4x4 parcel. The completed
+landmark has a purple lot edge and a seven-day fireworks display. The
+register and query show the effect. Each effect lasts while the landmark
+stands. Disaster losses offer reconstruction at half price and half time.
+A voluntary demolition returns the design to future draws. The city
+chronicle records competitions and openings in single-player. Local names
+are saved in rs-landmark-names.json. The host checks multiplayer builds.
+
+The first draw upgrades XEXP to EXP3 and requires rs.landmarks.v1. Bytes
+4 through 179 preserve the reward and Supermall layout. Each 16-byte record
+at 180 + 16 * index contains sequence, x, y and opening day plus one (zero
+while building). Big-endian u32 values at 404 through 452 store draw day
+plus one, offer mask, project index plus one, financing mode, rebuild mask,
+start day, settled installments, next due day, paused flag, agreed price,
+term in months, reconstruction flag and independent draw seed. Zero project
+means idle. Offers survive reload without consuming simulation randomness.
+
+Wren M. Weburg supplied the original SCURK artwork. Source IDs and SHA-256
+hashes are in game/assets/expanded/landmarks.json. The game uses static
+palette colors and generates the lot edges, night lights and previews.
 
 Graphics
 Both graphics sets use Wren M. Weburg’s six Mall of America tiles as a single

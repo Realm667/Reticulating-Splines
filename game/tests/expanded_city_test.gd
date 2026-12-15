@@ -25,6 +25,7 @@ func _run() -> void:
 	city = CityState.from_document(document)
 	check(city.is_valid(), city.load_error)
 	city.set_funds(1000000)
+	_check_landmarks()
 	_check_reward_palette(city)
 	var legacy := ExpandedRules.data(city).duplicate()
 	BinaryData.write_u32_be(legacy, 12, 255)
@@ -108,6 +109,70 @@ func _run() -> void:
 	check(not CityState.from_document(loaded).is_valid(), "malformed extension rejected")
 	print("expanded_city_test: %d failures" % failures)
 	quit(0 if failures == 0 else 1)
+
+
+func _check_landmarks() -> void:
+	var doc := Sc2xDocument.create_empty(64, "Jury").document
+	doc.set_misc_u32(Sc2MiscLayout.NORMAL_POPULATION, 50000)
+	check(ExpandedRules.enable(doc).is_empty(), "Expanded competition")
+	var city := CityState.from_document(doc)
+	var engine := SimulationEngine.new(city)
+	engine.refresh_city_status()
+	var data := ExpandedRules.data(city)
+	var selected: Array[int] = []
+	for i in LandmarkRules.COUNT:
+		if LandmarkRules.available(data, i):
+			selected.append(i)
+	check(selected.size() == 3, "Three designs at 50,000")
+	if selected.is_empty():
+		return
+	var i := selected.front() as int
+	var point := Vector2i(12, 13)
+	var rng := SimRandom.new(9)
+	city.set_funds(500000)
+	var placement := BuildingCommand.apply(city, 5, 32 + i, point, SimLfsrRandom.new(9), rng)
+	check(placement.ok, "Mixed financing placement: " + placement.error)
+	if not placement.ok:
+		return
+	data = ExpandedRules.data(city)
+	var bill := LandmarkRules.statement(data)
+	check(city.funds() == 500000 - bill.paid and bill.remaining == 4 * bill.paid, "20% initial payment")
+	check(ExpandedRules.at(city, point) == 9 + i and not LandmarkRules.built(data, i), "Query construction site")
+	city.set_age_in_days(LandmarkRules.value(data, LandmarkRules.NEXT))
+	engine.refresh_city_status()
+	data = ExpandedRules.data(city)
+	check(city.funds() == 500000 - bill.paid - bill.rate, "Installment matches the quote")
+	var save := Sc2File.new()
+	check(save.parse(doc.serialize().data) and "rs.landmarks.v1" in save.sc2x_metadata.required_features, "EXP3 feature")
+	var loaded := CityState.from_document(save)
+	check(loaded.is_valid() and ExpandedRules.data(loaded) == data, "Restore construction and interest")
+	var funds := loaded.funds()
+	var removed := DemolishCommand.apply_path(loaded, 0, 0, [point], rng)
+	check(removed.ok and loaded.funds() == funds - LandmarkRules.statement(data).penalty, "Only future interest is due")
+	check(DemolishCommand.undo(loaded, removed, rng).ok and ExpandedRules.data(loaded) == data and loaded.funds() == funds, "Restore loan on undo")
+	loaded.set_age_in_days(LandmarkRules.value(data, LandmarkRules.START) + 25 * LandmarkRules.value(data, LandmarkRules.TERM))
+	SimulationEngine.new(loaded).refresh_city_status()
+	check(LandmarkRules.built(ExpandedRules.data(loaded), i), "Completion after restore")
+	loaded.document.sc2x_extra_entries[LandmarkRules.NAME_ENTRY] = JSON.stringify({str(i): "Skyline"}).to_utf8_buffer()
+	var named := Sc2File.new()
+	check(named.parse(loaded.document.serialize().data), "Named landmark save")
+	var restored := CityState.from_document(named)
+	check(LandmarkRules.title(restored, i) == "Skyline" and LandmarkRules.built(ExpandedRules.data(restored), i), "Name and benefit survive loading")
+	# Isolate the forecast from the draw order. A discount must never erase the only bond.
+	var projection := ExpandedRules.data(restored).duplicate()
+	for index: int in [3, 4, 10]:
+		BinaryData.write_u32_be(projection, LandmarkRules.record(index) + 12, 1)
+	restored.document.find_chunk("XEXP").set_decoded_payload(projection)
+	restored.set_age_in_days(0)
+	var rates := PackedInt32Array()
+	rates.resize(Sc2BudgetLayout.COUNT)
+	for category: int in [Sc2BudgetLayout.BONDS, Sc2BudgetLayout.ROAD, Sc2BudgetLayout.COMMERCIAL]:
+		var bonds := category == Sc2BudgetLayout.BONDS
+		restored.document.set_misc_i32(BudgetPhase.MISC_BUDGETS + category * Sc2BudgetLayout.RECORD_SIZE, 1 if bonds else 100)
+		rates[category] = 50000 if bonds else 7
+	var forecast := BudgetReport.capture(restored, rates)
+	check(forecast.history_costs[Sc2BudgetLayout.BONDS][11] == 1 and forecast.history_rates[Sc2BudgetLayout.BONDS][11] == 45000, "Discount the rate, preserve principal")
+	check(forecast.history_costs[Sc2BudgetLayout.ROAD][11] == 85 and forecast.history_costs[Sc2BudgetLayout.COMMERCIAL][11] == 105, "Transport and tax forecasts")
 
 
 func _check_reward_palette(city: CityState) -> void:

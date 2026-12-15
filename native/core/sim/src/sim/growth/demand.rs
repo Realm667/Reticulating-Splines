@@ -187,6 +187,16 @@ pub fn rci_demand(city: &mut City) -> RciDemandResult {
     let airports = connections.commerce + tile_count(city, tiles::RUNWAY) + tile_count(city, tiles::RUNWAY_CROSSING);
     commercial_target = commercial_target.min((((airports / 5) * 4 + 4) * 375) as f64);
     industrial_target = industrial_target.min(((tile_count(city, tiles::CRANE) + 1 + connections.industry) * 1500) as f64);
+    use crate::sim::landmarks::active;
+    if active(city, 0) {
+        commercial_target *= 1.15;
+    }
+    if active(city, 1) {
+        residential_target *= 1.10;
+    }
+    if active(city, 12) {
+        industrial_target *= 1.15;
+    }
     let targets = [residential_target, commercial_target, industrial_target];
     let ordinance_flags = city.misc_u32(misc_layout::ORDINANCES);
     let mut demands = [0i64; 3];
@@ -197,6 +207,11 @@ pub fn rci_demand(city: &mut City) -> RciDemandResult {
         tax_rate = tax_rate.clamp(0, TAX_EFFECT.len() as i64 - 1);
         let ratio = targets[index] / (tax_population[index] + 1) as f64 - 1.0;
         let change = (ratio * RATIO_SCALE + TAX_EFFECT[tax_rate as usize] as f64) as i64;
+        let change = if index == 0 && change > 0 && active(city, 9) {
+            change + (change + 5) / 10
+        } else {
+            change
+        };
         demands[index] = (city.misc_i32(misc_layout::DEMAND + index as i64 * 4) + change).clamp(-2000, 2000);
     }
 

@@ -5,6 +5,7 @@ use super::bytes::{read_u32_be, write_u32_be};
 use super::city::{Chunk, City};
 use super::geom::{Rect2i, Vec2i};
 use super::ids::{building_tile_ids as tiles, sc2misc_layout as misc, sc2tile_flags as flags};
+use super::landmarks;
 use super::tools::commands::{EditBase, building::BuildingResult};
 use super::value::Ints32;
 
@@ -30,7 +31,8 @@ pub fn enabled(city: &City) -> bool {
     let data = &city.xexp.data;
     city.xexp.present
         && ((data.len() == SIZE && data.starts_with(b"EXP1"))
-            || (data.len() == EXTENDED_SIZE && data.starts_with(b"EXP2") && read_u32_be(data, ORIENTATION) <= 1))
+            || (((data.len() == EXTENDED_SIZE && data.starts_with(b"EXP2")) || landmarks::present(city))
+                && read_u32_be(data, ORIENTATION) <= 1))
 }
 
 pub fn initial(city: &City) -> Vec<u8> {
@@ -49,10 +51,14 @@ pub fn enable(city: &mut City) {
 }
 
 pub fn site(city: &City, kind: usize) -> Option<Rect2i> {
-    if !enabled(city) || kind >= COUNT || (kind == MALL && city.xexp.data.len() == SIZE) {
+    if !enabled(city)
+        || kind >= landmarks::END
+        || (kind >= COUNT && !landmarks::present(city))
+        || (kind == MALL && city.xexp.data.len() == SIZE)
+    {
         return None;
     }
-    let offset = 32 + kind as i64 * 16;
+    let offset = record(kind);
     if read_u32_be(&city.xexp.data, offset) == 0 {
         return None;
     }
@@ -66,8 +72,16 @@ pub fn site(city: &City, kind: usize) -> Option<Rect2i> {
     ))
 }
 
+fn record(kind: usize) -> i64 {
+    if kind >= COUNT {
+        landmarks::record(kind)
+    } else {
+        32 + kind as i64 * 16
+    }
+}
+
 pub fn at(city: &City, point: Vec2i) -> Option<usize> {
-    (0..COUNT).find(|&kind| {
+    (0..landmarks::END).find(|&kind| {
         site(city, kind).is_some_and(|s| {
             point.x >= s.position.x && point.y >= s.position.y && point.x < s.position.x + s.size.x && point.y < s.position.y + s.size.y
         })
@@ -94,8 +108,9 @@ pub fn validate(city: &City) -> Result<(), String> {
     if !enabled(city) {
         return Err("Unsupported Expanded city data.".into());
     }
+    landmarks::validate(city)?;
     let mut occupied = std::collections::HashSet::new();
-    for kind in 0..COUNT {
+    for kind in 0..landmarks::END {
         if let Some(rect) = site(city, kind) {
             if rect.position.x < 0
                 || rect.position.y < 0
@@ -133,6 +148,9 @@ pub fn unlock(city: &mut City) {
 }
 
 pub fn available(city: &City, kind: usize) -> bool {
+    if kind >= COUNT {
+        return kind < COUNT + 2 * landmarks::COUNT && landmarks::available(city, (kind - COUNT) % landmarks::COUNT);
+    }
     enabled(city)
         && kind < COUNT
         && (read_u32_be(&city.xexp.data, 12) & (1 << kind) != 0 || (kind == MALL && read_u32_be(&city.xexp.data, 4) >= THRESHOLDS[MALL]))
@@ -140,6 +158,10 @@ pub fn available(city: &City, kind: usize) -> bool {
 }
 
 fn dimensions(kind: usize) -> Vec2i {
+    if kind >= COUNT {
+        let w = landmarks::WIDTH[(kind - COUNT) % landmarks::COUNT];
+        return Vec2i::new(w, w);
+    }
     Vec2i::new(AREAS[kind], if kind == MALL { 8 } else { AREAS[kind] })
 }
 
@@ -148,11 +170,22 @@ fn footprint(point: Vec2i, kind: usize) -> Rect2i {
     Rect2i::from(Vec2i::new(point.x - (size.x - 1) / 2, point.y - (size.y - 1) / 2), size)
 }
 
+fn price(city: &City, kind: usize) -> i64 {
+    if kind >= COUNT {
+        landmarks::price(city, kind - COUNT)
+    } else {
+        COSTS[kind]
+    }
+}
 pub fn preview(city: &City, kind: usize, point: Vec2i) -> &'static str {
     if !available(city, kind) {
-        return "This metropolis reward is not available.";
+        return if kind >= COUNT {
+            "This landmark is not available."
+        } else {
+            "This metropolis reward is not available."
+        };
     }
-    if city.funds() < COSTS[kind] {
+    if city.funds() < price(city, kind) {
         return "Insufficient funds.";
     }
     let rect = footprint(point, kind);
@@ -173,7 +206,11 @@ pub fn preview(city: &City, kind: usize, point: Vec2i) -> &'static str {
             || city.xzon.data[n] & 15 != 0
             || super::overlay::read(&city.xtxt.data, index) != 0
         {
-            return "Metropolis rewards need clear, flat, unzoned land.";
+            return if kind >= COUNT {
+                "Landmarks need clear, flat, unzoned land."
+            } else {
+                "Metropolis rewards need clear, flat, unzoned land."
+            };
         }
     }
     ""
@@ -185,6 +222,13 @@ pub fn place(city: &mut City, kind: usize, point: Vec2i, random: i64, lfsr: i64)
     if !error.is_empty() {
         return BuildingResult::rejected(error, 0);
     }
+    let tool_kind = kind;
+    let cost = price(city, kind);
+    let kind = if kind >= COUNT {
+        COUNT + (kind - COUNT) % landmarks::COUNT
+    } else {
+        kind
+    };
     let rect = footprint(point, kind);
     let cells = indices(city, rect);
     for &index in &cells {
@@ -194,11 +238,13 @@ pub fn place(city: &mut City, kind: usize, point: Vec2i, random: i64, lfsr: i64)
         city.xbit.mutate()[n] |= flags::POWERABLE as u8;
     }
     // The carrier has no XMIC entry and never consumes an original reward bit.
-    let offset = 32 + kind as i64 * 16;
+    let offset = record(kind);
     if kind == MALL {
         let data = city.xexp.mutate();
-        data.resize(EXTENDED_SIZE, 0);
-        data[..4].copy_from_slice(b"EXP2");
+        if data.len() == SIZE {
+            data.resize(EXTENDED_SIZE, 0);
+            data[..4].copy_from_slice(b"EXP2");
+        }
         write_u32_be(data, ORIENTATION, 0);
     }
     let sequence = read_u32_be(&city.xexp.data, 16) + 1;
@@ -207,15 +253,18 @@ pub fn place(city: &mut City, kind: usize, point: Vec2i, random: i64, lfsr: i64)
     write_u32_be(city.xexp.mutate(), offset + 4, rect.position.x);
     write_u32_be(city.xexp.mutate(), offset + 8, rect.position.y);
     write_u32_be(city.xexp.mutate(), offset + 12, 1);
-    city.set_funds(city.funds() - COSTS[kind]);
+    if kind >= COUNT {
+        landmarks::start(city, tool_kind - COUNT);
+    }
+    city.set_funds(city.funds() - cost);
     let mut result = BuildingResult {
-        base: EditBase::accepted("building", 5, FIRST_TOOL + kind as i64),
+        base: EditBase::accepted("building", 5, FIRST_TOOL + tool_kind as i64),
         ..Default::default()
     };
     result.base.site = rect;
     result.base.tile_indices = Ints32(cells.iter().map(|&n| n as i32).collect());
-    result.base.cost = COSTS[kind];
-    result.base.listed_cost = COSTS[kind];
+    result.base.cost = cost;
+    result.base.listed_cost = cost;
     result.base.random_state_before = random;
     result.base.random_state_after = random;
     result.lfsr_state_before = lfsr;
@@ -226,6 +275,10 @@ pub fn place(city: &mut City, kind: usize, point: Vec2i, random: i64, lfsr: i64)
 
 /// Clear only this object's carriers, keeping damage and independently changed cells.
 pub fn remove(city: &mut City, kind: usize) -> Vec<i64> {
+    clear(city, kind, false)
+}
+
+fn clear(city: &mut City, kind: usize, damage: bool) -> Vec<i64> {
     let Some(rect) = site(city, kind) else {
         return Vec::new();
     };
@@ -238,7 +291,11 @@ pub fn remove(city: &mut City, kind: usize) -> Vec<i64> {
             city.xbit.mutate()[n] &= !((flags::POWERABLE | flags::POWERED) as u8);
         }
     }
-    write_u32_be(city.xexp.mutate(), 32 + kind as i64 * 16, 0);
+    if kind >= COUNT {
+        landmarks::clear(city, kind, damage);
+    } else {
+        write_u32_be(city.xexp.mutate(), record(kind), 0);
+    }
     cells
 }
 
@@ -246,11 +303,11 @@ pub fn reconcile(city: &mut City) {
     if !enabled(city) {
         return;
     }
-    for kind in 0..COUNT {
+    for kind in 0..landmarks::END {
         if let Some(rect) = site(city, kind) {
             let damaged = indices(city, rect).iter().any(|&n| city.xbld.data[n as usize] != CARRIER);
             if damaged {
-                remove(city, kind);
+                clear(city, kind, true);
             }
         }
     }
@@ -302,7 +359,7 @@ pub fn monthly(city: &mut City) {
 }
 
 pub fn rotate(city: &mut City, clockwise: bool) {
-    for kind in 0..COUNT {
+    for kind in 0..landmarks::END {
         if let Some(rect) = site(city, kind) {
             if kind == MALL {
                 write_u32_be(city.xexp.mutate(), ORIENTATION, i64::from(rect.size.x == 12));
@@ -312,8 +369,8 @@ pub fn rotate(city: &mut City, clockwise: bool) {
             } else {
                 (rect.position.y, city.map_size - rect.position.x - rect.size.x)
             };
-            write_u32_be(city.xexp.mutate(), 36 + kind as i64 * 16, x);
-            write_u32_be(city.xexp.mutate(), 40 + kind as i64 * 16, y);
+            write_u32_be(city.xexp.mutate(), record(kind) + 4, x);
+            write_u32_be(city.xexp.mutate(), record(kind) + 8, y);
         }
     }
 }

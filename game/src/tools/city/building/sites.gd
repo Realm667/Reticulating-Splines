@@ -14,7 +14,7 @@ static func supports_tool(group_index: int, subtool_index: int) -> bool:
 
 static func tile_for_tool(group_index: int, subtool_index: int) -> int:
 	if ExpandedRules.is_reward_tool(group_index, subtool_index):
-		return 256 + subtool_index - ExpandedRules.FIRST_TOOL
+		return 256 + (subtool_index - ExpandedRules.FIRST_TOOL - (LandmarkRules.COUNT if subtool_index >= 32 else 0))
 	return int(TILE_BY_TOOL.get(
 		group_index * ToolCatalog.MAX_SLOTS_PER_GROUP + subtool_index, 0
 	))
