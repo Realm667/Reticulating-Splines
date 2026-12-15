@@ -30,7 +30,13 @@ func _test_speed_cadence(reference_root: String) -> void:
 		"Pause stops days and moving things",
 	)
 	_check(paused.simulation_ready and paused_city.age_in_days() == 0, "Pause retains a pending day")
-	_check(not paused.set_speed(0) and not paused.set_speed(6), "Speed rejects invalid values")
+	_check(not paused.set_speed(0) and not paused.set_speed(7), "Speed rejects invalid values")
+	_check(paused.set_speed(GameSpeed.Speed.PEREGRINE_FALCON), "Speed accepts Peregrine Falcon")
+	_check(paused.speed == GameSpeed.Speed.PEREGRINE_FALCON, "Peregrine Falcon stays active")
+	_check(
+		paused_city.simulation_speed() == GameSpeed.Speed.AFRICAN_SWALLOW,
+		"Peregrine Falcon keeps a classic speed in MISC",
+	)
 	_check(paused.set_speed(GameSpeed.Speed.TURTLE), "Speed changes to Turtle")
 	_check(paused_city.simulation_speed() == 2, "Speed changes update the saved MISC field")
 	var resumed := paused.advance_time(0.0, 1600)

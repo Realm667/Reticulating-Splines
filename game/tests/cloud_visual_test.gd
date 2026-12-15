@@ -70,7 +70,7 @@ func _run() -> void:
 			main.simulation_state.speed_controller.speed = speed as GameSpeedController.Speed
 			clouds.drift = Vector2.ZERO
 			main.visual_environment.process(1.0)
-			var scale: float = [0.0, 0.0, 1.0, 1.25, 1.5, 2.0][speed] if linked else float(speed != GameSpeedController.Speed.PAUSED)
+			var scale: float = [0.0, 0.0, 1.0, 1.25, 1.5, 2.0, 2.25][speed] if linked else float(speed != GameSpeedController.Speed.PAUSED)
 			assert(clouds.drift.is_equal_approx(CityVisualClouds.WIND * scale))
 	main.preferences.visual_enhancements.speed_link = true
 	main.map_view.zoom_factor = 1.0

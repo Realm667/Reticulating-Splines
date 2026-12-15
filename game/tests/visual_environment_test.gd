@@ -620,7 +620,7 @@ func _check_weather_motion_speed(main: CityApplication) -> void:
 				main.simulation_state.speed_controller.speed = speed as GameSpeedController.Speed
 				var before := weather.clock
 				environment.process(0.25)
-				var scale: float = [0.0, 0.0, 1.0, 1.25, 1.5, 2.0][speed] if linked else float(speed != GameSpeedController.Speed.PAUSED)
+				var scale: float = [0.0, 0.0, 1.0, 1.25, 1.5, 2.0, 2.25][speed] if linked else float(speed != GameSpeedController.Speed.PAUSED)
 				assert(is_equal_approx(weather.clock - before, 0.25 * scale))
 				assert(weather.material.get_shader_parameter("clock") == weather.clock)
 	main.simulation_state.speed_controller.speed = GameSpeedController.Speed.PAUSED
