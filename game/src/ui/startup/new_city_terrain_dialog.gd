@@ -44,8 +44,8 @@ const FEATURE_TOOLTIPS := {
 
 var city_name_input: LineEdit
 var rules_tabs: TabBar
-var biome_input := OptionButton.new()
-var biome_label := Label.new()
+@onready var biome_input := OptionButton.new()
+@onready var biome_label := Label.new()
 var rules_description: Label
 var classic_size: Label
 var _active_rules := -1

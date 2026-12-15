@@ -6,7 +6,14 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	var dialog := preload("res://src/ui/startup/new_city_terrain_dialog.tscn").instantiate() as NewCityTerrainDialog
+	const Dialog = preload("res://src/ui/startup/new_city_terrain_dialog.tscn")
+	# The export pipeline can instantiate a scene without ever entering the tree.
+	var before := Node.get_orphan_node_ids()
+	var detached := Dialog.instantiate()
+	detached.free()
+	for id in Node.get_orphan_node_ids():
+		assert(id in before, "Detached New City scene left an orphan node")
+	var dialog := Dialog.instantiate() as NewCityTerrainDialog
 	root.add_child(dialog)
 	await process_frame
 	dialog.reset_fields("Test Mayor")
