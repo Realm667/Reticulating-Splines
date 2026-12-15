@@ -431,7 +431,7 @@ autowrap_mode = 3
 layout_mode = 2
 mouse_filter = 0
 mouse_default_cursor_shape = 16
-tooltip_text = "Eight unique buildings unlock as your population record rises from 150,000 to 4 million residents, including the National Museum, Opera House and World Exhibition Grounds. They provide benefits when powered and have upkeep costs."
+tooltip_text = "Nine unique buildings unlock as your population record rises from 150,000 to 4 million residents, including the National Museum, Opera House and World Exhibition Grounds. They provide benefits when powered and have upkeep costs."
 theme_override_styles/panel = SubResource("Style_rewards")
 
 [node name="Content" type="HBoxContainer" parent="Center/NewCityDialog/Content/Body/Columns/Preview/ExpandedFeatures/Rewards"]
@@ -451,7 +451,7 @@ stretch_mode = 5
 layout_mode = 2
 size_flags_horizontal = 3
 mouse_filter = 2
-text = "Eight metropolis rewards"
+text = "Nine metropolis rewards"
 autowrap_mode = 3
 
 

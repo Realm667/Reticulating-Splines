@@ -340,6 +340,16 @@ pub fn entries(document: &mut Document) -> Result<Entries, String> {
         issues: split.issues.clone(),
     };
 
+    // Older clients must not interpret a rectangular reward as ordinary statues.
+    let feature = crate::sim::expanded::MALL_FEATURE;
+    let has_mall_record = payload("XEXP").is_some_and(|bytes| bytes.starts_with(b"EXP2"));
+    if has_mall_record {
+        if !state.metadata.required_features.iter().any(|f| f == feature) {
+            state.metadata.required_features.push(feature.into());
+        }
+    } else {
+        state.metadata.required_features.retain(|f| f != feature);
+    }
     result.add(METADATA_ENTRY, state.metadata.to_bytes());
 
     for id in REQUIRED_ENTRIES {

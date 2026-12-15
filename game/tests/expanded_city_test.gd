@@ -26,13 +26,29 @@ func _run() -> void:
 	check(city.is_valid(), city.load_error)
 	city.set_funds(1000000)
 	_check_reward_palette(city)
+	var legacy := ExpandedRules.data(city).duplicate()
+	BinaryData.write_u32_be(legacy, 12, 255)
+	document.find_chunk("XEXP").set_decoded_payload(legacy)
+	check(ExpandedRules.available(city, ExpandedRules.MALL), "EXP1 unlock from historic peak")
+	var old_save := Sc2File.new()
+	check(old_save.parse(document.serialize().data) and "rs.supermall.v1" not in old_save.sc2x_metadata.required_features,
+		"Unbuilt mall keeps EXP1 compatibility")
+	var planner := preload("res://src/multiplayer/mayor_planner.gd").new()
+	planner.city = city
+	planner.plan = {"origin": 0}
+	var sites := planner.Sites.new(planner)
+	var edge := city.index_of(22, 63)
+	city.tile_flags[edge] |= Sc2TileFlags.POWERED
+	var action := sites.place(5, 17, Vector2i(20, 55), 12)
+	check(sites.live_edge(Vector2i(20, 55), 12, false, 8) and action.get("start") == [25, 58], "Mayor builds a 12 by 8 site at the powered edge")
+	city.tile_flags[edge] &= ~Sc2TileFlags.POWERED
 	document.set_misc_u32(Sc2MiscLayout.NORMAL_POPULATION, 4000000)
 	NativeSimulationBridge.run("expanded.unlock", city, null, null, null)
 	var rng := SimRandom.new(123)
 	var lfsr := SimLfsrRandom.new(17)
 	var positions: Array[Vector2i] = [Vector2i(6, 6), Vector2i(16, 6), Vector2i(26, 6), Vector2i(36, 6),
-		Vector2i(6, 20), Vector2i(16, 20), Vector2i(26, 20), Vector2i(36, 20)]
-	for kind in 8:
+		Vector2i(6, 20), Vector2i(16, 20), Vector2i(26, 20), Vector2i(36, 20), Vector2i(25, 42)]
+	for kind in ExpandedRules.NAMES.size():
 		check(ToolAvailability.is_available(city, 5, 9 + kind), "reward unlocked")
 		var state := ToolEditState.normal(city, CityViewMode.Mode.CITY, 5, 9 + kind)
 		check(state.enabled and state.area == ExpandedRules.AREAS[kind], "tool cursor and dispatch")
@@ -40,28 +56,37 @@ func _run() -> void:
 		var built := BuildingCommand.apply(city, 5, 9 + kind, positions[kind], lfsr, rng)
 		check(built.ok, "place %s: %s" % [ExpandedRules.NAMES[kind], built.error])
 		check(city.funds() == cost - ExpandedRules.COSTS[kind], "authoritative cost")
-		check(built.tile_indices.size() == ExpandedRules.AREAS[kind] * ExpandedRules.AREAS[kind], "complete footprint")
+		check(built.tile_indices.size() == (96 if kind == ExpandedRules.MALL else ExpandedRules.AREAS[kind] * ExpandedRules.AREAS[kind]), "complete footprint")
 		check(not ToolAvailability.is_available(city, 5, 9 + kind), "one instance")
 		check(ExpandedRules.at(city, positions[kind]) == kind, "query anywhere in parcel")
-		if kind == 7:
+		if kind in [7, ExpandedRules.MALL]:
 			check(BuildingCommand.undo(city, built, lfsr, rng).ok, "large reward undo")
 			check(ExpandedRules.available(city, kind), "undo restores availability")
 			check(BuildingCommand.apply(city, 5, 9 + kind, positions[kind], lfsr, rng).ok, "rebuild")
 	check(rng.state == 123 and lfsr.state == 17, "placement does not consume Classic RNG")
+	check(ExpandedRules.budget(city).annual == 5520, "annual upkeep for nine rewards")
+	check(BuildingSites.footprint(positions[8], 12) == Rect2i(20, 39, 12, 8), "mall placement preview")
 	var records := ExpandedRules.render_records(city)
 	for turn in 4:
 		check(CityRotationCommand.apply(city, false).ok, "rotate large rewards")
 		check(CityState.from_document(document).is_valid(), "rotated identity matches occupancy")
+		var mall := ExpandedRules.site(ExpandedRules.data(city), ExpandedRules.MALL)
+		check(mall.size == (Vector2i(8, 12) if turn % 2 == 0 else Vector2i(12, 8)), "mall rotation")
+		check(ExpandedRules.at(city, mall.end - Vector2i.ONE) == ExpandedRules.MALL, "last cell belongs to mall")
 	check(records == ExpandedRules.render_records(city), "four turns restore footprints")
 	var serialized := document.serialize()
 	check(serialized.ok, "serialize Expanded SC2X")
 	var loaded := Sc2File.new()
 	check(loaded.parse(serialized.data), "parse Expanded SC2X")
 	check(loaded.find_chunk("XEXP") != null, "extension survives save")
+	check("rs.supermall.v1" in loaded.sc2x_metadata.required_features, "old readers must reject mall saves")
 	var loaded_city := CityState.from_document(loaded)
 	check(loaded_city.is_valid(), loaded_city.load_error)
-	check(records == ExpandedRules.render_records(loaded_city), "all eight identities survive load")
-	var removed := DemolishCommand.apply_path(city, 0, 0, [positions[7]], rng)
+	check(records == ExpandedRules.render_records(loaded_city), "all nine identities survive load")
+	var removed := DemolishCommand.apply_path(city, 0, 0, [Vector2i(31, 46)], rng)
+	check(removed.ok and removed.tile_indices.size() == 96, "remove mall from corner")
+	check(DemolishCommand.undo(city, removed, rng).ok, "restore mall")
+	removed = DemolishCommand.apply_path(city, 0, 0, [positions[7]], rng)
 	check(removed.ok and removed.tile_indices.size() == 36, "demolition removes whole parcel")
 	check(DemolishCommand.undo(city, removed, rng).ok, "demolition undo restores identity")
 	var pack := FixtureGraphics.pack()
@@ -75,7 +100,7 @@ func _run() -> void:
 		check(render_error.is_empty(), "render configured: " + render_error)
 		var rendered := builder.builder.build(Rect2i(0, 0, 2112, 1920), -1)
 		check(not rendered.has("error"), "native renderer accepts large rewards")
-		for kind in 8:
+		for kind in ExpandedRules.NAMES.size():
 			var id := ExpandedRules.FIRST_SPRITE + view * 500 + kind
 			check(archive.find_sprite(id) != null and archive.visual_emission.has(id), "day and emission registered")
 	if loaded.find_chunk("XEXP") != null:
@@ -91,17 +116,20 @@ func _check_reward_palette(city: CityState) -> void:
 	palette.build()
 	palette.show_tool_group(5, city)
 
-	for kind in ExpandedRules.THRESHOLDS.size():
+	for step in ExpandedRules.ORDER.size():
+		var kind: int = ExpandedRules.ORDER[step]
 		var index := ExpandedRules.FIRST_TOOL + kind
 		var button := palette.buttons[index] as Button
 		var tool := ToolCatalog.tool(5, index)
+		if kind == ExpandedRules.MALL:
+			check("12 x 8" in button.tooltip_text, "Supermall footprint in palette")
 		check(tool.cost == ExpandedRules.COSTS[kind] and tool.area == ExpandedRules.AREAS[kind], "Palette cost and area")
 		city.document.set_misc_u32(Sc2MiscLayout.NORMAL_POPULATION, ExpandedRules.THRESHOLDS[kind] - 1)
 		NativeSimulationBridge.run("expanded.unlock", city, null, null, null)
 		palette.refresh_availability(city, 5, index, false)
 		check(button.visible and button.disabled, "Next reward visible below threshold")
-		if kind + 1 < ExpandedRules.THRESHOLDS.size():
-			check(not palette.buttons[index + 1].visible, "Later reward stays hidden")
+		if step + 1 < ExpandedRules.ORDER.size():
+			check(not palette.buttons[ExpandedRules.FIRST_TOOL + ExpandedRules.ORDER[step + 1]].visible, "Later reward stays hidden")
 
 		city.document.set_misc_u32(Sc2MiscLayout.NORMAL_POPULATION, ExpandedRules.THRESHOLDS[kind])
 		NativeSimulationBridge.run("expanded.unlock", city, null, null, null)

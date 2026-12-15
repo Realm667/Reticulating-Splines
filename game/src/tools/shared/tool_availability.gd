@@ -25,7 +25,7 @@ static func inspect(city: CityState) -> Result:
 
 	var result := inspect_misc(chunk.decoded_payload)
 	if result.ok and ExpandedRules.enabled(city.document):
-		for kind in 8:
+		for kind in ExpandedRules.NAMES.size():
 			if ExpandedRules.available(city, kind):
 				result.group_masks[5] |= 1 << (ExpandedRules.FIRST_TOOL + kind)
 	return result

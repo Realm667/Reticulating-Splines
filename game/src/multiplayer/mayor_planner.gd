@@ -1384,8 +1384,9 @@ func build(group: int, tool: int, start: Vector2i, finish := Vector2i(-1, -1)) -
 	var cost := catalog.cost * (absi(finish.x - start.x) + 1) * (absi(finish.y - start.y) + 1)
 	if owner != 0:
 		var size := maxi(1, catalog.area)
-		var corner := BuildingSites.footprint(start, size).position if size > 2 else start.min(finish)
-		var extent := Vector2i.ONE * size if size > 1 else start.max(finish) - corner + Vector2i.ONE
+		var site := BuildingSites.footprint(start, size)
+		var corner := site.position if size > 2 else start.min(finish)
+		var extent := site.size if size > 1 else start.max(finish) - corner + Vector2i.ONE
 		if not acquire(corner, extent, cost):
 			return {}
 		if not purchase.is_empty():

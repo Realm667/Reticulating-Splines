@@ -120,6 +120,7 @@ pub const GROUPS: [Group; 18] = [
             entry("nationalbibliothek", "National Library", 0, 3),
             entry("forschungszentrum", "International Research Center", 60000, 5),
             entry("weltausstellung", "World Exhibition Grounds", 0, 6),
+            entry("supermall", "Supermall", 50000, 12),
         ],
     },
     Group {
@@ -319,7 +320,7 @@ mod tests {
                 .iter()
                 .all(|group| group.tools.len() as i64 <= MAX_SLOTS_PER_GROUP || group.id == "rewards")
         );
-        assert_eq!(GROUPS[group::REWARDS as usize].tools.len(), 17);
+        assert_eq!(GROUPS[group::REWARDS as usize].tools.len(), 18);
         assert_eq!(
             tool(group::POWER, power::COAL).map(|entry| (entry.cost, entry.area)),
             Some((4000, 4))

@@ -33,6 +33,7 @@ Metropolitan Park               400,000     5x5           0           120
 International Convention Center 650,000     4x4      25,000           600
 University Hospital           1,000,000     4x4      40,000         1,200
 National Library              1,500,000     3x3           0           240
+Supermall                     2,000,000    12x8      50,000         1,200
 International Research Center 2,500,000     5x5      60,000         1,200
 World Exhibition Grounds      4,000,000     6x6           0           600
 
@@ -43,14 +44,14 @@ rewards remain separate. Rebuilding uses the same construction price.
 
 Placement requires flat, clear, unzoned land inside the map boundary. All cells
 belong to one building. Demolition, undo, rotation and disaster cleanup preserve
-that identity. Other structural tools cannot overwrite a reward parcel.
+that identity. The Supermall rotates with the city between 12x8 and 8x12. Other structural tools cannot overwrite a reward parcel.
 
 At each new calendar month, charge one twelfth of yearly upkeep. Newly placed
 buildings start paying at the next month boundary. A failed payment disables
 benefits until a later successful monthly payment. No debt or demolition is
 triggered by unpaid upkeep. Power is also required for benefits. The building
 query shows the operating state and upkeep; Budget shows a separate reward row.
-All eight together cost 4,320 per year, or 360 per full month.
+All nine together cost 5,520 per year, or 460 per full month.
 
 Effects use existing SC2K service and land-value equations:
 - Museum: +25 college capacity, plus local land value up to +8 within 10 tiles.
@@ -59,6 +60,7 @@ Effects use existing SC2K service and land-value equations:
 - Convention center: commercial land value up to +16 within 16 tiles.
 - Hospital: +100 health capacity, equivalent to four fully funded hospitals.
 - Library: +45 school capacity, equivalent to three fully funded schools.
+- Supermall: commercial land value up to +20 within 24 tiles.
 - Research center: +100 college capacity, equivalent to two fully funded colleges.
 - Exhibition: local land value up to +20 within 20 tiles.
 
@@ -73,16 +75,24 @@ Save contract
 SC2X required_features includes rs.expanded.v1. XEXP.bin contains EXP1 followed
 by big-endian u32 fields: population peak (4), settled absolute month (8), unlock
 mask (12), placement sequence counter (16), last monthly charge (20), year-to-date
-charge (24), accounting year (28). Eight 16-byte records start at byte32: sequence
-(0 means absent), x, y, funded flag. Total size160 bytes. Record order matches the
-table above. XBLD uses inert statue carriers with no corner flags or XMIC reward
+charge (24), accounting year (28). The eight original 16-byte records start at
+byte 32. Each stores the sequence (0 means absent), x, y and funded flag. EXP1
+uses 160 bytes. Record IDs 0 through 7 follow the table excluding the Supermall.
+An old city's population peak also counts towards the Supermall unlock.
+
+Building the Supermall changes the header to EXP2 and adds rs.supermall.v1 to
+required_features. The new record (ID 8) starts at byte 160. A u32 at byte 176
+stores orientation (0 for 12x8, 1 for 8x12). EXP2 keeps all 180 bytes after
+demolition. XBLD uses inert statue carriers with no corner flags or XMIC reward
 records; XEXP owns the actual identity. Older clients must reject the required
 feature. Classic saves have no XEXP block. Expanded state is included in host
 commands, snapshots, undo and region child documents; thresholds stay local.
 
 Graphics
-Eight GFX deliveries are shared by RS and SC2K; the latest opera geometry
-correction is included. Day images, brightmaps and palette-index data ship as
+Both graphics sets use Wren M. Weburg’s six Mall of America tiles as a single
+Supermall. The eight other rewards are also shared by RS and SC2K.
+The latest opera geometry correction is included. Day images, brightmaps
+and palette-index data ship as
 built-in assets. Sprite bank4500000 holds the three views without using original
 building byte IDs. Both the GPU and CPU map paths use the native painter.
 SCURK MIF export retains only classic-compatible tiles. Asset hashes and authoring
@@ -134,7 +144,7 @@ Eligible facilities and effects:
   This is a transport improvement, not a fictitious passenger capacity meter.
 
 There are no upgrades for wind, pumps, grown zones, network tiles, automatic
-port/airport pieces, legacy rewards or the eight metropolis rewards.
+port/airport pieces, legacy rewards or the nine metropolis rewards.
 
 The original building upkeep remains in the existing budget categories.
 Additional upkeep is 50% / 100% of the original annual amount, at current

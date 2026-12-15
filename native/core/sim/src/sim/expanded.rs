@@ -8,17 +8,29 @@ use super::ids::{building_tile_ids as tiles, sc2misc_layout as misc, sc2tile_fla
 use super::tools::commands::{EditBase, building::BuildingResult};
 use super::value::Ints32;
 
+// EXP1 records 0..7 stay byte-compatible. Only constructing the mall adds a
+// ninth record and a u32 orientation (0 = 12 by 8, 1 = 8 by 12).
 pub const SIZE: usize = 160;
+pub const MALL: usize = 8;
+pub const COUNT: usize = MALL + 1;
+const ORIENTATION: i64 = 176;
+pub const EXTENDED_SIZE: usize = 180;
+pub const MALL_FEATURE: &str = "rs.supermall.v1";
 pub const CARRIER: u8 = tiles::STATUE as u8;
 pub const FEATURE: &str = "rs.expanded.v1";
 pub const FIRST_TOOL: i64 = 9;
-pub const AREAS: [i64; 8] = [4, 4, 5, 4, 4, 3, 5, 6];
-pub const THRESHOLDS: [i64; 8] = [150_000, 250_000, 400_000, 650_000, 1_000_000, 1_500_000, 2_500_000, 4_000_000];
-pub const COSTS: [i64; 8] = [0, 0, 0, 25_000, 40_000, 0, 60_000, 0];
-pub const ANNUAL_COSTS: [i64; 8] = [120, 240, 120, 600, 1200, 240, 1200, 600];
+pub const AREAS: [i64; COUNT] = [4, 4, 5, 4, 4, 3, 5, 6, 12];
+pub const THRESHOLDS: [i64; COUNT] = [
+    150_000, 250_000, 400_000, 650_000, 1_000_000, 1_500_000, 2_500_000, 4_000_000, 2_000_000,
+];
+pub const COSTS: [i64; COUNT] = [0, 0, 0, 25_000, 40_000, 0, 60_000, 0, 50_000];
+pub const ANNUAL_COSTS: [i64; COUNT] = [120, 240, 120, 600, 1200, 240, 1200, 600, 1200];
 
 pub fn enabled(city: &City) -> bool {
-    city.xexp.present && city.xexp.data.len() == SIZE && &city.xexp.data[..4] == b"EXP1"
+    let data = &city.xexp.data;
+    city.xexp.present
+        && ((data.len() == SIZE && data.starts_with(b"EXP1"))
+            || (data.len() == EXTENDED_SIZE && data.starts_with(b"EXP2") && read_u32_be(data, ORIENTATION) <= 1))
 }
 
 pub fn initial(city: &City) -> Vec<u8> {
@@ -37,7 +49,7 @@ pub fn enable(city: &mut City) {
 }
 
 pub fn site(city: &City, kind: usize) -> Option<Rect2i> {
-    if !enabled(city) || kind >= 8 {
+    if !enabled(city) || kind >= COUNT || (kind == MALL && city.xexp.data.len() == SIZE) {
         return None;
     }
     let offset = 32 + kind as i64 * 16;
@@ -46,12 +58,16 @@ pub fn site(city: &City, kind: usize) -> Option<Rect2i> {
     }
     Some(Rect2i::from(
         Vec2i::new(read_u32_be(&city.xexp.data, offset + 4), read_u32_be(&city.xexp.data, offset + 8)),
-        Vec2i::new(AREAS[kind], AREAS[kind]),
+        if kind == MALL && read_u32_be(&city.xexp.data, ORIENTATION) == 1 {
+            Vec2i::new(8, 12)
+        } else {
+            dimensions(kind)
+        },
     ))
 }
 
 pub fn at(city: &City, point: Vec2i) -> Option<usize> {
-    (0..8).find(|&kind| {
+    (0..COUNT).find(|&kind| {
         site(city, kind).is_some_and(|s| {
             point.x >= s.position.x && point.y >= s.position.y && point.x < s.position.x + s.size.x && point.y < s.position.y + s.size.y
         })
@@ -79,7 +95,7 @@ pub fn validate(city: &City) -> Result<(), String> {
         return Err("Unsupported Expanded city data.".into());
     }
     let mut occupied = std::collections::HashSet::new();
-    for kind in 0..8 {
+    for kind in 0..COUNT {
         if let Some(rect) = site(city, kind) {
             if rect.position.x < 0
                 || rect.position.y < 0
@@ -117,12 +133,19 @@ pub fn unlock(city: &mut City) {
 }
 
 pub fn available(city: &City, kind: usize) -> bool {
-    enabled(city) && kind < 8 && read_u32_be(&city.xexp.data, 12) & (1 << kind) != 0 && site(city, kind).is_none()
+    enabled(city)
+        && kind < COUNT
+        && (read_u32_be(&city.xexp.data, 12) & (1 << kind) != 0 || (kind == MALL && read_u32_be(&city.xexp.data, 4) >= THRESHOLDS[MALL]))
+        && site(city, kind).is_none()
 }
 
-pub fn footprint(point: Vec2i, area: i64) -> Rect2i {
-    let inset = (area - 1) / 2;
-    Rect2i::from(Vec2i::new(point.x - inset, point.y - inset), Vec2i::new(area, area))
+fn dimensions(kind: usize) -> Vec2i {
+    Vec2i::new(AREAS[kind], if kind == MALL { 8 } else { AREAS[kind] })
+}
+
+fn footprint(point: Vec2i, kind: usize) -> Rect2i {
+    let size = dimensions(kind);
+    Rect2i::from(Vec2i::new(point.x - (size.x - 1) / 2, point.y - (size.y - 1) / 2), size)
 }
 
 pub fn preview(city: &City, kind: usize, point: Vec2i) -> &'static str {
@@ -132,7 +155,7 @@ pub fn preview(city: &City, kind: usize, point: Vec2i) -> &'static str {
     if city.funds() < COSTS[kind] {
         return "Insufficient funds.";
     }
-    let rect = footprint(point, AREAS[kind]);
+    let rect = footprint(point, kind);
     if rect.position.x < 1
         || rect.position.y < 1
         || rect.position.x + rect.size.x >= city.map_size
@@ -162,7 +185,7 @@ pub fn place(city: &mut City, kind: usize, point: Vec2i, random: i64, lfsr: i64)
     if !error.is_empty() {
         return BuildingResult::rejected(error, 0);
     }
-    let rect = footprint(point, AREAS[kind]);
+    let rect = footprint(point, kind);
     let cells = indices(city, rect);
     for &index in &cells {
         let n = index as usize;
@@ -172,6 +195,12 @@ pub fn place(city: &mut City, kind: usize, point: Vec2i, random: i64, lfsr: i64)
     }
     // The carrier has no XMIC entry and never consumes an original reward bit.
     let offset = 32 + kind as i64 * 16;
+    if kind == MALL {
+        let data = city.xexp.mutate();
+        data.resize(EXTENDED_SIZE, 0);
+        data[..4].copy_from_slice(b"EXP2");
+        write_u32_be(data, ORIENTATION, 0);
+    }
     let sequence = read_u32_be(&city.xexp.data, 16) + 1;
     write_u32_be(city.xexp.mutate(), 16, sequence);
     write_u32_be(city.xexp.mutate(), offset, sequence);
@@ -217,7 +246,7 @@ pub fn reconcile(city: &mut City) {
     if !enabled(city) {
         return;
     }
-    for kind in 0..8 {
+    for kind in 0..COUNT {
         if let Some(rect) = site(city, kind) {
             let damaged = indices(city, rect).iter().any(|&n| city.xbld.data[n as usize] != CARRIER);
             if damaged {
@@ -273,8 +302,11 @@ pub fn monthly(city: &mut City) {
 }
 
 pub fn rotate(city: &mut City, clockwise: bool) {
-    for kind in 0..8 {
+    for kind in 0..COUNT {
         if let Some(rect) = site(city, kind) {
+            if kind == MALL {
+                write_u32_be(city.xexp.mutate(), ORIENTATION, i64::from(rect.size.x == 12));
+            }
             let (x, y) = if clockwise {
                 (city.map_size - rect.position.y - rect.size.y, rect.position.x)
             } else {
@@ -294,6 +326,7 @@ pub fn influences(city: &City) -> Vec<(Rect2i, i64, i64, bool)> {
         (2, 20, 16, false),
         (3, 16, 16, true),
         (7, 20, 20, false),
+        (MALL, 24, 20, true),
     ]
     .into_iter()
     .filter(|&(kind, _, _, _)| operational(city, kind))
@@ -328,6 +361,50 @@ mod tests {
         write_u32_be(city.misc.mutate(), misc::NORMAL_POPULATION, 150_000);
         enable(&mut city);
         city
+    }
+    #[test]
+    fn supermall_peak_footprint_rotation_funding_and_rebuild() {
+        let mut c = city();
+        let p = Vec2i::new(15, 13);
+        c.set_misc_u32(misc::ARCOLOGY_POPULATION, 1_849_999);
+        assert!(!place(&mut c, MALL, p, 3, 4).base.ok);
+        assert_eq!(c.xexp.data.len(), SIZE);
+        c.set_misc_u32(misc::ARCOLOGY_POPULATION, 1_850_000);
+        unlock(&mut c);
+        assert!(available(&c, MALL));
+        c.set_misc_u32(misc::ARCOLOGY_POPULATION, 0);
+        let edge = c.index_of(21, 17) as usize;
+        c.xbld.mutate()[edge] = 1;
+        assert!(!preview(&c, MALL, p).is_empty());
+        c.xbld.mutate()[edge] = 0;
+        assert!(!preview(&c, MALL, Vec2i::new(26, 13)).is_empty());
+        let built = place(&mut c, MALL, p, 3, 4);
+        assert!(built.base.ok);
+        assert_eq!(built.base.tile_indices.0.len(), 96);
+        assert_eq!(at(&c, Vec2i::new(21, 17)), Some(MALL));
+        assert_eq!(c.funds(), 950_000);
+        assert!(!available(&c, MALL));
+        assert!(influences(&c).is_empty());
+        c.xbit.mutate()[edge] |= flags::POWERED as u8;
+        let fields = influences(&c);
+        assert_eq!(land_bonus(&fields, 22, 17, 3), 19);
+        assert_eq!(land_bonus(&fields, 22, 17, 1), 0);
+        assert_eq!(land_bonus(&fields, 45, 17, 4), 0);
+        c.set_misc_u32(misc::CITY_DAYS, 25);
+        monthly(&mut c);
+        assert_eq!(c.funds(), 949_900);
+        let original = c.xexp.data.clone();
+        for width in [8, 12, 8, 12] {
+            super::super::tools::rotation::rotate(&mut c, false);
+            assert!(validate(&c).is_ok());
+            assert_eq!(site(&c, MALL).unwrap().size.x, width);
+        }
+        assert_eq!(original, c.xexp.data);
+        c.xbld.mutate()[edge] = 1;
+        reconcile(&mut c);
+        assert!(available(&c, MALL));
+        assert_eq!(c.xbld.data[edge], 1);
+        assert!(!c.xbld.data.contains(&CARRIER));
     }
     #[test]
     fn classic_is_unchanged_and_locked_buildings_cannot_be_forced() {

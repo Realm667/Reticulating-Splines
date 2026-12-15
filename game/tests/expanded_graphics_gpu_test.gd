@@ -16,7 +16,7 @@ func _run() -> void:
 	var city := CityState.from_document(document)
 	city.set_funds(1000000)
 	var cells := PackedInt32Array()
-	for kind in 8:
+	for kind in ExpandedRules.NAMES.size():
 		var point := Vector2i(8 + (kind % 4) * 12, 12 + (kind / 4) * 18)
 		var built := BuildingCommand.apply(city, 5, 9 + kind, point, SimLfsrRandom.new(1), SimRandom.new(1))
 		assert(built.ok, built.error)
@@ -31,7 +31,7 @@ func _run() -> void:
 		for view in 3:
 			var archive: Sc2SpriteArchive = pack.large_sprites if view == 2 else pack.small_medium_sprites
 			ExpandedGraphics.apply(archive)
-			for kind in 8:
+			for kind in ExpandedRules.NAMES.size():
 				var entry := archive.find_sprite(ExpandedRules.FIRST_SPRITE + view * 500 + kind)
 				var decoded := entry.decode_indices()
 				assert(decoded.ok)
@@ -41,16 +41,22 @@ func _run() -> void:
 			CityBrightmaps.load_archive(archive, "", "large" if view == 2 else "small_medium")
 			var context := CityGpuBuildContext.new()
 			assert(context.prepare(city, Sc2Palette.index_encoding(), archive, view).is_empty())
-			for kind in 8:
+			for kind in ExpandedRules.NAMES.size():
 				await _check(city, pack.palette, archive, context, kind, view)
-	print("PASS: all eight reward GPU quads, day/night/power, RS/SC2K and three views")
+		for turn in 3:
+			assert(CityRotationCommand.apply(city, false).ok)
+			var rotated := CityGpuBuildContext.new()
+			assert(rotated.prepare(city, Sc2Palette.index_encoding(), pack.large_sprites, 2).is_empty())
+			await _check(city, pack.palette, pack.large_sprites, rotated, ExpandedRules.MALL, 2)
+		assert(CityRotationCommand.apply(city, false).ok)
+	print("PASS: all nine reward GPU quads, day/night/power, RS/SC2K and three views")
 	quit()
 
 
 func _check(city: CityState, palette: Sc2Palette, archive: Sc2SpriteArchive, context: CityGpuBuildContext,
 		kind: int, view: int) -> void:
-	var sites := ExpandedRules.render_records(city)
-	var anchor := Vector2i(sites[kind * 4 + 1], sites[kind * 4 + 2] + sites[kind * 4 + 3] - 1)
+	var site := ExpandedRules.site(ExpandedRules.data(city), kind)
+	var anchor := Vector2i(site.position.x, site.end.y - 1)
 	var records: PackedInt64Array = context.builder.tile_draws(PackedInt32Array([anchor.x, anchor.y])).records
 	var position := Vector2i.ZERO
 	var found := false
@@ -59,7 +65,7 @@ func _check(city: CityState, palette: Sc2Palette, archive: Sc2SpriteArchive, con
 			position = Vector2i(records[at], records[at + 1])
 			found = true
 	assert(found, "Missing reward draw %d view %d" % [kind, view])
-	var bounds := Rect2i(position - Vector2i(8, 8), Vector2i(216, 144))
+	var bounds := Rect2i(position - Vector2i(8, 8), Vector2i(336, 184) if kind == ExpandedRules.MALL else Vector2i(216, 144))
 	var result := context.render(city, Sc2Palette.index_encoding(), archive, bounds, view, CityViewMode.Mode.CITY, true, true, 0, -1, true, true)
 	assert(result.ok, result.error)
 	var viewport := SubViewport.new()

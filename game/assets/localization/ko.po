@@ -11333,8 +11333,8 @@ msgid "Switch to Expanded"
 msgstr "Expanded로 전환"
 
 #. EXP supplementary translation; AI-assisted from English feature source.
-msgid "Expanded adds regions, eight metropolis rewards and building upgrades. This city cannot return to Classic. Save a separate SC2X copy to keep your Classic city."
-msgstr "Expanded는 지역, 대도시 보상 8종 및 건물 확장을 추가합니다. 이 도시는 Classic으로 되돌릴 수 없습니다. Classic 도시를 보존하려면 별도의 SC2X 사본을 저장하세요."
+msgid "Expanded adds regions, nine metropolis rewards and building upgrades. This city cannot return to Classic. Save a separate SC2X copy to keep your Classic city."
+msgstr "Expanded는 지역, 대도시 보상 9종 및 건물 확장을 추가합니다. 이 도시는 Classic으로 되돌릴 수 없습니다. Classic 도시를 보존하려면 별도의 SC2X 사본을 저장하세요."
 
 #. EXP supplementary translation; AI-assisted from English feature source.
 msgid "Expanded rules enabled."
@@ -11584,13 +11584,13 @@ msgstr "최근 완료된 10개 연도의 인구, 재정, 연간 통계, 주요 �
 
 #. Supplementary Expanded founding dialog text; translated from the English source.
 #: src/ui/startup/new_city_terrain_dialog.tscn
-msgid "Eight metropolis rewards"
-msgstr "대도시 보상 건물 8종"
+msgid "Nine metropolis rewards"
+msgstr "대도시 보상 건물 9종"
 
 #. Supplementary Expanded founding dialog text; translated from the English source.
 #: src/ui/startup/new_city_terrain_dialog.tscn
-msgid "Eight unique buildings unlock as your population record rises from 150,000 to 4 million residents, including the National Museum, Opera House and World Exhibition Grounds. They provide benefits when powered and have upkeep costs."
-msgstr "최고 인구가 15만 명에서 400만 명까지 늘어나면 국립 박물관, 오페라 극장, 세계 박람회장 등 특별한 건물 8종이 해금됩니다. 전력이 공급되어야 효과를 발휘하며 유지비가 듭니다."
+msgid "Nine unique buildings unlock as your population record rises from 150,000 to 4 million residents, including the National Museum, Opera House and World Exhibition Grounds. They provide benefits when powered and have upkeep costs."
+msgstr "최고 인구가 15만 명에서 400만 명까지 늘어나면 국립 박물관, 오페라 극장, 세계 박람회장 등 특별한 건물 9종이 해금됩니다. 전력이 공급되어야 효과를 발휘하며 유지비가 듭니다."
 
 #. Supplementary Expanded founding dialog text; translated from the English source.
 #: src/ui/startup/new_city_terrain_dialog.tscn
@@ -13093,3 +13093,11 @@ msgstr "가져온 팩 활성화 중…"
 #. First-launch setup.
 msgid "Change"
 msgstr "변경"
+
+#. Expanded metropolis reward. Original Mall of America artwork by Wren Weburg.
+msgid "Supermall"
+msgstr "초대형 쇼핑몰"
+
+#. Expanded Supermall effect and site requirements.
+msgid "Raises commercial land value by up to 20 within 24 tiles. Requires 12 × 8 clear tiles."
+msgstr "24칸 이내의 상업용 토지 가치를 최대 20 높입니다. 12 × 8칸의 빈 땅이 필요합니다."

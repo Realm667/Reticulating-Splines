@@ -29,7 +29,7 @@ func set_edit_enabled(
 	_hide_placement_error()
 	map.edit_enabled = value
 	map.selection_mode = mode
-	map.point_footprint_area = clampi(footprint_area, 1, 7)
+	map.point_footprint_area = footprint_area if footprint_area == 12 else clampi(footprint_area, 1, 7)
 	clear_selection_price()
 	map.mouse_default_cursor_shape = (
 		Control.CURSOR_CROSS if map.edit_enabled else Control.CURSOR_ARROW

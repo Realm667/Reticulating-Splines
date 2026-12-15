@@ -22,6 +22,8 @@ static func tile_for_tool(group_index: int, subtool_index: int) -> int:
 
 # the pointer isn't the footprint origin for the bigger buildings
 static func footprint(selected: Vector2i, area: int) -> Rect2i:
+	if area == ExpandedRules.AREAS[ExpandedRules.MALL]:
+		return Rect2i(selected - Vector2i(5, 3), ExpandedRules.dimensions(ExpandedRules.MALL, area))
 	if area < 1 or area > 6:
 		return Rect2i()
 

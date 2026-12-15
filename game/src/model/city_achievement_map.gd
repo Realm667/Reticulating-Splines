@@ -206,7 +206,8 @@ func _landmark_count() -> int:
 	var out := records.size() / 4
 	var expanded_statuary := 0
 	for offset in range(0, records.size(), 4):
-		expanded_statuary += records[offset + 3] * records[offset + 3]
+		var size := ExpandedRules.dimensions(records[offset], records[offset + 3])
+		expanded_statuary += size.x * size.y
 	for id: int in REWARDS:
 		out += int(counts[id] > (expanded_statuary if id == T.STATUE else 0))
 	return out

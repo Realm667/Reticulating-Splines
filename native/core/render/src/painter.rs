@@ -253,7 +253,9 @@ impl Builder {
             if anchor != 0 {
                 let sprite = 4500000 + c.view * 500 + kind;
                 let baseline = flat - self.city.object(i) * c.step() + (area - 1) * c.hh();
-                self.add(&mut draws, sprite, self.city.rotation & 1 != 0, sx, baseline)?;
+                // The source mall runs up-right along its twelve-cell edge.
+                let flip = if kind == 8 { area == 12 } else { self.city.rotation & 1 != 0 };
+                self.add(&mut draws, sprite, flip, sx, baseline)?;
                 draws.last_mut().expect("reward draw").emission_disabled = self.city.flags[i] & flags::POWERED == 0;
             }
         } else {

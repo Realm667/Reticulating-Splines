@@ -431,7 +431,7 @@ func _building_ghost(point: Vector2i) -> CityDynamicVisual:
 	if signature != _ghost_signature:
 		_ghost_signature = signature
 		_ghost_textures.clear()
-	var flip := city.compass_rotation() % 2 == 1
+	var flip := site.size.x == 12 or city.compass_rotation() % 2 == 1
 	var key := Vector2i(id, int(flip))
 	var art: HdSprite = sprites.high_resolution.get(id)
 	var size := Vector2(entry.width, art.height if art != null else entry.height)
@@ -444,8 +444,9 @@ func _building_ghost(point: Vector2i) -> CityDynamicVisual:
 		_ghost_textures[key] = ImageTexture.create_from_image(image)
 	var registration: Vector3i = sprites.visual_registration.get(id, Vector3i(entry.width, 0, 0))
 	var inset := size.x - registration.x - registration.y if flip else float(registration.y)
+	var baseline_offset: float = 11 * IsometricConstants.HALF_HEIGHT if site.size.x == 12 else registration.x * 0.25 - IsometricConstants.HALF_HEIGHT
 	var baseline := IsometricConstants.TOP_MARGIN + (left.x + left.y) * IsometricConstants.HALF_HEIGHT + IsometricConstants.TILE_HEIGHT \
-		- city.object_altitude(left.x, left.y) * IsometricConstants.ALTITUDE_STEP + registration.x * 0.25 - IsometricConstants.HALF_HEIGHT
+		- city.object_altitude(left.x, left.y) * IsometricConstants.ALTITUDE_STEP + baseline_offset
 	var position := Vector2(IsometricConstants.SIDE_MARGIN + (city.map_size + left.x - left.y) * IsometricConstants.HALF_WIDTH - inset,
 		baseline + registration.z - size.y)
 	return CityDynamicVisual.new(_ghost_textures[key], position, size)

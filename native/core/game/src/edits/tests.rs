@@ -18,7 +18,7 @@ fn tools_map_to_zones_and_buildings() {
     assert_eq!(zone_type(group::ROADS, 0), -1);
     assert!(building_tile(group::POWER, 2).is_some());
     assert!(building_tile(group::POWER, 3).is_none());
-    for subtool in 9..17 {
+    for subtool in 9..18 {
         assert!(building_tile(group::REWARDS, subtool).is_none());
     }
 }
@@ -39,7 +39,7 @@ fn metropolis_tools_do_not_alias_road_slots_and_undo_as_one_building() {
         .city
         .set_misc_u32(sc2k_sim::sim::ids::sc2misc_layout::NORMAL_POPULATION, 4_000_000);
     sc2k_sim::sim::expanded::enable(&mut session.city);
-    for kind in 0..8 {
+    for kind in 0..9 {
         let point = Vec2i::new(8 + kind * 6, 12);
         let selection = Selection::new(group::REWARDS, 9 + kind, point, point);
         let outcome = apply(&mut session, &selection);

@@ -45,7 +45,7 @@ pub fn painter_city(city: &City, visible: i32) -> PainterCity {
         former_buildings: HashMap::new(),
     };
 
-    for kind in 0..8 {
+    for kind in 0..sc2k_sim::sim::expanded::COUNT {
         if let Some(site) = sc2k_sim::sim::expanded::site(city, kind) {
             for index in sc2k_sim::sim::expanded::indices(city, site) {
                 let anchor = index == site.position.x * city.map_size + site.end().y - 1;

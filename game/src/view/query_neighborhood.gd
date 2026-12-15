@@ -69,6 +69,14 @@ static func _render_layers(city: CityState, point: Vector2i, palette: Sc2Palette
 	for corner in Renderer.tile_polygon(city, point.x, point.y):
 		center += corner / 4.0
 
+	var reward := ExpandedRules.at(city, point)
+	var parcel := ExpandedRules.site(ExpandedRules.data(city), reward) if reward >= 0 else Rect2i()
+	if reward == ExpandedRules.MALL:
+		center = Vector2.ZERO
+		for cell: Vector2i in [parcel.position, parcel.end - Vector2i.ONE]:
+			for corner in Renderer.tile_polygon(city, cell.x, cell.y):
+				center += corner / 8.0
+
 	var bounds := Rect2i(Vector2i(center) - (SIZE / 2) - Vector2i(0, 24), SIZE)
 	var image := Image.create(SIZE.x, SIZE.y, false, Image.FORMAT_RGBA8)
 	var selected_image := Image.create(SIZE.x, SIZE.y, false, Image.FORMAT_RGBA8)
@@ -96,11 +104,8 @@ static func _render_layers(city: CityState, point: Vector2i, palette: Sc2Palette
 
 		if found.has_area():
 			site = found
-	var reward := ExpandedRules.at(city, point)
 	if reward >= 0:
-		var records := ExpandedRules.data(city)
-		site = Rect2i(BinaryData.read_u32_be(records, 36 + reward * 16),
-			BinaryData.read_u32_be(records, 40 + reward * 16), ExpandedRules.AREAS[reward], ExpandedRules.AREAS[reward])
+		site = parcel
 
 	var first := (point - Vector2i.ONE * RADIUS).max(Vector2i.ZERO)
 	var last := (point + Vector2i.ONE * RADIUS).min(Vector2i.ONE * (city.map_size - 1))
@@ -164,7 +169,7 @@ static func frame_selection(image: Image, selected: Rect2i, factor := 1) -> Imag
 
 
 static func zoom_for_tile(tile_id: int) -> float:
-	if tile_id >= 256 and tile_id < 264:
+	if tile_id >= 256 and tile_id < 256 + ExpandedRules.NAMES.size():
 		return minf(3.0, 10.0 / ExpandedRules.AREAS[tile_id - 256])
 	if tile_id >= BuildingTileIds.PLYMOUTH_ARCOLOGY and tile_id <= BuildingTileIds.LAUNCH_ARCOLOGY:
 		return 2.0

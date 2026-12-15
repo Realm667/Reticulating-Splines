@@ -363,6 +363,7 @@ func locate(group: int, tool: int) -> Dictionary:
 	var width := 6 if group == G.PORTS else ToolCatalog.tool(group, tool).area
 	if group == G.WATER and tool == CityToolIds.Water.PUMP:
 		width = 3
+	var extent := BuildingSites.footprint(Vector2i.ZERO, width).size
 	var count := city.buildings.size()
 	var needs_water := group == G.REWARDS and shore_project(group, tool)
 	var key := group * 256 + tool
@@ -373,7 +374,7 @@ func locate(group: int, tool: int) -> Dictionary:
 	if plan.has("site_buy"):
 		var site: Vector2i = ai.point(clampi(int(plan.site_buy), 0, count - 1))
 		plan.erase("site_buy")
-		if ai.clear_site(site, width, width) and live_edge(site, width, needs_water) and (group != G.PORTS or ai.Access.new(ai).accessible(site, width)):
+		if ai.clear_site(site, width, extent.y) and live_edge(site, width, needs_water, extent.y) and (group != G.PORTS or ai.Access.new(ai).accessible(site, width)):
 			return place(group, tool, site, width)
 	var cursor := clampi(int(plan.get("site_scan", 0)), 0, count)
 	var reserved := Rect2i()
@@ -429,12 +430,12 @@ func locate(group: int, tool: int) -> Dictionary:
 			if j < 0 or city.buildings[j] >= B.POWER_LINE_FIRST or (city.zones[j] & 15):
 				continue
 			var along := Vector2i(absi(direction.y), absi(direction.x))
-			for shift in width:
-				var p := near + direction.min(Vector2i.ZERO) * (width - 1) - along * shift
+			for shift in (extent.y if direction.x else width):
+				var p := near + direction.min(Vector2i.ZERO) * (extent - Vector2i.ONE) - along * shift
 				if seen.has(p):
 					continue
 				seen[p] = true
-				if reserved.has_area() and reserved.intersects(Rect2i(p, Vector2i.ONE * width)):
+				if reserved.has_area() and reserved.intersects(Rect2i(p, extent)):
 					continue
 				if width == 4 and group == G.REWARDS and tool < ExpandedRules.FIRST_TOOL and ExpandedRules.enabled(city.document) and not plan.has("expo"):
 					if ai.clear_site(p, 6, 6) and live_edge(p, 6) and city.population() < 4000000:
@@ -444,17 +445,17 @@ func locate(group: int, tool: int) -> Dictionary:
 						level_site = best
 						quality = -1000000
 						continue
-				if not ai.clear_site(p, width, width):
-					if separate and not relax and urban.incompatible(city, Rect2i(p, Vector2i.ONE * width), utility):
+				if not ai.clear_site(p, width, extent.y):
+					if separate and not relax and urban.incompatible(city, Rect2i(p, extent), utility):
 						continue
-					if ai.clear_site(p, width, width, true):
+					if ai.clear_site(p, width, extent.y, true):
 						# Rotate which of the uneven parcels gets the full
 						# terrain preview. Never stick to the first cliff.
 						if slope_sites <= turn or level_site.x < 0:
 							level_site = p
 							link = source
 						slope_sites += 1
-					elif retry and ai.clear_site(p, width, width, true, true):
+					elif retry and ai.clear_site(p, width, extent.y, true, true):
 						if options <= turn or coast.x < 0:
 							coast = p
 							bank = source
@@ -467,7 +468,7 @@ func locate(group: int, tool: int) -> Dictionary:
 				if group == G.PORTS and not ai.Access.new(ai).accessible(p, width):
 					continue
 				var score := suitability(p, width, group, tool)
-				if separate and urban.incompatible(city, Rect2i(p, Vector2i.ONE * width), utility):
+				if separate and urban.incompatible(city, Rect2i(p, extent), utility):
 					if not relax:
 						continue
 					score -= ai.Urban.CROWDED
@@ -497,7 +498,7 @@ func locate(group: int, tool: int) -> Dictionary:
 		if group in [G.SERVICES, G.EDUCATION] or plan.get("dense_kind", -1) != key or not allow_group and urban.pressure(level_site, width, group, tool) >= 3 * ai.Urban.CROWDED:
 			level_site = Vector2i(-1, -1)
 	if level_site.x >= 0 and (group != G.PORTS or ai.Access.new(ai).accessible(level_site, width)) and ai.day >= int(plan.get("grade_after", 0)):
-		var grade: Dictionary = ai.grade(level_site, width, link, width)
+		var grade: Dictionary = ai.grade(level_site, extent.y, link, width)
 		if not grade.is_empty():
 			if grade.get("kind") == "build":
 				plan.site_buy = ai.tile(level_site)
@@ -534,11 +535,12 @@ func locate(group: int, tool: int) -> Dictionary:
 	return {}
 
 
-func live_edge(p: Vector2i, width: int, wet := false) -> bool:
+func live_edge(p: Vector2i, width: int, wet := false, height := 0) -> bool:
+	var extent := Vector2i(width, height if height > 0 else width)
 	for side in RegionRules.DIRECTIONS:
 		var along := Vector2i(absi(side.y), absi(side.x))
-		for step in width:
-			var q: Vector2i = p + side + side.max(Vector2i.ZERO) * (width - 1) + along * step
+		for step in (extent.y if side.x else width):
+			var q: Vector2i = p + side + side.max(Vector2i.ZERO) * (extent - Vector2i.ONE) + along * step
 			if city.is_powered(q.x, q.y) and (not wet or city.tile_flags[ai.tile(q)] & Sc2TileFlags.WATERED):
 				return true
 	return false
@@ -609,7 +611,7 @@ func place(group: int, tool: int, p: Vector2i, width: int) -> Dictionary:
 	if group == G.PORTS:
 		action = ai.build(group, tool, p, p + Vector2i.ONE * (width - 1))
 	else:
-		var pointer := p + Vector2i.ONE * ((width - 1) / 2)
+		var pointer := p - BuildingSites.footprint(Vector2i.ZERO, width).position
 		if not BuildingSites.preview_valid(city, group, tool, pointer):
 			if ExpandedRules.is_reward_tool(group, tool):
 				return clear_reward(p, width, pointer, tool)
@@ -639,8 +641,9 @@ func place(group: int, tool: int, p: Vector2i, width: int) -> Dictionary:
 # Clear only vegetation and debris after simulating the actual tool.
 func clear_reward(p: Vector2i, width: int, pointer: Vector2i, tool: int) -> Dictionary:
 	var path: Array[Vector2i] = []
+	var extent := BuildingSites.footprint(pointer, width).size
 	for x in range(p.x, p.x + width):
-		for y in range(p.y, p.y + width):
+		for y in range(p.y, p.y + extent.y):
 			var id := city.building_id(x, y)
 			if id == B.RADIOACTIVE_WASTE or id >= B.SMALL_PARK:
 				return {}
@@ -652,7 +655,7 @@ func clear_reward(p: Vector2i, width: int, pointer: Vector2i, tool: int) -> Dict
 	var test := DemolishCommand.apply_path(copy, G.BULLDOZER, 0, path, SimRandom.new(1))
 	if not test.ok or not BuildingSites.preview_valid(copy, G.REWARDS, tool, pointer):
 		return {}
-	if ai.owner and not ai.acquire(p, Vector2i.ONE * width, test.cost + ToolCatalog.tool(G.REWARDS, tool).cost):
+	if ai.owner and not ai.acquire(p, extent, test.cost + ToolCatalog.tool(G.REWARDS, tool).cost):
 		return {}
 	plan.site_buy = ai.tile(p)
 	if ai.owner and not ai.purchase.is_empty():

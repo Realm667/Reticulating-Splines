@@ -204,14 +204,19 @@ fn city(d: &VarDictionary) -> Result<City, String> {
     let records = ints(d, "expanded");
     for record in records.chunks_exact(4) {
         let (kind, x, y, area) = (record[0], record[1], record[2], record[3]);
-        if !(0..8).contains(&kind) || !(3..=6).contains(&area) || x < 0 || y < 0 || x + area > c.edge || y + area > c.edge {
+        let height = match (kind, area) {
+            (8, 8 | 12) => 20 - area,
+            (0..=7, 3..=6) => area,
+            _ => return Err("Invalid Expanded footprint".into()),
+        };
+        if x < 0 || y < 0 || x > c.edge - area || y > c.edge - height {
             return Err("Invalid Expanded footprint".into());
         }
         for dx in 0..area {
-            for dy in 0..area {
+            for dy in 0..height {
                 c.expanded.insert(
                     ((x + dx) * c.edge + y + dy) as usize,
-                    [kind, area, i32::from(dx == 0 && dy == area - 1)],
+                    [kind, area, i32::from(dx == 0 && dy == height - 1)],
                 );
             }
         }

@@ -116,8 +116,8 @@ func _run() -> void:
 	city.set_funds(1000000)
 	city.document.set_misc_u32(Sc2MiscLayout.NORMAL_POPULATION, 4000000)
 	NativeSimulationBridge.run("expanded.unlock", city, null, null, null)
-	for kind in 8:
-		var point := Vector2i(6 + kind * 6, 12)
+	for kind in ExpandedRules.NAMES.size():
+		var point := Vector2i(24, 32) if kind == ExpandedRules.MALL else Vector2i(6 + kind * 6, 12)
 		app.current_tool.select_tool_group(5)
 		app.current_tool.select_subtool(9 + kind)
 		assert(not NetworkCommand.supports_tool(5, 9 + kind), "Rewards cannot alias road slots")
@@ -139,13 +139,21 @@ func _run() -> void:
 	assert(ExpandedRules.at(world.city, Vector2i(20, 20)) == 7)
 	request.revision = world.revision
 	assert(not world.command("exp-fixture", request).ok, "Host enforces uniqueness")
+	request.tool = 17
+	request.start = [40, 40]
+	request.finish = [40, 40]
+	request.path = [[40, 40]]
+	assert(world.command("mall-fixture", request).ok, "Host accepts Supermall")
+	assert(ExpandedRules.at(world.city, Vector2i(46, 44)) == ExpandedRules.MALL)
+	request.revision = world.revision
+	assert(not world.command("mall-fixture", request).ok, "Host rejects second Supermall")
 	app.regions.pending_edge = 2
 	assert(app.regions.found_region(), "Expanded can found a region")
 	assert(ExpandedRules.enabled(app.regions.campaign.template), "New regional cities inherit Expanded")
 	await _purchased_city_rename(app)
 	app.queue_free()
 	await process_frame
-	print("PASS: founding options, legacy/SC2X conversion, eight UI tools, query and multiplayer authority")
+	print("PASS: founding options, legacy/SC2X conversion, nine UI tools, query and multiplayer authority")
 	quit()
 
 

@@ -41445,8 +41445,8 @@ msgid "Switch to Expanded"
 msgstr "Passa a Expanded"
 
 #. EXP supplementary translation; AI-assisted from English feature source.
-msgid "Expanded adds regions, eight metropolis rewards and building upgrades. This city cannot return to Classic. Save a separate SC2X copy to keep your Classic city."
-msgstr "Expanded aggiunge regioni, otto premi metropolitani e potenziamenti degli edifici. Questa città non potrà tornare a Classic. Salva una copia SC2X separata per conservare la città Classic."
+msgid "Expanded adds regions, nine metropolis rewards and building upgrades. This city cannot return to Classic. Save a separate SC2X copy to keep your Classic city."
+msgstr "Expanded aggiunge regioni, nove premi metropolitani e potenziamenti degli edifici. Questa città non potrà tornare a Classic. Salva una copia SC2X separata per conservare la città Classic."
 
 #. EXP supplementary translation; AI-assisted from English feature source.
 msgid "Expanded rules enabled."
@@ -41709,13 +41709,13 @@ msgstr "Consulta gli ultimi dieci anni completati della città: popolazione, fin
 
 #. Supplementary Expanded founding dialog text; translated from the English source.
 #: src/ui/startup/new_city_terrain_dialog.tscn
-msgid "Eight metropolis rewards"
-msgstr "Otto premi metropolitani"
+msgid "Nine metropolis rewards"
+msgstr "Nove premi metropolitani"
 
 #. Supplementary Expanded founding dialog text; translated from the English source.
 #: src/ui/startup/new_city_terrain_dialog.tscn
-msgid "Eight unique buildings unlock as your population record rises from 150,000 to 4 million residents, including the National Museum, Opera House and World Exhibition Grounds. They provide benefits when powered and have upkeep costs."
-msgstr "Otto edifici unici si sbloccano quando il record di popolazione sale da 150.000 a 4 milioni di abitanti, tra cui Museo nazionale, Teatro dell’opera e Area dell’Esposizione universale. Offrono benefici se alimentati e hanno costi di manutenzione."
+msgid "Nine unique buildings unlock as your population record rises from 150,000 to 4 million residents, including the National Museum, Opera House and World Exhibition Grounds. They provide benefits when powered and have upkeep costs."
+msgstr "Nove edifici unici si sbloccano quando il record di popolazione sale da 150.000 a 4 milioni di abitanti, tra cui Museo nazionale, Teatro dell’opera e Area dell’Esposizione universale. Offrono benefici se alimentati e hanno costi di manutenzione."
 
 #. Supplementary Expanded founding dialog text; translated from the English source.
 #: src/ui/startup/new_city_terrain_dialog.tscn
@@ -43218,3 +43218,11 @@ msgstr "Attivazione dei pacchetti importati…"
 #. First-launch setup.
 msgid "Change"
 msgstr "Cambia"
+
+#. Expanded metropolis reward. Original Mall of America artwork by Wren Weburg.
+msgid "Supermall"
+msgstr "Megacentro commerciale"
+
+#. Expanded Supermall effect and site requirements.
+msgid "Raises commercial land value by up to 20 within 24 tiles. Requires 12 × 8 clear tiles."
+msgstr "Aumenta fino a 20 punti il valore dei terreni commerciali entro 24 caselle. Richiede 12 × 8 caselle libere."

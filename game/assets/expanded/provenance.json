@@ -1,5 +1,5 @@
 {
-  "content": "Eight original Reticulating Splines metropolis rewards, shared by RS and SC2K tilesets",
+  "content": "Eight original Reticulating Splines rewards and Wren Weburg’s Supermall, shared by RS and SC2K tilesets",
   "authoring": "GFX workflow, AI-assisted artwork and native palette/lighting refinement; integration by EXP",
   "delivery_date": "2026-11-09",
   "source_delivery": "exp-glass-lighting-20261108, with approved opera variant D from exp-opera-d-final-20261109",
@@ -70,6 +70,18 @@
     {
       "path": "weltausstellung.png",
       "sha256": "c1f7dfee9486639fd5af676e53f8ca3b18839f1e2c5e80880f3eb3b080a49b84"
+    },
+    {
+      "path": "supermall.png",
+      "sha256": "05599bbf1a940b77f6105cdb5b9a0eaf92690511610760fdfc71c42a9ab1eb86"
+    },
+    {
+      "path": "supermall-light.png",
+      "sha256": "9d7c84d187e9dca43835e5f595bfbeab4b368f79308c584d4295aabfdaa22cdf"
+    },
+    {
+      "path": "supermall.json",
+      "sha256": "a02790f2a7a95858c17ee84dc1dc502188f80909b890776576f13efbfb420cd6"
     }
   ],
   "opera_revision": "Variant D and its soft facade/dome brightmap approved by Daniel on 2026-11-09.",
@@ -77,5 +89,10 @@
     "date": "2026-11-13",
     "reason": "Prevent accidental color cycling on the eight metropolis rewards",
     "method": "Replace only reserved-cycle indices with the closest static palette RGB (weighted squared distance R:2 G:4 B:3); preserve transparent indices, dimensions and all other indices."
+  },
+  "supermall": {
+    "credit": "Mall of America, original SCURK artwork by Wren Weburg",
+    "permission": "Written permission dated 2026-12-14 for Reticulating Splines with attribution. No separate license granted.",
+    "source": "moa_win.mif, sprites 1201–1206, arranged per moa_read.txt. Static palette conversion and custom emission mask for Reticulating Splines."
   }
 }

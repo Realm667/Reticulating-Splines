@@ -151,7 +151,7 @@ pub fn run(request: &VarDictionary) -> VarDictionary {
     let budget = super::budgets::get(convert::int(request, "budget", 0));
     let tool = super::tool_ops::is_tool(&op);
     let protected: Vec<(usize, u8, u8, i64, u8)> = if tool && op != "tool.demolish" {
-        (0..8)
+        (0..sc2k_sim::sim::expanded::COUNT)
             .filter_map(|kind| sc2k_sim::sim::expanded::site(&city, kind))
             .flat_map(|s| sc2k_sim::sim::expanded::indices(&city, s))
             .map(|i| {

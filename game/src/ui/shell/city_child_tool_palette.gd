@@ -82,7 +82,10 @@ func show_tool_group(
 	var button_group := ButtonGroup.new()
 	var first_available_subtool := -1
 
-	for subtool_index in group.tools.size():
+	for slot in group.tools.size():
+		var subtool_index: int = slot
+		if ExpandedRules.is_reward_tool(group_index, slot):
+			subtool_index = ExpandedRules.FIRST_TOOL + ExpandedRules.ORDER[slot - ExpandedRules.FIRST_TOOL]
 		if ExpandedRules.is_reward_tool(group_index, subtool_index) and (city == null or not ExpandedRules.enabled(city.document)):
 			continue
 		if not free_landscape and LandscapeEditorCommand.supports_tool(
@@ -211,7 +214,8 @@ func tool_button_tooltip(
 		lines.append(tr("Cost: %s") % price)
 
 	if int(tool.area) > 0:
-		lines.append(tr("Footprint: %d x %d tiles") % [tool.area, tool.area])
+		var height: int = 8 if tool.id == "supermall" else tool.area
+		lines.append(tr("Footprint: %d x %d tiles") % [tool.area, height])
 
 	if group_index == CityToolIds.Group.POWER and subtool_index >= CityToolIds.Power.COAL:
 		var details := Tools.power_plant_details(subtool_index)

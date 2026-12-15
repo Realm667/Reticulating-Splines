@@ -108,6 +108,11 @@ https://wiki.sc2kfix.net/
 Function and structure research.
 https://creativecommons.org/licenses/by-sa/4.0/
 
+SUPERMALL
+
+Mall of America — Original SCURK artwork by Wren Weburg.
+Used with permission in Reticulating Splines.
+
 ORIGINAL GAME
 
 """ + (

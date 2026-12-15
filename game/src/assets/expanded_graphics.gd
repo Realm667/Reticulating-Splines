@@ -12,7 +12,7 @@ static var _lights: Dictionary[int, Image] = {}
 static func _prepare() -> void:
 	if not _entries.is_empty():
 		return
-	for kind in 8:
+	for kind in ExpandedRules.NAMES.size():
 		var source: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROOT + ExpandedRules.SLUGS[kind] + ".json"))
 		var light := (load(ROOT + ExpandedRules.SLUGS[kind] + "-light.png") as Texture2D).get_image()
 		for view in 3:
