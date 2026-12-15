@@ -6,7 +6,6 @@ const SpriteArchive = preload("res://src/assets/sc2_sprite_archive.gd")
 const SettingsStore = preload("res://src/ui/settings/app_settings_store.gd")
 const Random = preload("res://src/simulation/random/sim_random.gd")
 const CityAudio = preload("res://src/audio/city_audio_controller.gd")
-const DebugOverlayView = preload("res://src/debug/debug_overlay.tscn")
 const PACK_NAMES := { "graphics": "Graphics", "sound": "Sound", "music": "Music", "data": "Game data" }
 
 var app: CityApplication
@@ -123,7 +122,9 @@ func initialize_runtime(first_start := false) -> void:
 	app.add_child(app.desktop_presentation)
 
 	app.desktop_presentation.set_graphics(original_assets.desktop_graphics)
-	app.debug_overlay = DebugOverlayView.instantiate()
+	# The record table also depends on application types while its scene is loading.
+	var overlay := load("res://src/debug/debug_overlay.tscn") as PackedScene
+	app.debug_overlay = overlay.instantiate()
 	app.debug_overlay.setup(app)
 	app.add_child(app.debug_overlay)
 
