@@ -23,8 +23,6 @@ func _ready() -> void:
 	tabs = row()
 	headline = label("", "SectionHeading")
 	headline.custom_minimum_size.x = 0
-	headline.add_theme_font_override("font", NewspaperFonts.headline())
-	headline.add_theme_font_size_override("font_size", 23)
 	list = ScrollContainer.new()
 	list.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	list.size_flags_vertical = Control.SIZE_EXPAND_FILL

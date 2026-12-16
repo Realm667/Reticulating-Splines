@@ -253,8 +253,8 @@ impl Builder {
             if anchor != 0 {
                 // Four standard 2x2 sites cover a 4x4 parcel. The original set ends at 3x3.
                 let (sprite, width) = match (kind, area) {
-                    (32, 4) => (c.base() + 166, 2),
-                    (32, 3) => (c.base() + 194, 3),
+                    (32, 4) => (self.landmark_site(x, y, 2), 2),
+                    (32, 3) => (self.landmark_site(x, y, 3), 3),
                     _ => (4500000 + c.view * 500 + kind, area),
                 };
                 let baseline = flat - self.city.object(i) * c.step() + (width - 1) * c.hh();

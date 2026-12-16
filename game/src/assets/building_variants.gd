@@ -83,7 +83,9 @@ func prepare_families(large: Sc2SpriteArchive, small: Sc2SpriteArchive, options:
 	for pack: Dictionary in packs:
 		pack.families.clear()
 		for building in range(13,256):
-			if category(building) < 0 or not options.categories.has(category(building)):
+			# The landmark renderer uses the rewards mix for temporary construction sprites.
+			var group := 8 if building in [166, 167, 168, 169, 194, 195] else category(building)
+			if group < 0 or not options.categories.has(group):
 				continue
 			var family := []
 			for view in 3:

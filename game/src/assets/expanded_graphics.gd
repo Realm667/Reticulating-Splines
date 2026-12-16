@@ -90,6 +90,31 @@ static func landmark_texture(i: int, ghost := false, flipped := false) -> Textur
 	return _textures[key]
 
 
+# Two directional light maps share the exact sprite silhouette, including cutouts.
+# Reuse them across all seven days. The roof and the side facing a burst catch most light.
+static func landmark_reflection(i: int, flipped: bool, right: bool) -> Texture2D:
+	_prepare()
+	var key := Vector3i(i, 2 + int(right), int(flipped))
+	if not _textures.has(key):
+		var image: Image = _portraits[i].duplicate()
+		if flipped:
+			image.flip_x()
+		var w := image.get_width()
+		var h := image.get_height()
+		for y in h:
+			var height := 1.0 - float(y) / h
+			for x in w:
+				var c := image.get_pixel(x, y)
+				if c.a == 0:
+					continue
+				var side := smoothstep(0.39, 0.61, float(x) / w)
+				var exposure := (0.25 + 0.75 * height) * (0.28 + 0.72 * (side if right else 1.0 - side))
+				var light := 0.55 + 0.45 * sqrt(c.get_luminance())
+				image.set_pixel(x, y, Color(light, light, light, exposure * c.a))
+		_textures[key] = ImageTexture.create_from_image(image)
+	return _textures[key]
+
+
 static func apply(archive: Sc2SpriteArchive) -> void:
 	if archive == null:
 		return

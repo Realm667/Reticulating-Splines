@@ -24,12 +24,25 @@ func _run() -> void:
 	var engine := SimulationEngine.new(city)
 	engine.refresh_city_status()
 	var design := 0
-	while design < LandmarkRules.COUNT and not LandmarkRules.available(ExpandedRules.data(city), design):
+	while design < LandmarkRules.COUNT and (LandmarkRules.width(design) != 4 or not LandmarkRules.available(ExpandedRules.data(city), design)):
 		design += 1
 	assert(design < LandmarkRules.COUNT)
 	var landmark := BuildingCommand.apply(city, 5, 18 + design, Vector2i(32, 48), SimLfsrRandom.new(1), SimRandom.new(1))
 	assert(landmark.ok, landmark.error)
 	cells.append_array(landmark.tile_indices)
+	var original := FixtureGraphics.pack()
+	var rs := GraphicsPack.load_root("res://../packs/standalone-graphics/graphics")
+	assert(rs.error.is_empty(), rs.error)
+	var mixer := BuildingVariants.new()
+	mixer.packs = [{"large": rs.large_sprites, "small": rs.small_medium_sprites, "weight": 50, "families": {}}]
+	var options := BuildingVariants.normalize({"enabled": true, "categories": [8]})
+	mixer.prepare_families(original.large_sprites, original.small_medium_sprites, options)
+	var mixed := mixer.apply_to(original.large_sprites, options)
+	_check_site(city, design, rs.large_sprites, 0)
+	_check_site(city, design, original.large_sprites, 0)
+	for turn in 4:
+		_check_site(city, design, mixed, 2)
+		assert(CityRotationCommand.apply(city, false).ok)
 	var finish: int = city.age_in_days() + LandmarkRules.YEARS[design] * 300
 	city.set_age_in_days(finish)
 	engine.refresh_city_status()
@@ -39,9 +52,6 @@ func _run() -> void:
 	for index in cells:
 		city.tile_flags[index] |= Sc2TileFlags.POWERED
 	city.document.find_chunk("XBIT").set_decoded_payload(city.tile_flags)
-	var original := FixtureGraphics.pack()
-	var rs := GraphicsPack.load_root("res://../packs/standalone-graphics/graphics")
-	assert(rs.error.is_empty(), rs.error)
 	for pack in [original, rs]:
 		for view in 3:
 			var archive: Sc2SpriteArchive = pack.large_sprites if view == 2 else pack.small_medium_sprites
@@ -67,6 +77,25 @@ func _run() -> void:
 		assert(CityRotationCommand.apply(city, false).ok)
 	print("PASS: all nine reward GPU quads, day/night/power, RS/SC2K and three views")
 	quit()
+
+
+func _check_site(city: CityState, design: int, archive: Sc2SpriteArchive, expected_rs: int) -> void:
+	ExpandedGraphics.apply(archive)
+	var context := CityGpuBuildContext.new()
+	assert(context.prepare(city, Sc2Palette.index_encoding(), archive, 2).is_empty())
+	var origin := LandmarkRules.site(ExpandedRules.data(city), design).position
+	var tiles: Array[int] = []
+	var alternatives := 0
+	for delta: Vector2i in [Vector2i(0, 1), Vector2i(0, 3), Vector2i(2, 1), Vector2i(2, 3)]:
+		var p := origin + delta
+		var records: PackedInt64Array = context.builder.tile_draws(PackedInt32Array([p.x, p.y])).records
+		for at in range(0, records.size(), CityGpuBuildContext.RECORD_SIZE):
+			var id := records[at + 5]
+			if id % 500 in [166, 167, 168, 169]:
+				tiles.append(id % 500)
+				alternatives += int(id >= BuildingVariants.FIRST)
+	tiles.sort()
+	assert(tiles == [166, 167, 168, 169] and alternatives == expected_rs, str([tiles, alternatives]))
 
 
 func _check(city: CityState, palette: Sc2Palette, archive: Sc2SpriteArchive, context: CityGpuBuildContext,

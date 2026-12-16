@@ -81,17 +81,21 @@ pub struct Variants {
 }
 
 impl Builder {
-    fn variant_hash(&self, x: i32, y: i32, id: i32, area: i32) -> u32 {
+    fn parcel_center(&self, x: i32, y: i32, area: i32) -> (i32, i32) {
         // Each rotation uses another corner of a multi-cell footprint. Undo the
         // rotation of its center, in doubled coordinates to avoid rounding.
         let (x, y) = (2 * x + area - 1, 2 * y - area + 1);
         let last = 2 * (self.city.edge - 1);
-        let (x, y) = match self.city.rotation {
+        match self.city.rotation {
             1 => (last - y, x),
             2 => (last - x, last - y),
             3 => (y, last - x),
             _ => (x, y),
-        };
+        }
+    }
+
+    fn variant_hash(&self, x: i32, y: i32, id: i32, area: i32) -> u32 {
+        let (x, y) = self.parcel_center(x, y, area);
         let mut hash = (x as u32).wrapping_mul(374_761_393)
             ^ (y as u32).wrapping_mul(668_265_263)
             ^ ((id % 500) as u32).wrapping_mul(2_246_822_519)
@@ -118,7 +122,35 @@ impl Builder {
         })
     }
 
+    /// Every other cell toggles one bit. This gives each quadrant of a 4x4
+    /// landmark a distinct site, stable across rotation, zoom and chunk seams.
+    pub(super) fn landmark_site(&self, x: i32, y: i32, width: i32) -> i32 {
+        let (cx, cy) = self.parcel_center(x, y, width);
+        let (tile, rank) = if width == 2 {
+            let slot = ((cx >> 2) & 1) | ((cy >> 1) & 2);
+            // Interleave the two sources diagonally for an even mix.
+            (166 + slot, [0, 2, 3, 1][slot as usize])
+        } else {
+            let hash = self.variant_hash(x, y, 194, width);
+            (194 + (hash & 1) as i32, (hash >> 1) & 3)
+        };
+        let id = self.config.base() + tile;
+        let variants = &self.sprites.variants;
+        let Some(&(alternate, weight)) = variants.choices.get(&id).and_then(|v| v.first()) else {
+            return id;
+        };
+        if (2 * rank + 1) * (weight + variants.original_weight) < 8 * weight {
+            alternate
+        } else {
+            id
+        }
+    }
+
     pub(super) fn building_variant(&self, x: i32, y: i32, id: i32) -> i32 {
+        // Ordinary zone construction keeps its selected graphics source.
+        if matches!(id % 500, 166..=169 | 194..=195) {
+            return id;
+        }
         let variants = &self.sprites.variants;
         let Some(choices) = variants.choices.get(&id) else { return id };
         let Some(image) = self.sprites.images.get(&(id as u64 * 2)) else {
