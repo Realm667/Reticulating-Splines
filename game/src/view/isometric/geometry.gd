@@ -51,13 +51,18 @@ static func dirty_screen_rect(
 # return the largest sprite width and height in the archive
 # callers reuse this limit for every tile bounds query in one pass
 # returns zero when the archive is missing
-static func maximum_sprite_size(sprites: Sc2SpriteArchive) -> Vector2i:
+static func maximum_sprite_size(sprites: Sc2SpriteArchive, include_expanded := true) -> Vector2i:
 	var result := Vector2i.ZERO
 
 	if sprites == null:
 		return result
 
 	for entry in sprites.entries:
+		if not include_expanded and entry.sprite_id >= ExpandedRules.FIRST_SPRITE:
+			var offset: int = entry.sprite_id - ExpandedRules.FIRST_SPRITE
+			# ExpandedGraphics registers one block per zoom level.
+			if offset < 3 * 500 and offset % 500 < LandmarkRules.FIRST + LandmarkRules.COUNT:
+				continue
 		var padding: Vector3i = sprites.visual_registration.get(entry.sprite_id, Vector3i.ZERO)
 		# The conservative lower bound uses one quarter of this width.
 		result.x = maxi(result.x, entry.width + 4 * padding.z)

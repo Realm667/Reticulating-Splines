@@ -288,7 +288,9 @@ static func changed_source_rects(city: CityState, old_payloads: Dictionary, spri
 		"view": PackedInt32Array([configuration.tile_width, configuration.tile_height, configuration.half_width,
 			configuration.half_height, configuration.altitude_step, configuration.side_margin, configuration.top_margin]),
 		"output": IsometricRenderer.output_size_for_view(view_size, city.map_size),
-		"sprite_limit": IsometricRenderer.maximum_sprite_size(sprites),
+		# Both snapshots have the same expansion records here. Classic edits
+		# cannot affect the large reward sprites in the shared archive.
+		"sprite_limit": IsometricGeometry.maximum_sprite_size(sprites, after.has("XEXP")),
 		"building_sprites": building_sprites,
 		"object_overrides": city.object_altitude_overrides,
 		"before": before,
