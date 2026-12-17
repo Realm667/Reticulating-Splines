@@ -604,6 +604,7 @@ func _check_weather_layer() -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(viewport)
 	var app := CityApplication.new()
+	app.document_state.city = load("res://tests/city_life_test.gd").fixture()
 	var map := CityMapControl.new()
 	map.size = Vector2(viewport.size)
 	app.map_view = map
