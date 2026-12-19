@@ -32,24 +32,26 @@ var _discard_render := false
 var artwork_windows: Dictionary[int, ArtworkWindow] = {}
 var presentation: MainMenuPresentation
 var visual_options := VisualEnhancementOptions.normalize({})
-var launch_conditions: Dictionary
+var menu_conditions: Dictionary
+var _atmosphere_random := RandomNumberGenerator.new()
 
 
 func _init() -> void:
-	var random := RandomNumberGenerator.new()
-	random.randomize()
-	launch_conditions = random_conditions(random)
+	_atmosphere_random.randomize()
 
 
 static func random_conditions(random: RandomNumberGenerator) -> Dictionary:
 	var season := random.randi_range(0, 3)
-	var weather := [CityVisualWeather.Kind.SUNNY, CityVisualWeather.Kind.LIGHT_RAIN,
-		CityVisualWeather.Kind.HEAVY_RAIN, CityVisualWeather.Kind.RAIN_STORM, CityVisualWeather.Kind.DRY_STORM]
-	if season == 3:
-		weather.append_array([CityVisualWeather.Kind.LIGHT_SNOW, CityVisualWeather.Kind.HEAVY_SNOW])
-	return {"day_mode": 1, "day_hour": random.randf_range(0.0, 23.99),
+	var hour := random.randf_range(8.0, 17.0) if random.randf() < 0.5 else random.randf_range(0.0, 23.99)
+	var weather := CityVisualWeather.Kind.SUNNY
+	if random.randf() >= 0.5:
+		var weather_choices := [CityVisualWeather.Kind.LIGHT_SNOW, CityVisualWeather.Kind.HEAVY_SNOW] if season == 3 else [
+			CityVisualWeather.Kind.LIGHT_RAIN, CityVisualWeather.Kind.HEAVY_RAIN,
+			CityVisualWeather.Kind.RAIN_STORM, CityVisualWeather.Kind.DRY_STORM]
+		weather = weather_choices[random.randi_range(0, weather_choices.size() - 1)]
+	return {"day_mode": 1, "day_hour": hour,
 		"season_mode": 2, "season_fixed": season,
-		"weather_mode": 2, "weather_fixed": weather[random.randi_range(0, weather.size() - 1)]}
+		"weather_mode": 2, "weather_fixed": weather}
 
 
 func _ready() -> void:
@@ -144,8 +146,8 @@ func _exit_tree() -> void:
 
 
 func configure(reference_root: String, palette: Sc2Palette, sprites: Sc2SpriteArchive, options: Dictionary = {}) -> void:
-	set_visual_options(options)
 	if demo_city != null:
+		set_visual_options(options)
 		if static_image == null and render_thread == null:
 			_start_render()
 
@@ -181,6 +183,8 @@ func configure(reference_root: String, palette: Sc2Palette, sprites: Sc2SpriteAr
 	if demo_city == null:
 		return
 
+	menu_conditions = random_conditions(_atmosphere_random)
+	set_visual_options(options)
 	city_name_label.text = demo_city.city_name()
 	demo_palette = palette
 	demo_sprites = sprites
@@ -369,9 +373,8 @@ func _refresh_palette() -> void:
 
 func set_visual_options(options: Dictionary) -> void:
 	visual_options = VisualEnhancementOptions.normalize(options)
-	# Keep one menu atmosphere for this launch, including menu re-entry and asset
-	# reloads. Only this private copy overrides the player's time/weather sources.
-	visual_options.merge(launch_conditions, true)
+	# Keep the current menu scene stable while updating its visual settings.
+	visual_options.merge(menu_conditions, true)
 	if presentation != null:
 		presentation.set_options(visual_options)
 

@@ -21,10 +21,11 @@ func _run() -> void:
 	file.close()
 
 	var background := MainMenuCityBackground.new()
-	var launch := background.launch_conditions.duplicate()
+	background._atmosphere_random.seed = 20261007
 	root.add_child(background)
 	background.configure(folder, palette, sprites)
-	_check_menu_conditions(background, launch)
+	var first_conditions := background.menu_conditions.duplicate()
+	_check_menu_conditions(background, first_conditions)
 	assert(background.demo_city != null and background.source_path.ends_with("MENU.SC2"))
 	await _drain(background)
 	assert(background.static_image != null and background.demo_texture != null)
@@ -54,7 +55,8 @@ func _run() -> void:
 
 	background.configure(folder, palette, sprites)
 	background.show()
-	_check_menu_conditions(background, launch)
+	assert(background.menu_conditions != first_conditions, "Reopening the menu must choose a new atmosphere")
+	_check_menu_conditions(background, background.menu_conditions)
 	assert(background.demo_city != null and background.demo_sprites == sprites)
 	await _drain(background)
 	assert(background.static_image.get_data() == expected, "Reopened menu must draw a newly loaded city")
@@ -113,9 +115,10 @@ func _check_options(background: MainMenuCityBackground) -> void:
 		"water_reflections": 0, "water_waves_enabled": false, "water_topography": false, "water_depth_enabled": false,
 		"life_cars_enabled": false, "life_people_enabled": false, "brightmaps": false})
 	var saved_options := options.duplicate()
+	var menu_conditions := background.menu_conditions.duplicate()
 	background.set_visual_options(options)
 	assert(options == saved_options, "Menu randomness must not overwrite player preferences")
-	_check_menu_conditions(background, background.launch_conditions)
+	_check_menu_conditions(background, menu_conditions)
 	assert(not app.preferences.visual_enhancements.weather_enabled and not app.preferences.visual_enhancements.brightmaps)
 	# Exercise the shared renderer at known conditions independently of the menu's
 	# random launch selection, so the native pixel checks remain deterministic.
@@ -176,11 +179,11 @@ func _check_options(background: MainMenuCityBackground) -> void:
 	assert([engine.random.state, engine.lfsr_random.state, engine.game_random.state] == random_before)
 	assert(FileAccess.get_file_as_bytes(background.source_path) == source)
 	background.set_visual_options(VisualEnhancementOptions.normalize({}))
-	_check_menu_conditions(background, background.launch_conditions)
+	_check_menu_conditions(background, menu_conditions)
 
 
 func _check_menu_conditions(background: MainMenuCityBackground, expected: Dictionary) -> void:
-	assert(background.launch_conditions == expected, "Menu re-entry must keep this launch's conditions")
+	assert(background.menu_conditions == expected, "An open menu must keep its atmosphere when settings change")
 	for key: String in expected:
 		assert(background.visual_options[key] == expected[key])
 		assert(background.presentation.app.preferences.visual_enhancements[key] == expected[key])
@@ -192,18 +195,26 @@ func _check_random_conditions() -> void:
 	var hours := {}
 	var seasons := {}
 	var weather := {}
+	var clear_skies := 0
+	var daylight := 0
 	for sample in 256:
 		var conditions := MainMenuCityBackground.random_conditions(random)
 		assert(conditions.day_hour >= 0.0 and conditions.day_hour <= 23.99)
 		assert(conditions.season_fixed in [0, 1, 2, 3])
 		assert(conditions.weather_fixed >= CityVisualWeather.Kind.SUNNY and conditions.weather_fixed <= CityVisualWeather.Kind.HEAVY_SNOW)
-		if conditions.weather_fixed in [CityVisualWeather.Kind.LIGHT_SNOW, CityVisualWeather.Kind.HEAVY_SNOW]:
-			assert(conditions.season_fixed == 3, "Random menu snow must be seasonal")
+		if conditions.weather_fixed == CityVisualWeather.Kind.SUNNY:
+			clear_skies += 1
+		else:
+			var snow: bool = conditions.weather_fixed in [CityVisualWeather.Kind.LIGHT_SNOW, CityVisualWeather.Kind.HEAVY_SNOW]
+			assert(snow == (conditions.season_fixed == 3), "Menu precipitation must match the season")
+		if conditions.day_hour >= 8.0 and conditions.day_hour <= 17.0:
+			daylight += 1
 		hours[int(conditions.day_hour / 6.0)] = true
 		seasons[conditions.season_fixed] = true
 		weather[conditions.weather_fixed] = true
 	assert(hours.size() == 4 and seasons.size() == 4 and weather.size() == 7,
 		"Menu launches must be able to select every day period, season and weather kind")
+	assert(clear_skies >= 90 and daylight > 128, "Clear skies and daylight must be common")
 
 
 func _brighter_pixels(first: Image, second: Image) -> int:
