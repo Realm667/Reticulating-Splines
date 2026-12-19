@@ -43227,6 +43227,14 @@ msgstr "Megacentro commerciale"
 msgid "Raises commercial land value by up to 20 within 24 tiles. Requires 12 × 8 clear tiles."
 msgstr "Aumenta fino a 20 punti il valore dei terreni commerciali entro 24 caselle. Richiede 12 × 8 caselle libere."
 
+#. Expanded feature card in the New City dialog.
+msgid "Unique buildings"
+msgstr "Edifici unici"
+
+#. Expanded feature card in the New City dialog.
+msgid "Choose from 14 landmarks in architecture competitions. Each completed landmark grants a lasting benefit."
+msgstr "Scegli tra 14 edifici emblematici nei concorsi di architettura. Ogni edificio completato offre un vantaggio duraturo."
+
 #. Expanded architecture competition and landmark register.
 msgid "Landmarks"
 msgstr "Monumenti"

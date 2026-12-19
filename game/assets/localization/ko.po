@@ -13102,6 +13102,14 @@ msgstr "초대형 쇼핑몰"
 msgid "Raises commercial land value by up to 20 within 24 tiles. Requires 12 × 8 clear tiles."
 msgstr "24칸 이내의 상업용 토지 가치를 최대 20 높입니다. 12 × 8칸의 빈 땅이 필요합니다."
 
+#. Expanded feature card in the New City dialog.
+msgid "Unique buildings"
+msgstr "고유 건물"
+
+#. Expanded feature card in the New City dialog.
+msgid "Choose from 14 landmarks in architecture competitions. Each completed landmark grants a lasting benefit."
+msgstr "건축 공모전에서 랜드마크 14종 중 하나를 선택하세요. 완공된 랜드마크마다 지속적인 혜택이 생깁니다."
+
 #. Expanded architecture competition and landmark register.
 msgid "Landmarks"
 msgstr "랜드마크"
