@@ -335,6 +335,8 @@ func process(delta: float) -> void:
 	var work_budget := app.visual_preparation.work_budget
 	var lighting_budget := mini(2000, work_budget.remaining()) if work_budget.deadline > 0 else 2000
 	night_lighting.process(active, night, options, elapsed * factor, maxf(delta, 0.0), lighting_budget)
+	night_lighting.illuminate_buildings(night * ambient_night, options, maxf(delta, 0.0),
+		work_budget.remaining() if work_budget.deadline > 0 else lighting_budget)
 	if clouds.layer != null and clouds.layer.visible:
 		app.map_view.layers._apply_environment(clouds.material)
 	sun_glow.advance_weather(not options.weather_enabled or weather.kind == CityVisualWeather.Kind.SUNNY, delta)

@@ -13587,3 +13587,35 @@ msgstr ""
 #. Expanded architecture competition and landmark register.
 msgid "This landmark is not available."
 msgstr ""
+
+#. Visual Enhancements, building lighting
+msgid "Light from nearby buildings"
+msgstr ""
+
+#. Visual Enhancements, building lighting
+msgid "Reflected light intensity"
+msgstr ""
+
+#. Visual Enhancements, building lighting
+msgid "Reflected light quality"
+msgstr ""
+
+#. Visual Enhancements, building lighting
+msgid "Low (ground)"
+msgstr ""
+
+#. Visual Enhancements, building lighting
+msgid "Medium (walls)"
+msgstr ""
+
+#. Visual Enhancements, building lighting
+msgid "High (floor heights)"
+msgstr ""
+
+#. Visual Enhancements, building lighting
+msgid "At night, buildings cast light onto nearby ground from 25% zoom and walls above 50% zoom."
+msgstr ""
+
+#. Visual Enhancements, building lighting
+msgid "High considers floor height, distance and buildings in the way."
+msgstr ""

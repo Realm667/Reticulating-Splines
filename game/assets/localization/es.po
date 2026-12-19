@@ -33707,3 +33707,35 @@ msgstr "Los monumentos necesitan terreno llano, libre y sin zonificar."
 #. Expanded architecture competition and landmark register.
 msgid "This landmark is not available."
 msgstr "Este monumento no está disponible."
+
+#. Visual Enhancements, building lighting
+msgid "Light from nearby buildings"
+msgstr "Luz de edificios cercanos"
+
+#. Visual Enhancements, building lighting
+msgid "Reflected light intensity"
+msgstr "Intensidad de la luz reflejada"
+
+#. Visual Enhancements, building lighting
+msgid "Reflected light quality"
+msgstr "Calidad de la luz reflejada"
+
+#. Visual Enhancements, building lighting
+msgid "Low (ground)"
+msgstr "Baja (suelo)"
+
+#. Visual Enhancements, building lighting
+msgid "Medium (walls)"
+msgstr "Media (fachadas)"
+
+#. Visual Enhancements, building lighting
+msgid "High (floor heights)"
+msgstr "Alta (altura de las plantas)"
+
+#. Visual Enhancements, building lighting
+msgid "At night, buildings cast light onto nearby ground from 25% zoom and walls above 50% zoom."
+msgstr "De noche, los edificios iluminan el suelo cercano a partir del 25 % de zoom y las fachadas por encima del 50 %."
+
+#. Visual Enhancements, building lighting
+msgid "High considers floor height, distance and buildings in the way."
+msgstr "La calidad alta tiene en cuenta la altura de las plantas, la distancia y los edificios interpuestos."

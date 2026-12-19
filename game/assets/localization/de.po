@@ -32117,3 +32117,35 @@ msgstr "Wahrzeichen brauchen eine freie, ebene Fläche ohne ausgewiesene Zone."
 #. Expanded architecture competition and landmark register.
 msgid "This landmark is not available."
 msgstr "Dieses Wahrzeichen ist nicht verfügbar."
+
+#. Visual Enhancements, building lighting
+msgid "Light from nearby buildings"
+msgstr "Licht von Nachbargebäuden"
+
+#. Visual Enhancements, building lighting
+msgid "Reflected light intensity"
+msgstr "Intensität des reflektierten Lichts"
+
+#. Visual Enhancements, building lighting
+msgid "Reflected light quality"
+msgstr "Qualität des reflektierten Lichts"
+
+#. Visual Enhancements, building lighting
+msgid "Low (ground)"
+msgstr "Niedrig (Boden)"
+
+#. Visual Enhancements, building lighting
+msgid "Medium (walls)"
+msgstr "Mittel (Fassaden)"
+
+#. Visual Enhancements, building lighting
+msgid "High (floor heights)"
+msgstr "Hoch (Etagenhöhen)"
+
+#. Visual Enhancements, building lighting
+msgid "At night, buildings cast light onto nearby ground from 25% zoom and walls above 50% zoom."
+msgstr "Nachts beleuchten Gebäude ab 25 % Zoom den Boden in der Umgebung und über 50 % Zoom auch benachbarte Fassaden."
+
+#. Visual Enhancements, building lighting
+msgid "High considers floor height, distance and buildings in the way."
+msgstr "Die Stufe „Hoch“ berücksichtigt Etagenhöhe, Abstand und verdeckende Gebäude."

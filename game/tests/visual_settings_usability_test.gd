@@ -17,6 +17,7 @@ func _run() -> void:
 	tab.building_mix_panel.show_values({"enabled": true, "original_weight": 30})
 	_check_cloud_settings(tab)
 	_check_performance_indicator(tab)
+	_check_building_lighting(tab)
 	var defaults := VisualEnhancementOptions.normalize({})
 	(tab.controls.tree_shadows_enabled as CheckBox).button_pressed = false
 	assert(not tab.selected_values().tree_shadows_enabled)
@@ -231,3 +232,24 @@ func _check_performance_indicator(tab: VisualEnhancementsTab) -> void:
 	tab.show_values(fixed_fog)
 	assert(tab.performance_labels.cloud_enabled.text == "0%" and tab.performance_labels.cloud_shadow_strength.text == "0%")
 	assert(tab.performance_labels.fog_density.text != "0%")
+
+
+func _check_building_lighting(tab: VisualEnhancementsTab) -> void:
+	tab._apply_preset(0)
+	assert(not tab.selected_values().spill_enabled and not tab.spill_slider.editable)
+	tab._apply_preset(4)
+	assert(tab.selected_values().spill_enabled and tab.spill_slider.editable)
+	assert(tab.spill_slider.value == 70.0 and tab.selected_values().spill_quality == 2)
+	var high := tab.performance_bar.value
+	tab.spill_slider.value = 35.0
+	assert(tab.selected_values().spill_strength == 35.0)
+	var quality := tab.controls.spill_quality as OptionButton
+	quality.select(0)
+	quality.item_selected.emit(0)
+	assert(tab.performance_bar.value == high - 2)
+	(tab.controls.spill_enabled as CheckBox).button_pressed = false
+	assert(not tab.spill_slider.editable and quality.disabled and tab.performance_bar.value == high - 3)
+	tab._apply_preset(4)
+	(tab.controls.brightmaps as CheckBox).button_pressed = false
+	assert(not tab.spill_slider.editable and quality.disabled)
+	tab._apply_preset(4)

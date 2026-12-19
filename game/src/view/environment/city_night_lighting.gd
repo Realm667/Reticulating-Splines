@@ -6,7 +6,9 @@ const EMISSION := preload("res://src/view/environment/night_emission.gdshader")
 const EMISSION_PAGES := preload("res://src/view/environment/night_emission_pages.gdshader")
 const BLUR := preload("res://src/view/environment/night_blur.gdshader")
 const GLOW := preload("res://src/view/environment/night_glow.gdshader")
+const BuildingLights := preload("res://src/view/environment/building_light_layer.gd")
 const PADDING := 24.0
+var spill: BuildingLights
 var app: CityApplication
 var buffers: Array[SubViewport] = []
 var scene: Node2D
@@ -33,6 +35,8 @@ func _init(application: CityApplication) -> void:
 
 
 func reset() -> void:
+	if is_instance_valid(spill):
+		spill.reset()
 	fades.reset()
 	street_activation = 0.0
 	source = null
@@ -43,6 +47,24 @@ func reset() -> void:
 	for receiver in ground_views.values():
 		receiver.reset()
 		receiver.clock = 0.0
+
+
+func illuminate_buildings(strength: float, options: Dictionary, delta: float, budget: int) -> void:
+	if not options.spill_enabled or options.spill_strength <= 0.0:
+		if is_instance_valid(spill):
+			app.map_view.layers.ground_receivers.erase(spill)
+			spill.hide()
+			spill.queue_free()
+			spill = null
+		return
+	if not is_instance_valid(spill):
+		if strength <= 0.001:
+			return
+		spill = BuildingLights.new()
+		app.map_view.add_child(spill)
+		app.map_view.layers.ground_receivers.append(spill)
+		app.map_view.layers._sync_base_nodes()
+	spill.sync(app, strength * options.spill_strength / 100.0, options.spill_quality, delta, budget)
 
 
 func process(active: bool, night: float, options: Dictionary, elapsed := 0.0, presentation_elapsed := 0.0, budget_usec := 4000) -> void:
@@ -161,6 +183,8 @@ func invalidate_regions(changes: Array[Rect2i]) -> void:
 
 
 func invalidate_all() -> void:
+	if is_instance_valid(spill):
+		spill.reset()
 	for receiver in ground_views.values():
 		receiver.invalidate_all()
 	# Non-current directions compare owned geometry when revisited. Explicit

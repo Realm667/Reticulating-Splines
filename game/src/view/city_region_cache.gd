@@ -2,6 +2,8 @@
 class_name CityRegionCache
 extends RefCounted
 
+signal light_region_published(area: Rect2i, geometry_changed: bool)
+
 
 @warning_ignore_start("integer_division")
 
@@ -385,6 +387,7 @@ func publish_changes(before: CityRegionResult, after: CityRegionResult) -> void:
 	if before != null:
 		changed = changed_foreground(before, after)
 
+	light_region_published.emit(region, before == null or not changed.is_empty())
 	if before == null or changed.size() > MAX_OCCLUDER_CHANGES:
 		occluder_changes.append(region)
 		lighting_changes.append(region)

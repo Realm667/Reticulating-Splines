@@ -11,7 +11,7 @@ const SECTIONS := [
 		["day_enabled", "day_mode", "day_hour", "day_seconds", "day_lut_strength", "night_strength",
 		"day_glow_intensity", "sunrise_enabled", "sunrise_strength", "sunset_enabled", "sunset_strength", "day_glow_radius", "day_glow_hours"]],
 	["Lighting", "Building, vehicle and street lights. Keep lights on during the day with the daytime override.",
-		["brightmaps", "night_daytime_enabled", "rain_lights_enabled", "rain_light_strength", "night_light_strength", "night_ambient", "night_glow", "night_ground", "detail_lights_min_zoom"]],
+		["brightmaps", "night_daytime_enabled", "rain_lights_enabled", "rain_light_strength", "night_light_strength", "night_ambient", "night_glow", "night_ground", "spill_enabled", "spill_strength", "spill_quality", "detail_lights_min_zoom"]],
 	["Seasons", "Follow the city calendar, run a visual cycle or choose one season.",
 		["season_enabled", "season_mode", "season_fixed", "season_seconds", "season_transition", "season_lut_strength"]],
 	["Weather & Clouds", "Weather and clouds have separate switches. Fog is part of Clouds. Fixed weather can show snow in any season.",
@@ -69,6 +69,8 @@ const HINTS := {
 	"rain_lights_enabled": "Turn on building, vehicle and street lights during rain. Requires Weather and Building and vehicle lights. Stronger night or daytime lighting stays unchanged.",
 	"rain_light_strength": "Maximum rain brightness as a percentage of Light brightness. Fades with rainfall; does not dim stronger night lighting.",
 	"night_ambient": "Cool fill light reveals dark surfaces at night. Window and vehicle light brightness stays separate.",
+	"spill_enabled": "At night, buildings cast light onto nearby ground from 25% zoom and walls above 50% zoom.",
+	"spill_quality": "High considers floor height, distance and buildings in the way.",
 	"night_glow": "Soft colored light around visible brightmaps. Zero keeps only the sharp original lights.",
 	"night_ground": "Street lamps, warm road lighting, cosmetic junction signals and selected shop approaches. Signals do not control traffic. Zero disables these lights.",
 	"detail_lights_min_zoom": "Show street, junction and vehicle lights at this zoom or closer. Below it, their light rendering and preparation stop. Building lights remain available.",
@@ -109,6 +111,7 @@ var building_mix_panel: BuildingMixPanel
 var controls: Dictionary = {}
 var terrain_strength_slider: HSlider
 var sun_intensity_slider: HSlider
+var spill_slider: HSlider
 var abandoned_share_slider: HSlider
 var filling := false
 var host_controls_tree_growth := false
@@ -311,7 +314,7 @@ func _add_field(page: VBoxContainer, field: Array) -> void:
 		control.custom_minimum_size.x = 155
 	control.tooltip_text = HINTS.get(key, "")
 	row.tooltip_text = control.tooltip_text
-	if key in ["nature_terrain_strength", "artwork_color_strength", "day_glow_intensity", "abandoned_share"]:
+	if key in ["nature_terrain_strength", "artwork_color_strength", "day_glow_intensity", "abandoned_share", "spill_strength"]:
 		var spin := control as SpinBox
 		var slider := HSlider.new()
 		slider.min_value = spin.min_value
@@ -328,6 +331,8 @@ func _add_field(page: VBoxContainer, field: Array) -> void:
 			terrain_strength_slider = slider
 		elif key == "day_glow_intensity":
 			sun_intensity_slider = slider
+		elif key == "spill_strength":
+			spill_slider = slider
 		control.custom_minimum_size.x = 90
 	row.add_child(control)
 	controls[key] = control
@@ -353,7 +358,7 @@ func _number_control(key: String, field: Array) -> SpinBox:
 	spin.min_value = float(field[4]) * scale
 	spin.max_value = float(field[5]) * scale
 	spin.step = float(field[6]) * scale
-	if key in PERCENT_FIELDS or key in ["night_light_strength", "rain_light_strength", "night_ambient", "night_glow", "night_ground"]:
+	if key in PERCENT_FIELDS or key in ["night_light_strength", "rain_light_strength", "night_ambient", "night_glow", "night_ground", "spill_strength"]:
 		spin.suffix = "%"
 	elif key.ends_with("_seconds") or key == "weather_transition":
 		spin.suffix = "s"
@@ -483,6 +488,12 @@ func _update_availability() -> void:
 				available = values.brightmaps and values.weather_enabled and values.rain_lights_enabled
 			"brightmap_folder", "night_light_strength":
 				available = lighting and values.brightmaps
+			"spill_enabled", "spill_strength", "spill_quality":
+				available = values.day_enabled and values.night_strength > 0.0 and values.brightmaps and values.night_light_strength > 0.0
+				if key != "spill_enabled":
+					available = available and values.spill_enabled
+				if key == "spill_strength":
+					spill_slider.editable = available
 			"night_glow", "night_ground", "detail_lights_min_zoom":
 				available = lighting and values.brightmaps and values.night_light_strength > 0.0
 			"life_car_amount":

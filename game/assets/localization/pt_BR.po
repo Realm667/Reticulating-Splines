@@ -35070,3 +35070,35 @@ msgstr "Os marcos exigem terreno plano, livre e sem zoneamento."
 #. Expanded architecture competition and landmark register.
 msgid "This landmark is not available."
 msgstr "Este marco não está disponível."
+
+#. Visual Enhancements, building lighting
+msgid "Light from nearby buildings"
+msgstr "Luz de edifícios próximos"
+
+#. Visual Enhancements, building lighting
+msgid "Reflected light intensity"
+msgstr "Intensidade da luz refletida"
+
+#. Visual Enhancements, building lighting
+msgid "Reflected light quality"
+msgstr "Qualidade da luz refletida"
+
+#. Visual Enhancements, building lighting
+msgid "Low (ground)"
+msgstr "Baixa (solo)"
+
+#. Visual Enhancements, building lighting
+msgid "Medium (walls)"
+msgstr "Média (fachadas)"
+
+#. Visual Enhancements, building lighting
+msgid "High (floor heights)"
+msgstr "Alta (altura dos andares)"
+
+#. Visual Enhancements, building lighting
+msgid "At night, buildings cast light onto nearby ground from 25% zoom and walls above 50% zoom."
+msgstr "À noite, os edifícios iluminam o solo próximo a partir de 25% de zoom e as fachadas acima de 50%."
+
+#. Visual Enhancements, building lighting
+msgid "High considers floor height, distance and buildings in the way."
+msgstr "A qualidade alta considera a altura dos andares, a distância e os edifícios no caminho."

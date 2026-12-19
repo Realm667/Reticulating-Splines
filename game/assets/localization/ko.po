@@ -13257,3 +13257,35 @@ msgstr "랜드마크에는 구역이 지정되지 않은 평평한 빈 땅이 �
 #. Expanded architecture competition and landmark register.
 msgid "This landmark is not available."
 msgstr "이 랜드마크는 선택할 수 없습니다."
+
+#. Visual Enhancements, building lighting
+msgid "Light from nearby buildings"
+msgstr "주변 건물 조명"
+
+#. Visual Enhancements, building lighting
+msgid "Reflected light intensity"
+msgstr "반사광 강도"
+
+#. Visual Enhancements, building lighting
+msgid "Reflected light quality"
+msgstr "반사광 품질"
+
+#. Visual Enhancements, building lighting
+msgid "Low (ground)"
+msgstr "낮음 (지면)"
+
+#. Visual Enhancements, building lighting
+msgid "Medium (walls)"
+msgstr "중간 (외벽)"
+
+#. Visual Enhancements, building lighting
+msgid "High (floor heights)"
+msgstr "높음 (층별 높이)"
+
+#. Visual Enhancements, building lighting
+msgid "At night, buildings cast light onto nearby ground from 25% zoom and walls above 50% zoom."
+msgstr "밤에는 확대율이 25% 이상이면 건물 주변 지면을, 50%를 넘으면 인접 건물의 외벽도 비춥니다."
+
+#. Visual Enhancements, building lighting
+msgid "High considers floor height, distance and buildings in the way."
+msgstr "높음으로 설정하면 층별 높이와 거리, 빛을 가리는 건물을 고려합니다."

@@ -7,6 +7,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_check_light_transfer()
 	var elevation := CityTerrainElevation.new()
 	var relief := CityState.from_document(EmptyCityTemplate.create(16))
 	for x in 16:
@@ -1354,3 +1355,50 @@ func _check_palette_colors() -> void:
 	var replacement := Sc2Palette.index_encoding()
 	assert(clock.update_textures(replacement, 0.0))
 	assert(clock._blended.get_data() == replacement.animation_image(clock.cycle_ticks).get_data())
+
+
+func _check_light_transfer() -> void:
+	var palette := Sc2Palette.new()
+	for i in 256:
+		palette.colors.append(Color.WHITE)
+	var pixels := PackedInt32Array()
+	pixels.resize(32 * 36)
+	pixels.fill(1)
+	var entry := Sc2SpriteArchive.entry_from_indices(1128, 32, 36, pixels)
+	var lights := Image.create(32, 36, false, Image.FORMAT_RGBA8)
+	lights.fill_rect(Rect2i(3, 17, 7, 5), Color(1, 0.6, 0.2))
+	var profile := preload("res://src/view/environment/building_light_profile.gd").new()
+	profile.build(entry, palette, lights, false, 1, true)
+	assert(profile.pool != null and not profile.pool.is_invisible())
+	assert(profile.response.get_pixel(4, 18).r == 0.0, "Do not bleach lit windows")
+	assert(profile.response.get_pixel(16, 18).r > 0.0, "Unlit walls can receive light")
+	var city := CityState.from_document(EmptyCityTemplate.create(16))
+	var anchor := Vector2i(8, 8)
+	var index := city.index_of(8, 8)
+	var command := CityStaticCommand.new(1128)
+	command.depth_order = 16 * 16 + 8
+	command.position = Vector2i(CityMapDebugView.tile_center(city, anchor)) - Vector2i(16, 28)
+	var profiles := {}
+	for power in [false, true]:
+		city.set_tile_flag(8, 8, Sc2TileFlags.POWERED, power)
+		var job := preload("res://src/view/environment/building_light_job.gd").new()
+		job.rect = Rect2i(command.position - Vector2i(50, 50), Vector2i(144, 144))
+		job.divisor = 1
+		job.edge = 16
+		job.quality = 2
+		job.commands.append(command)
+		job.entries = {1128: entry}
+		job.masks = {1128: lights}
+		job.profiles = profiles
+		job.flags = city.tile_flags
+		job.heights = city.altitude_words
+		job.terrain = city.terrain
+		job.palette = palette
+		job.build()
+		assert(job.powered[index] == power)
+		assert((job.light != null) == power, "An outage removes the source")
+		assert(profiles.size() == 1, "Reuse the sprite profile on power changes")
+		if power:
+			assert(not job.response.is_invisible())
+			city.set_tile_flag(8, 8, Sc2TileFlags.POWERED, false)
+			assert(preload("res://src/view/environment/building_light_layer.gd")._power_changed(job.powered, city))

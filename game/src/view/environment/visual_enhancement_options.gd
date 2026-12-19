@@ -66,6 +66,9 @@ const FIELDS := [
 	["night_light_strength", "Night light strength", "number", 100.0, 0.0, 100.0, 5.0],
 	["night_glow", "Light glow strength", "number", 35.0, 0.0, 100.0, 5.0],
 	["night_ground", "Street and junction lighting", "number", 45.0, 0.0, 100.0, 5.0],
+	["spill_enabled", "Light from nearby buildings", "bool", true],
+	["spill_strength", "Reflected light intensity", "number", 70.0, 0.0, 100.0, 5.0],
+	["spill_quality", "Reflected light quality", "choice", 2, ["Low (ground)", "Medium (walls)", "High (floor heights)"]],
 	["detail_lights_min_zoom", "Detail lights from zoom", "choice", 2, ["10% (all zoom levels)", "25%", "50%", "100%", "200%", "400%"]],
 	["brightmap_folder", "Brightmap folder", "path", ""],
 	["lut_path", "Optional color LUT (PNG strip)", "path", ""],
@@ -98,12 +101,12 @@ const PERFORMANCE_COSTS := {
 	"birds_enabled": 1, "nature_forests_enabled": 2, "nature_terrain_enabled": 3,
 	"disaster_enabled": 2, "disaster_crowds": 1, "disaster_dust": 1,
 	"disaster_blending": 1, "disaster_lights": 1,
-	"water_reflections": 18, "water_topography": 3, "water_waves_enabled": 2,
+	"water_reflections": 16, "water_topography": 3, "water_waves_enabled": 2,
 	"cloud_enabled": 8, "fog_density": 6, "cloud_shadow_strength": 3,
 	"life_cars_enabled": 3, "life_people_enabled": 2,
 	"traffic_vehicles_enabled": 1, "traffic_shadows_enabled": 1,
 	"day_enabled": 1, "sunrise_enabled": 1, "sunset_enabled": 1,
-	"brightmaps": 5, "night_glow": 10, "night_ground": 5,
+	"brightmaps": 5, "night_glow": 9, "night_ground": 5, "spill_enabled": 3,
 	"season_enabled": 1, "season_water_strength": 1, "weather_enabled": 2,
 }
 const FIXED_FOG_MODE := 6
@@ -139,11 +142,14 @@ static func performance_contributions(values: Dictionary) -> Dictionary:
 		"brightmaps": lighting,
 		"night_glow": lighting and values.night_glow > 0.0,
 		"night_ground": lighting and values.night_ground > 0.0,
+		"spill_enabled": lighting and values.day_enabled and values.night_strength > 0.0 and values.spill_enabled and values.spill_strength > 0.0,
 		"season_water_strength": values.season_enabled and values.season_water_strength > 0.0,
 	}
 	var result := {}
 	for key: String in PERFORMANCE_COSTS:
 		result[key] = PERFORMANCE_COSTS[key] if enabled.get(key, values[key]) else 0
+	if result.spill_enabled > 0:
+		result.spill_enabled = 1 + values.spill_quality
 	return result
 
 
@@ -203,6 +209,8 @@ static func normalize(source: Variant) -> Dictionary:
 				result[field[0]] = str(value).strip_edges() if value is String else field[3]
 				if field[0] == "brightmap_folder" and not result[field[0]].is_empty():
 					result[field[0]] = AppPaths.stored_path(result[field[0]])
+	if not input.has("spill_enabled") and input.has("day_enabled"):
+		result.spill_enabled = result.day_enabled and result.brightmaps and result.water_reflections == 1
 	if not input.has("abandoned_enabled") and input.has("day_enabled"):
 		result.abandoned_enabled = input.get("day_enabled", false) and input.get("water_reflections", 0) == 1
 	if not input.has("traffic_vehicles_enabled"):
