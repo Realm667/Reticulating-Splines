@@ -454,6 +454,7 @@ func neighbourhoods(source: CityState) -> void:
 	check(not Planner.valid(planner.plan, city.map_size), "reject incomplete main")
 	metropolitan_sites()
 	terminal_access()
+	runway_access()
 	passenger_reserve()
 	# A separate flat fixture tests the neighbour command in each
 	# orientation, independently of demand and terrain in the long runs.
@@ -726,6 +727,46 @@ func passenger_reserve() -> void:
 	corridors.routes[1][Planner.Corridors.TRAIN] = 0
 	planner.day = until
 	check(not corridors.reserve_line() and not corridors.reserve_line(), "release the streets after an unsuccessful search")
+
+
+func runway_access() -> void:
+	const Planner = CoopSession.Mayors.Planner
+	const B = Planner.B
+	var ai := Planner.new()
+	ai.city = CityState.from_document(EmptyCityTemplate.create(128))
+	var city := ai.city
+	ai.level = 3
+	ai.surplus = 900
+	city.set_funds(ai.reserve() + 2000)
+	var cash := city.funds()
+	var runway := Vector2i(44, 44)
+	var street := Vector2i(44, 39)
+	for x in range(41, 49):
+		for y in range(40, 48):
+			city.set_zone_id(x, y, 8)
+	city.set_building_id(44, 39, B.ROAD_STRAIGHT_1)
+	city.tile_flags[ai.tile(runway)] = Sc2TileFlags.POWERED
+	for kind in [B.RUNWAY, B.RUNWAY_CROSSING, B.CONTROL_TOWER_1]:
+		city.set_building_id(44, 44, kind)
+		ai.plan = {"access_walk": ai.tile(runway)}
+		var access := Planner.Access.new(ai)
+		var order := access.approach()
+		if kind == B.CONTROL_TOWER_1:
+			check(order.is_empty(), "keep the terminal budget rule")
+			continue
+		check(order.get("group") == CityToolIds.Group.ROADS and order.get("start") == [44, 40] and order.get("finish") == [44, 41], "reach the runway from the street over vacant apron")
+		check(city.funds() == cash and city.building_id(44, 44) == kind and city.building_id(44, 40) == B.EMPTY, "preview without mutating the airport")
+		for blocked in [B.SMALL_PARK, B.AIRPORT_BUILDING_1, B.CONTROL_TOWER_2]:
+			city.set_building_id(44, 40, blocked)
+			check(not access.vacant(street + Vector2i.DOWN, true), "retain existing airport infrastructure")
+		city.set_building_id(44, 40, B.EMPTY)
+		ai.owner = 1
+		ai.world = SharedWorld.new()
+		ai.world.owners.resize(city.buildings.size())
+		ai.world.owners.fill(1)
+		ai.world.owners[ai.tile(street + Vector2i.DOWN)] = 2
+		check(not access.vacant(street + Vector2i.DOWN, true), "retain another mayor's airport land")
+		ai.owner = 0
 
 
 func terminal_access() -> void:

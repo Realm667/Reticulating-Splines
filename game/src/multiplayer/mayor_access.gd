@@ -154,7 +154,7 @@ func approach() -> Dictionary:
 			action = driveway(point, width)
 			if action.is_empty() and kind in [B.CONTROL_TOWER_1, B.CONTROL_TOWER_2, B.LLAMA_DOME, B.CITY_HALL, B.COLLEGE, B.MUSEUM, B.MAYOR_HOUSE, B.CRANE, B.HOSPITAL]:
 				action = detour(point, width)
-			if action.is_empty() and airport and ai.surplus >= 1500 and city.funds() >= ai.reserve() + 15000:
+			if action.is_empty() and airport and (kind in [B.RUNWAY, B.RUNWAY_CROSSING] or (ai.surplus >= 1500 and city.funds() >= ai.reserve() + 15000)):
 				action = driveway(point, 1, true)
 				if action.is_empty() and kind in [B.CONTROL_TOWER_1, B.CONTROL_TOWER_2] and city.population() >= 4000000:
 					action = airfield_access(point)
