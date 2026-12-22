@@ -105,6 +105,10 @@ jobs:
           run-id: ${{ inputs.native_run || github.run_id }}
           path: local/native
           merge-multiple: true
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.26.x'
+          cache: false
       - name: Verify Windows and Mac release signing with disposable keys
         run: |
           go version
@@ -167,7 +171,7 @@ jobs:
             runner: windows-11-arm
             python-architecture: arm64
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -181,6 +185,11 @@ jobs:
         with:
           name: rs-desktop-packages
           path: local/packages
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        if: runner.os == 'Windows'
+        with:
+          go-version: '1.26.x'
+          cache: false
       - name: Exercise Windows update, cancel and rollback
         if: runner.os == 'Windows'
         working-directory: tools/windows-updater
