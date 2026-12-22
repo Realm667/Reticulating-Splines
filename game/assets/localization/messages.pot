@@ -13448,6 +13448,38 @@ msgstr ""
 msgid "Competition"
 msgstr ""
 
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "SCURK artwork by Wren M. Weburg"
+msgstr ""
+
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "Wren M. Weburg · Competition director"
+msgstr ""
+
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "They all fit on my drawing board. Your city will need a little more room."
+msgstr ""
+
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "I’ll save you a spot at the ribbon cutting."
+msgstr ""
+
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "I’m sharpening my pencils. Where would you put your first landmark?"
+msgstr ""
+
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "All 14! I’ll need a wider sheet of paper to sketch your skyline."
+msgstr ""
+
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "Which building belongs on your city’s next postcard?"
+msgstr ""
+
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "The next designs are still under wraps."
+msgstr ""
+
 #. Expanded architecture competition and landmark register.
 msgid "International architecture competition"
 msgstr ""

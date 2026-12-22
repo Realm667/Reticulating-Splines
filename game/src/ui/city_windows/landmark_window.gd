@@ -13,6 +13,8 @@ var catalog := false
 var credit := false
 var headline: Label
 var tabs: HBoxContainer
+var host_name: Label
+var host_note: Label
 var cancel_dialog: ConfirmationDialog
 
 
@@ -32,9 +34,25 @@ func _ready() -> void:
 	body.add_theme_constant_override("separation", 10)
 	list.add_child(body)
 	var footer := row()
-	var credits := _text(footer, "Wren M. Weburg · SCURK")
-	credits.modulate.a = 0.75
-	button(footer, tr("Close"), hide)
+	var seal := PanelContainer.new()
+	seal.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var stamp := StyleBoxFlat.new()
+	stamp.bg_color = Color("#473261")
+	stamp.set_corner_radius_all(5)
+	stamp.set_content_margin_all(5)
+	seal.add_theme_stylebox_override("panel", stamp)
+	footer.add_child(seal)
+	var emblem := TextureRect.new()
+	emblem.texture = preload("res://src/ui/city_windows/icons/achievements/landmarks.svg")
+	seal.add_child(emblem)
+	var note := VBoxContainer.new()
+	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	note.add_theme_constant_override("separation", 2)
+	footer.add_child(note)
+	host_name = _text(note, "", true)
+	host_name.mouse_filter = Control.MOUSE_FILTER_PASS
+	host_note = _text(note, "")
+	button(footer, tr("Close"), hide).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 
 
 func present(application: CityApplication) -> void:
@@ -84,6 +102,24 @@ func _clear(parent: Control) -> void:
 		child.queue_free()
 
 
+func _update_host(current: int, round_day: int, mask: int, complete: bool) -> void:
+	var artist := tr("SCURK artwork by Wren M. Weburg")
+	host_name.tooltip_text = artist
+	host_name.text = artist if catalog else tr("Wren M. Weburg · Competition director")
+	if catalog:
+		host_note.text = tr("They all fit on my drawing board. Your city will need a little more room.")
+	elif current >= 0:
+		host_note.text = tr("I’ll save you a spot at the ribbon cutting.")
+	elif round_day < 0:
+		host_note.text = tr("I’m sharpening my pencils. Where would you put your first landmark?")
+	elif complete:
+		host_note.text = tr("All 14! I’ll need a wider sheet of paper to sketch your skyline.")
+	elif mask != 0:
+		host_note.text = tr("Which building belongs on your city’s next postcard?")
+	else:
+		host_note.text = tr("The next designs are still under wraps.")
+
+
 func refresh() -> void:
 	if city == null or app.document_state.city != city:
 		hide()
@@ -105,6 +141,7 @@ func refresh() -> void:
 			completed.append(i)
 		else:
 			remaining.append(i)
+	_update_host(current, round_day, mask, remaining.is_empty())
 	if catalog:
 		headline.text = tr("Permanent benefit") + "  ·  %d / %d" % [completed.size(), LandmarkRules.COUNT]
 	elif current >= 0:

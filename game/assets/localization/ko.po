@@ -13118,6 +13118,38 @@ msgstr "랜드마크"
 msgid "Competition"
 msgstr "공모전"
 
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "SCURK artwork by Wren M. Weburg"
+msgstr "SCURK 그래픽 · Wren M. Weburg"
+
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "Wren M. Weburg · Competition director"
+msgstr "Wren M. Weburg · 공모전 위원장"
+
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "They all fit on my drawing board. Your city will need a little more room."
+msgstr "제 도면에는 다 들어가지만 도시에 지으려면 자리가 좀 더 필요하겠죠."
+
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "I’ll save you a spot at the ribbon cutting."
+msgstr "준공식 때 맨 앞자리를 비워 둘게요."
+
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "I’m sharpening my pencils. Where would you put your first landmark?"
+msgstr "연필부터 깎아 둘게요. 첫 랜드마크는 어디에 세울까요?"
+
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "All 14! I’ll need a wider sheet of paper to sketch your skyline."
+msgstr "14개를 다 지었군요! 도시의 전경을 그리려면 더 넓은 종이가 필요하겠어요."
+
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "Which building belongs on your city’s next postcard?"
+msgstr "다음 도시 엽서에는 어떤 건물을 담을까요?"
+
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "The next designs are still under wraps."
+msgstr "다음 설계안은 아직 비밀이에요."
+
 #. Expanded architecture competition and landmark register.
 msgid "International architecture competition"
 msgstr "국제 건축 공모전"

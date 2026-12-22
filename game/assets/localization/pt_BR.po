@@ -34931,6 +34931,38 @@ msgstr "Marcos urbanos"
 msgid "Competition"
 msgstr "Concurso"
 
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "SCURK artwork by Wren M. Weburg"
+msgstr "Arte do SCURK por Wren M. Weburg"
+
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "Wren M. Weburg · Competition director"
+msgstr "Wren M. Weburg · Diretor do concurso"
+
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "They all fit on my drawing board. Your city will need a little more room."
+msgstr "Na minha prancheta cabem todos. Na sua cidade, vão precisar de um pouco mais de espaço."
+
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "I’ll save you a spot at the ribbon cutting."
+msgstr "Vou guardar um lugar para você na primeira fila da inauguração."
+
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "I’m sharpening my pencils. Where would you put your first landmark?"
+msgstr "Já estou apontando os lápis. Onde você colocaria seu primeiro marco urbano?"
+
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "All 14! I’ll need a wider sheet of paper to sketch your skyline."
+msgstr "Todos os 14! Vou precisar de uma folha maior para desenhar o perfil da sua cidade."
+
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "Which building belongs on your city’s next postcard?"
+msgstr "Qual edifício merece estar no próximo cartão-postal da sua cidade?"
+
+#. Expanded landmark window. Wren is the in-game competition director and the original SCURK artist.
+msgid "The next designs are still under wraps."
+msgstr "Os próximos projetos ainda são segredo."
+
 #. Expanded architecture competition and landmark register.
 msgid "International architecture competition"
 msgstr "Concurso internacional de arquitetura"
