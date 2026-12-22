@@ -23,19 +23,20 @@ single-player simulation rules. Multiplayer adds its own shared-control,
 ownership and municipal-account rules. Reticulating Splines does not patch or
 run the original SimCity 2000 executable.
 
-## v1.0.0-beta.3
+## v1.0.0
 
 [Browse downloads and release notes](https://github.com/Realm667/Reticulating-Splines/releases)
 
-Choose the Windows or Linux archive for your CPU, the Universal macOS package, or the Android ARM64 APK.
+Start with the included packs or use the new setup wizard to import your own game files. Returning players keep their profiles. Coming from Beta 3? Install this release manually first. Windows and macOS can then offer signed updates from GitHub.
 
-- Large cities reuse more drawing work when you pan, zoom or rotate. The loading bar shows which part of the city is being prepared.
-- Vehicles and pedestrians follow your CPU or GPU renderer selection. Weather can follow game speed and pause with the simulation.
-- Letter shortcuts respond immediately. Enter classic cheats in **Window → Console** with `cheat <code>`.
-- The water overlay explains dry pipes and unpowered pumps. Expanded building queries show funded upkeep during upgrades, and converting a Classic city suggests an unused copy name.
-- The console reports mod dependency cycles more precisely. See the [mod guide](docs/mods.md) for installation and reloading.
+- **Build a skyline.** In Expanded cities, Wren M. Weburg hosts an international architecture competition starting at 50,000 residents. Choose from 14 landmarks over successive competitions. At two million residents, look for the Supermall.
+- **Explore your city.** Compare two synchronized maps, try eight biomes, and watch buildings light up nearby streets and façades after dark.
+- **Play your way.** Use a gamepad to choose tools, build and save. In single-player, press **5** for Peregrine Falcon speed.
+- **Meet your rivals.** Play locally against computer mayors in Competitive Region or Shared mode. Multiplayer remains experimental.
 
-Multiplayer is experimental. The default branch, **`reticulating-splines`**, is the development checkout. Use the release tag for the exact Beta 3 source.
+Special thanks to **Wren M. Weburg** for the original SCURK artwork for the Mall of America and all 14 landmarks, used with permission. See the [artwork credits](THIRD_PARTY_NOTICES.md#supermall-and-landmarks).
+
+The default branch, **`reticulating-splines`**, is the development checkout. Use the release tag for the exact v1.0.0 source.
 
 ## Included features
 
